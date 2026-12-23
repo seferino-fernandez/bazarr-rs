@@ -1,3 +1,6 @@
+# A mutant that only leaves an import or argument unused must still be tested
+# where warnings are errors.
+cap_lints = true
 test_tool = "nextest"
 profile = "mutants"
 additional_cargo_args = ["--all-features"]
