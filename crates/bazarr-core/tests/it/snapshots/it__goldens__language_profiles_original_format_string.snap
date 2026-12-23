@@ -1,0 +1,22 @@
+---
+source: crates/bazarr-core/tests/it/goldens.rs
+expression: written
+---
+[
+  {
+    "items": [
+      {
+        "audio_exclude": "False",
+        "forced": "False",
+        "hi": "False",
+        "id": 1,
+        "language": "en"
+      }
+    ],
+    "mustContain": [],
+    "mustNotContain": [],
+    "name": "English",
+    "originalFormat": true,
+    "profileId": 1
+  }
+]

@@ -1,0 +1,19 @@
+---
+source: crates/bazarr-cli/tests/it/render_snapshots.rs
+expression: "capture(&name, &run)"
+---
+[
+  {
+    "children": true,
+    "name": "movies",
+    "path": "/media/movies/"
+  },
+  {
+    "children": true,
+    "name": "tv",
+    "path": "/media/tv/"
+  }
+]
+␄
+␄
+exit 0

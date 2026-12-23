@@ -1,0 +1,14 @@
+---
+source: crates/bazarr-core/tests/it/goldens.rs
+expression: written
+---
+[
+  {
+    "interval": "every 1 hour",
+    "job_id": "update_series",
+    "job_running": false,
+    "name": "Update Series list from Sonarr",
+    "next_run_in": "in 42 minutes",
+    "next_run_time": "17:00"
+  }
+]

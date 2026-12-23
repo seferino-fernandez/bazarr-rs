@@ -1,0 +1,32 @@
+---
+source: crates/bazarr-cli/tests/it/render_snapshots.rs
+expression: "capture(&name, &run)"
+---
+{
+  "data": [
+    {
+      "action": {
+        "code": 4,
+        "label": "Upload"
+      },
+      "blacklisted": false,
+      "language": {
+        "code2": "en",
+        "code3": "eng",
+        "forced": false,
+        "hi": false,
+        "name": "English"
+      },
+      "monitored": true,
+      "parsed_timestamp": "07/09/26 10:00:00",
+      "provider": "manual",
+      "radarrId": 7,
+      "title": "Inception",
+      "upgradable": false
+    }
+  ],
+  "total": 3
+}
+␄
+␄
+exit 0

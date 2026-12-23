@@ -1,0 +1,13 @@
+---
+source: crates/bazarr-cli/tests/it/render_snapshots.rs
+expression: "capture(&name, &run)"
+---
+[
+  {
+    "issue": "Sonarr root folder not accessible",
+    "object": "/tv/Show"
+  }
+]
+␄
+␄
+exit 0

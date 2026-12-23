@@ -1,0 +1,137 @@
+---
+source: crates/bazarr-core/tests/it/goldens.rs
+expression: written
+---
+[
+  {
+    "content": "Line 1",
+    "end": {
+      "hours": 0,
+      "microseconds": 500000,
+      "minutes": 0,
+      "seconds": 2,
+      "total_seconds": 2
+    },
+    "index": 1,
+    "proprietary": "",
+    "start": {
+      "hours": 0,
+      "microseconds": 0,
+      "minutes": 0,
+      "seconds": 1,
+      "total_seconds": 1
+    }
+  },
+  {
+    "content": "Line 2",
+    "end": {
+      "hours": 0,
+      "microseconds": 500000,
+      "minutes": 0,
+      "seconds": 4,
+      "total_seconds": 4
+    },
+    "index": 2,
+    "proprietary": "",
+    "start": {
+      "hours": 0,
+      "microseconds": 0,
+      "minutes": 0,
+      "seconds": 3,
+      "total_seconds": 3
+    }
+  },
+  {
+    "content": "Line 3",
+    "end": {
+      "hours": 0,
+      "microseconds": 500000,
+      "minutes": 0,
+      "seconds": 6,
+      "total_seconds": 6
+    },
+    "index": 3,
+    "proprietary": "",
+    "start": {
+      "hours": 0,
+      "microseconds": 0,
+      "minutes": 0,
+      "seconds": 5,
+      "total_seconds": 5
+    }
+  },
+  {
+    "end": {
+      "hours": 0,
+      "microseconds": 500000,
+      "minutes": 0,
+      "seconds": 8,
+      "total_seconds": 8
+    },
+    "index": 4,
+    "proprietary": "",
+    "start": {
+      "hours": 0,
+      "microseconds": 0,
+      "minutes": 0,
+      "seconds": 7,
+      "total_seconds": 7
+    }
+  },
+  {
+    "content": "Line 5",
+    "end": {
+      "hours": 0,
+      "microseconds": 500000,
+      "minutes": 0,
+      "seconds": 10,
+      "total_seconds": 10
+    },
+    "index": 5,
+    "proprietary": "",
+    "start": {
+      "hours": 0,
+      "microseconds": 0,
+      "minutes": 0,
+      "seconds": 9,
+      "total_seconds": 9
+    }
+  },
+  {
+    "content": "Line 6\nwith a second line",
+    "end": {
+      "hours": 0,
+      "microseconds": 500000,
+      "minutes": 0,
+      "seconds": 12,
+      "total_seconds": 12
+    },
+    "index": 6,
+    "start": {
+      "hours": 0,
+      "microseconds": 0,
+      "minutes": 0,
+      "seconds": 11,
+      "total_seconds": 11
+    }
+  },
+  {
+    "content": "Line 7",
+    "end": {
+      "hours": 0,
+      "microseconds": 500000,
+      "minutes": 0,
+      "seconds": 14,
+      "total_seconds": 14
+    },
+    "index": 7,
+    "proprietary": "",
+    "start": {
+      "hours": 0,
+      "microseconds": 0,
+      "minutes": 0,
+      "seconds": 13,
+      "total_seconds": 13
+    }
+  }
+]

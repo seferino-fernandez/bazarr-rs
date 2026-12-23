@@ -1,0 +1,11 @@
+---
+source: crates/bazarr-cli/tests/it/render_snapshots.rs
+expression: "capture(&name, &run)"
+---
+Type,Date,Count
+series,2026-07-01,3
+series,2026-07-02,0
+movies,2026-07-01,1
+␄
+␄
+exit 0

@@ -1,0 +1,15 @@
+{
+  "data": [
+    {
+      "job_id": 1,
+      "job_name": "Update Movies",
+      "status": "pending",
+      "last_run_time": null,
+      "is_progress": false,
+      "is_signalr": false,
+      "progress_value": null,
+      "progress_max": null,
+      "progress_message": null
+    }
+  ]
+}

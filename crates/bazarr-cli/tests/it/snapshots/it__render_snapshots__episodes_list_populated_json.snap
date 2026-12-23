@@ -1,0 +1,46 @@
+---
+source: crates/bazarr-cli/tests/it/render_snapshots.rs
+expression: "capture(&name, &run)"
+---
+[
+  {
+    "episode": 2,
+    "missing_subtitles": [
+      {
+        "code2": "fr",
+        "code3": "fra",
+        "forced": false,
+        "hi": true,
+        "name": "French"
+      }
+    ],
+    "monitored": true,
+    "sceneName": "breaking.bad.s01e02",
+    "season": 1,
+    "sonarrEpisodeId": 10,
+    "sonarrSeriesId": 1,
+    "subtitles": [
+      {
+        "code2": "en",
+        "code3": "eng",
+        "file_size": 1234,
+        "forced": false,
+        "hi": false,
+        "name": "English",
+        "path": "/tv/ep.en.srt"
+      },
+      {
+        "code2": "es",
+        "code3": "spa",
+        "embedded_track_id": 3,
+        "forced": false,
+        "hi": false,
+        "name": "Spanish"
+      }
+    ],
+    "title": "Cat's in the Bag..."
+  }
+]
+␄
+␄
+exit 0

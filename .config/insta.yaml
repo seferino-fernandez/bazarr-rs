@@ -1,0 +1,4 @@
+# Check snapshots the way `just test` runs the suite: under nextest, one
+# process per test, which the MCP allocation check needs to run at all.
+test:
+  runner: nextest

@@ -1,0 +1,15 @@
+---
+source: crates/bazarr-cli/tests/it/render_snapshots.rs
+expression: "capture(&name, &run)"
+---
+{
+  "operation": "delete_blacklist",
+  "subtitleIds": [
+    "998"
+  ],
+  "count": 1,
+  "queued": false
+}
+␄
+␄
+exit 0

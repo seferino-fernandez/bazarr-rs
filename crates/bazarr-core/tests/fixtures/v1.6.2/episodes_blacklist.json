@@ -1,0 +1,21 @@
+{
+  "data": [
+    {
+      "seriesTitle": "Breaking Bad",
+      "episode_number": "1x01",
+      "episodeTitle": "Pilot",
+      "sonarrSeriesId": 1,
+      "provider": "opensubtitles",
+      "subs_id": "abc",
+      "language": {
+        "name": "English",
+        "code2": "en",
+        "code3": "eng",
+        "forced": false,
+        "hi": false
+      },
+      "timestamp": "2 days ago",
+      "parsed_timestamp": "07/09/26 14:32:01"
+    }
+  ]
+}

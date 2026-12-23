@@ -1,0 +1,29 @@
+---
+source: crates/bazarr-cli/tests/it/render_snapshots.rs
+expression: "capture(&name, &run)"
+---
+{
+  "data": [
+    {
+      "missing_subtitles": [
+        {
+          "code2": "de",
+          "code3": "ger",
+          "forced": false,
+          "hi": true,
+          "name": "German"
+        }
+      ],
+      "radarrId": 7,
+      "sceneName": "arrival.2016.1080p",
+      "tags": [
+        "4k"
+      ],
+      "title": "Arrival"
+    }
+  ],
+  "total": 3
+}
+␄
+␄
+exit 0

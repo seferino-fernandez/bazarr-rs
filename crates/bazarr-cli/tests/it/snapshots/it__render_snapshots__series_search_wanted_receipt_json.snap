@@ -1,0 +1,12 @@
+---
+source: crates/bazarr-cli/tests/it/render_snapshots.rs
+expression: "capture(&name, &run)"
+---
+{
+  "operation": "search_wanted",
+  "count": 0,
+  "queued": false
+}
+␄
+␄
+exit 0

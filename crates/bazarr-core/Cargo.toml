@@ -1,0 +1,62 @@
+[package]
+name = "bazarr-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Async Rust client library for the Bazarr API"
+documentation = "https://docs.rs/bazarr-core"
+readme = "README.md"
+homepage.workspace = true
+repository.workspace = true
+license.workspace = true
+keywords = ["api-client", "bazarr", "servarr", "subtitles"]
+categories = ["api-bindings", "web-programming::http-client"]
+
+[package.metadata.docs.rs]
+all-features = true
+
+[features]
+default = ["config"]
+# Derive CLI value choices without adding clap to the default core build.
+clap = ["dep:clap"]
+# Load `Config` from `config.toml` and `BAZARR_*` environment variables.
+config = ["dep:dirs", "dep:toml"]
+# Derive `schemars::JsonSchema` on the public API models so MCP/rmcp consumers
+# can advertise tool output schemas. Off by default to keep the core client free
+# of the schemars dependency.
+schema = ["dep:schemars"]
+# Provide an in-memory transport and request recording for adapter tests.
+test-util = []
+
+[dependencies]
+bytes.workspace = true
+clap = { workspace = true, optional = true }
+dirs = { workspace = true, optional = true }
+jiff.workspace = true
+reqwest.workspace = true
+schemars = { workspace = true, optional = true }
+secrecy.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde_urlencoded.workspace = true
+serde_with.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+toml = { workspace = true, optional = true }
+tracing.workspace = true
+
+[dev-dependencies]
+# The integration tests read the recorded fixtures through `testing`.
+bazarr-core = { path = ".", features = ["test-util"] }
+insta.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "test-util"] }
+tracing-subscriber.workspace = true
+wiremock.workspace = true
+
+# Makes a FIFO for the upload type check without spawning `mkfifo`.
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+rustix.workspace = true
+
+[lints]
+workspace = true

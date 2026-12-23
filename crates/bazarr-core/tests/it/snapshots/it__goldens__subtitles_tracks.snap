@@ -1,0 +1,31 @@
+---
+source: crates/bazarr-core/tests/it/goldens.rs
+expression: written
+---
+{
+  "audio_tracks": [
+    {
+      "language": "English",
+      "name": "Surround",
+      "stream": "a:0"
+    }
+  ],
+  "embedded_subtitles_tracks": [
+    {
+      "forced": false,
+      "hearing_impaired": true,
+      "language": "English",
+      "name": "SDH",
+      "stream": "s:0"
+    }
+  ],
+  "external_subtitles_tracks": [
+    {
+      "forced": false,
+      "hearing_impaired": false,
+      "language": "Spanish",
+      "name": "ep.es.srt",
+      "path": "/tv/ep.es.srt"
+    }
+  ]
+}

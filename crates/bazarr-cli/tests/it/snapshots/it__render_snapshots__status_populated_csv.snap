@@ -1,0 +1,9 @@
+---
+source: crates/bazarr-cli/tests/it/render_snapshots.rs
+expression: "capture(&name, &run)"
+---
+Bazarr version,Package version,Sonarr version,Radarr version,Operating system,Python version,Database engine,Database migration,Bazarr directory,Config directory,Start time,Timezone,CPU cores
+v1.6.0,v1.6.0,4.0.0,5.0.0,Linux-6.0,3.11.0,SQLite 3.40.0,abc123,/app/bazarr,/config,1620000000.123,UTC,4
+␄
+␄
+exit 0

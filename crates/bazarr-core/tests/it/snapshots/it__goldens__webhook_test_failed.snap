@@ -1,0 +1,8 @@
+---
+source: crates/bazarr-core/tests/it/goldens.rs
+expression: written
+---
+{
+  "message": "Authentication failed - check username and password",
+  "success": false
+}

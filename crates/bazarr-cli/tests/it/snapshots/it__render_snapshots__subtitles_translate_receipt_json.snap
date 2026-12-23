@@ -1,0 +1,16 @@
+---
+source: crates/bazarr-cli/tests/it/render_snapshots.rs
+expression: "capture(&name, &run)"
+---
+{
+  "operation": "translate_subtitles",
+  "movieIds": [
+    7
+  ],
+  "count": 1,
+  "queued": true
+}
+␄
+bazarr: note: queued; check `bazarr system jobs list`
+␄
+exit 4

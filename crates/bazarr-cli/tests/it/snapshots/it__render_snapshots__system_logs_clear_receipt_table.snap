@@ -1,0 +1,8 @@
+---
+source: crates/bazarr-cli/tests/it/render_snapshots.rs
+expression: "capture(&name, &run)"
+---
+Done clear_system_logs
+␄
+␄
+exit 0

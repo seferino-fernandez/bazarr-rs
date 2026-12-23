@@ -1,0 +1,9 @@
+{
+  "episodes": 3,
+  "movies": 1,
+  "providers": 0,
+  "status": 2,
+  "sonarr_signalr": "LIVE",
+  "radarr_signalr": "DOWN",
+  "announcements": 0
+}

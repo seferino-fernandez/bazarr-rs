@@ -1,0 +1,14 @@
+[
+  {
+    "name": "English",
+    "code2": "en",
+    "code3": "eng",
+    "enabled": true
+  },
+  {
+    "name": "Spanish",
+    "code2": "es",
+    "code3": "spa",
+    "enabled": false
+  }
+]

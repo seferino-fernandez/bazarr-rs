@@ -1,0 +1,129 @@
+id: no-planning-comments
+snapshots:
+  "/* tracked in #7 */\nfn f() {}":
+    labels:
+    - source: "/* tracked in #7 */"
+      style: primary
+      start: 0
+      end: 19
+  "// FIXME wrong for empty input\nfn f() {}":
+    labels:
+    - source: // FIXME wrong for empty input
+      style: primary
+      start: 0
+      end: 30
+  "// Later stages add paging\nfn f() {}":
+    labels:
+    - source: // Later stages add paging
+      style: primary
+      start: 0
+      end: 26
+  "// TODO: handle paging\nfn f() {}":
+    labels:
+    - source: "// TODO: handle paging"
+      style: primary
+      start: 0
+      end: 22
+  "// XXX revisit\nfn f() {}":
+    labels:
+    - source: // XXX revisit
+      style: primary
+      start: 0
+      end: 14
+  "// fine for now\nfn f() {}":
+    labels:
+    - source: // fine for now
+      style: primary
+      start: 0
+      end: 15
+  "// formerly a free function\nfn f() {}":
+    labels:
+    - source: // formerly a free function
+      style: primary
+      start: 0
+      end: 27
+  "// handled in a follow-up\nfn f() {}":
+    labels:
+    - source: // handled in a follow-up
+      style: primary
+      start: 0
+      end: 25
+  "// it was once its own crate\nfn f() {}":
+    labels:
+    - source: // it was once its own crate
+      style: primary
+      start: 0
+      end: 28
+  "// no longer needed by the caller\nfn f() {}":
+    labels:
+    - source: // no longer needed by the caller
+      style: primary
+      start: 0
+      end: 33
+  "// phase 2 wires the cache\nfn f() {}":
+    labels:
+    - source: // phase 2 wires the cache
+      style: primary
+      start: 0
+      end: 26
+  "// previously this did X\nfn f() {}":
+    labels:
+    - source: // previously this did X
+      style: primary
+      start: 0
+      end: 24
+  "// see #12\nfn f() {}":
+    labels:
+    - source: "// see #12"
+      style: primary
+      start: 0
+      end: 10
+  "// sends the request as before\nfn f() {}":
+    labels:
+    - source: // sends the request as before
+      style: primary
+      start: 0
+      end: 30
+  "// stage one keeps it simple\nfn f() {}":
+    labels:
+    - source: // stage one keeps it simple
+      style: primary
+      start: 0
+      end: 28
+  "// switch over once the client lands\nfn f() {}":
+    labels:
+    - source: // switch over once the client lands
+      style: primary
+      start: 0
+      end: 36
+  "// the default was changed to 30\nfn f() {}":
+    labels:
+    - source: // the default was changed to 30
+      style: primary
+      start: 0
+      end: 32
+  "// the variant will be re-added when needed\nfn f() {}":
+    labels:
+    - source: // the variant will be re-added when needed
+      style: primary
+      start: 0
+      end: 43
+  "// this used to be a string\nfn f() {}":
+    labels:
+    - source: // this used to be a string
+      style: primary
+      start: 0
+      end: 27
+  "// trimmed port of widgetarr-rs\nfn f() {}":
+    labels:
+    - source: // trimmed port of widgetarr-rs
+      style: primary
+      start: 0
+      end: 31
+  "/// Fixed in #340.\nfn f() {}":
+    labels:
+    - source: |
+        /// Fixed in #340.
+      style: primary
+      start: 0
+      end: 19

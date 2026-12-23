@@ -1,0 +1,15 @@
+{
+  "data": [
+    {
+      "job_id": 5,
+      "job_name": "Sync Subtitles",
+      "status": "running",
+      "last_run_time": "2026-07-12 09:00:00",
+      "is_progress": true,
+      "is_signalr": false,
+      "progress_value": 3,
+      "progress_max": 10,
+      "progress_message": "3 of 10"
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "data": [
+    {
+      "type": "backup",
+      "filename": "bazarr_backup_v1.6.2.2026.10.20.zip",
+      "size": "12.3 MB",
+      "date": "Oct 20 2026"
+    },
+    {
+      "type": "backup",
+      "filename": "bazarr_backup_v1.6.2.2026.10.18.zip",
+      "size": "980.1 kB",
+      "date": "Oct 18 2026"
+    }
+  ]
+}

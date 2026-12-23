@@ -1,0 +1,8 @@
+---
+source: crates/bazarr-cli/tests/it/render_snapshots.rs
+expression: "capture(&name, &run)"
+---
+Task Id,Name,Interval,Next Run,Running
+␄
+␄
+exit 0

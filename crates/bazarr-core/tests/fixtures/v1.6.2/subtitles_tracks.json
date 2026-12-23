@@ -1,0 +1,29 @@
+{
+  "data": {
+    "audio_tracks": [
+      {
+        "stream": "a:0",
+        "name": "Surround",
+        "language": "English"
+      }
+    ],
+    "embedded_subtitles_tracks": [
+      {
+        "stream": "s:0",
+        "name": "SDH",
+        "language": "English",
+        "forced": false,
+        "hearing_impaired": true
+      }
+    ],
+    "external_subtitles_tracks": [
+      {
+        "name": "ep.es.srt",
+        "path": "/tv/ep.es.srt",
+        "language": "Spanish",
+        "forced": false,
+        "hearing_impaired": false
+      }
+    ]
+  }
+}

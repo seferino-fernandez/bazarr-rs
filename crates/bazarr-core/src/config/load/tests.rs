@@ -1,0 +1,410 @@
+use super::{ConfigOverrides, default_config_path};
+use crate::Config;
+use crate::env::MapEnv;
+use crate::error::{ConfigError, Error};
+use secrecy::{ExposeSecret, SecretString};
+use serde::Deserialize;
+use std::path::Path;
+use std::path::PathBuf;
+use std::time::Duration;
+
+fn at(path: &Path) -> ConfigOverrides {
+    ConfigOverrides {
+        config: Some(path.to_path_buf()),
+        ..ConfigOverrides::default()
+    }
+}
+
+/// Keeps the developer's own config file out of a test.
+fn missing_config() -> ConfigOverrides {
+    at(Path::new("/nonexistent/bazarr/config.toml"))
+}
+
+fn overrides_with_key(key: &str) -> ConfigOverrides {
+    ConfigOverrides {
+        api_key: Some(SecretString::from(key)),
+        ..missing_config()
+    }
+}
+
+fn api_key_of(config: &Config) -> &str {
+    config.api_key.as_ref().unwrap().expose_secret()
+}
+
+fn config_error(error: Error) -> ConfigError {
+    let Error::Config(config) = error else {
+        panic!("expected a configuration error, got {error:?}");
+    };
+    config
+}
+
+/// Writes `text` as a config file in `dir` and returns overrides naming it.
+fn file(dir: &tempfile::TempDir, text: &str) -> ConfigOverrides {
+    let path = dir.path().join("config.toml");
+    std::fs::write(&path, text).unwrap();
+    at(&path)
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct Extension {
+    #[serde(default)]
+    adapter: AdapterSettings,
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct AdapterSettings {
+    enabled: bool,
+}
+
+#[test]
+fn defaults_apply_when_nothing_is_configured() {
+    let config = Config::load_with_env(missing_config(), &MapEnv::new()).unwrap();
+    assert_eq!(config.base_url.as_str(), "http://localhost:6767/");
+    assert!(config.api_key.is_none());
+    assert_eq!(config.log.level, None);
+    assert_eq!(config.http.timeout, Duration::from_secs(30));
+    assert_eq!(config.http.transfer_timeout, Duration::from_secs(300));
+}
+
+#[test]
+fn a_toml_error_never_quotes_the_api_key_from_the_file() {
+    let dir = tempfile::tempdir().unwrap();
+    for text in [
+        "api_key = \"leak-me\"\nbase_url = \n",
+        "api_key = \"leak-me\"\n[http\n",
+        "api_key = leak-me\n",
+        "[http]\ntimeout_secs = \"leak-me\"\n",
+    ] {
+        let error = Config::load_with_env(file(&dir, text), &MapEnv::new()).unwrap_err();
+        let rendered = format!("{error} {error:?} {error:#}");
+        assert!(!rendered.contains("leak-me"), "{text:?} gave {rendered}");
+        assert!(
+            matches!(&error, Error::Config(ConfigError::Toml { .. })),
+            "{error:?}"
+        );
+    }
+}
+
+#[test]
+fn a_toml_error_names_the_file_line_and_column() {
+    let dir = tempfile::tempdir().unwrap();
+    let overrides = file(
+        &dir,
+        "base_url = \"http://h\"\n[http]\ntimeout_secs = true\n",
+    );
+    let path = overrides.config.clone().unwrap();
+    let error = config_error(Config::load_with_env(overrides, &MapEnv::new()).unwrap_err());
+    let ConfigError::Toml {
+        path: named,
+        line,
+        column,
+        message,
+    } = error
+    else {
+        panic!("expected a TOML error, got {error:?}");
+    };
+    assert_eq!(named, path);
+    assert_eq!((line, column), (Some(3), Some(16)));
+    assert!(message.contains("expected u64"), "{message}");
+}
+
+#[test]
+fn unknown_keys_and_tables_still_parse() {
+    let dir = tempfile::tempdir().unwrap();
+    let overrides = file(
+        &dir,
+        "colour = \"blue\"\n[http]\nretries = 3\n[other]\nx = 1\n",
+    );
+    Config::load_with_env(overrides, &MapEnv::new()).unwrap();
+}
+
+#[test]
+fn an_invalid_timeout_variable_is_a_typed_error_naming_it() {
+    let env = MapEnv::new().with("BAZARR_HTTP_TIMEOUT_SECS", "fast");
+    let error = config_error(Config::load_with_env(missing_config(), &env).unwrap_err());
+    assert!(
+        matches!(
+            error,
+            ConfigError::InvalidEnv {
+                var: "BAZARR_HTTP_TIMEOUT_SECS",
+                ..
+            }
+        ),
+        "{error:?}"
+    );
+    assert!(!format!("{error} {error:?}").contains("fast"));
+}
+
+#[test]
+fn an_invalid_transfer_timeout_variable_is_a_typed_error_naming_it() {
+    let env = MapEnv::new().with("BAZARR_HTTP_TRANSFER_TIMEOUT_SECS", "-1");
+    let error = config_error(Config::load_with_env(missing_config(), &env).unwrap_err());
+    assert!(
+        matches!(
+            error,
+            ConfigError::InvalidEnv {
+                var: "BAZARR_HTTP_TRANSFER_TIMEOUT_SECS",
+                ..
+            }
+        ),
+        "{error:?}"
+    );
+}
+
+#[test]
+fn timeouts_come_from_the_file_and_the_environment_wins() {
+    let dir = tempfile::tempdir().unwrap();
+    let text = "[http]\ntimeout_secs = 5\ntransfer_timeout_secs = 60\n";
+    let from_file = Config::load_with_env(file(&dir, text), &MapEnv::new()).unwrap();
+    assert_eq!(from_file.http.timeout, Duration::from_secs(5));
+    assert_eq!(from_file.http.transfer_timeout, Duration::from_secs(60));
+
+    let env = MapEnv::new()
+        .with("BAZARR_HTTP_TIMEOUT_SECS", "7")
+        .with("BAZARR_HTTP_TRANSFER_TIMEOUT_SECS", "")
+        .with("BAZARR_HTTP_CONNECT_TIMEOUT_SECS", "fast");
+    let from_env = Config::load_with_env(file(&dir, text), &env).unwrap();
+    assert_eq!(from_env.http.timeout, Duration::from_secs(7));
+    assert_eq!(from_env.http.transfer_timeout, Duration::from_secs(60));
+}
+
+#[test]
+fn a_missing_winning_env_key_file_names_the_variable_and_the_path() {
+    let env = MapEnv::new().with("BAZARR_API_KEY_FILE", "/nonexistent");
+    let error = config_error(Config::load_with_env(missing_config(), &env).unwrap_err());
+    assert_eq!(
+        error,
+        ConfigError::SecretFile {
+            source: "BAZARR_API_KEY_FILE",
+            path: PathBuf::from("/nonexistent"),
+            kind: std::io::ErrorKind::NotFound,
+        }
+    );
+    let rendered = error.to_string();
+    assert!(rendered.contains("BAZARR_API_KEY_FILE"), "{rendered}");
+    assert!(rendered.contains("/nonexistent"), "{rendered}");
+}
+
+#[test]
+fn a_missing_winning_toml_key_file_names_the_key_and_the_path() {
+    let dir = tempfile::tempdir().unwrap();
+    let overrides = file(&dir, "api_key_file = \"/nonexistent/key\"\n");
+    let error = config_error(Config::load_with_env(overrides, &MapEnv::new()).unwrap_err());
+    assert!(
+        matches!(
+            &error,
+            ConfigError::SecretFile { source: "api_key_file", path, .. }
+                if path == Path::new("/nonexistent/key")
+        ),
+        "{error:?}"
+    );
+}
+
+#[test]
+fn the_default_path_prefers_an_existing_platform_file() {
+    let config_dir = tempfile::tempdir().unwrap();
+    let platform = config_dir.path().join("bazarr").join("config.toml");
+    std::fs::create_dir_all(platform.parent().unwrap()).unwrap();
+    std::fs::write(&platform, "").unwrap();
+    assert_eq!(
+        default_config_path(Some(config_dir.path()), Some(Path::new("/home/me"))),
+        Some(platform)
+    );
+}
+
+#[test]
+fn the_default_path_falls_back_to_home_without_a_platform_file() {
+    let config_dir = tempfile::tempdir().unwrap();
+    let home = Path::new("/home/me");
+    let expected = Some(PathBuf::from("/home/me/.config/bazarr/config.toml"));
+    assert_eq!(
+        default_config_path(Some(config_dir.path()), Some(home)),
+        expected
+    );
+    assert_eq!(default_config_path(None, Some(home)), expected);
+}
+
+#[test]
+fn the_default_path_is_unknown_without_either_directory() {
+    assert_eq!(default_config_path(None, None), None);
+}
+
+#[test]
+fn an_extension_shares_the_one_file_read_with_core() {
+    let dir = tempfile::tempdir().unwrap();
+    let overrides = file(&dir, "api_key = \"file-key\"\n[adapter]\nenabled = true\n");
+    let (config, extension) =
+        Config::load_with_extension::<Extension>(overrides, &MapEnv::new()).unwrap();
+    assert_eq!(api_key_of(&config), "file-key");
+    assert!(extension.adapter.enabled);
+}
+
+#[test]
+fn an_extension_defaults_when_the_file_or_its_table_is_missing() {
+    let dir = tempfile::tempdir().unwrap();
+    for overrides in [missing_config(), file(&dir, "[log]\nlevel = \"warn\"\n")] {
+        let (_, extension) =
+            Config::load_with_extension::<Extension>(overrides, &MapEnv::new()).unwrap();
+        assert!(!extension.adapter.enabled);
+    }
+}
+
+#[test]
+fn an_extension_value_of_the_wrong_type_is_located_and_masked() {
+    let dir = tempfile::tempdir().unwrap();
+    let overrides = file(&dir, "[adapter]\nenabled = \"maybe\"\n");
+    let error = Config::load_with_extension::<Extension>(overrides, &MapEnv::new()).unwrap_err();
+    let ConfigError::Toml {
+        line,
+        column,
+        message,
+        ..
+    } = config_error(error)
+    else {
+        panic!("expected a TOML error");
+    };
+    assert_eq!((line, column), (Some(2), Some(11)));
+    assert!(message.contains("expected a boolean"), "{message}");
+    assert!(!message.contains("maybe"), "{message}");
+}
+
+#[test]
+fn an_invalid_winning_base_url_is_a_config_error() {
+    let env = MapEnv::new().with("BAZARR_BASE_URL", "ftp://h");
+    let error = config_error(Config::load_with_env(missing_config(), &env).unwrap_err());
+    assert!(
+        matches!(error, ConfigError::InvalidBaseUrl { .. }),
+        "{error:?}"
+    );
+}
+
+#[test]
+fn override_key_wins_without_opening_the_env_key_file() {
+    let env = MapEnv::new().with("BAZARR_API_KEY_FILE", "/nonexistent");
+    let config = Config::load_with_env(overrides_with_key("cli-key"), &env).unwrap();
+    assert_eq!(api_key_of(&config), "cli-key");
+}
+
+#[test]
+fn env_key_wins_without_opening_the_toml_key_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let overrides = file(&dir, "api_key_file = \"/nonexistent\"\n");
+    let env = MapEnv::new().with("BAZARR_API_KEY", "env-key");
+    let config = Config::load_with_env(overrides, &env).unwrap();
+    assert_eq!(api_key_of(&config), "env-key");
+}
+
+#[test]
+fn override_base_url_beats_env_and_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let overrides = ConfigOverrides {
+        base_url: Some("https://cli.example.test".into()),
+        ..file(&dir, "base_url = \"https://file.example.test\"\n")
+    };
+    let env = MapEnv::new().with("BAZARR_BASE_URL", "https://env.example.test");
+    let config = Config::load_with_env(overrides, &env).unwrap();
+    assert_eq!(config.base_url.as_str(), "https://cli.example.test/");
+}
+
+#[test]
+fn env_base_url_beats_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let overrides = file(&dir, "base_url = \"https://file.example.test\"\n");
+    let env = MapEnv::new().with("BAZARR_BASE_URL", "https://env.example.test");
+    let config = Config::load_with_env(overrides, &env).unwrap();
+    assert_eq!(config.base_url.as_str(), "https://env.example.test/");
+}
+
+#[test]
+fn blank_override_key_is_an_error_naming_the_flag() {
+    let env = MapEnv::new().with("BAZARR_API_KEY", "env-key");
+    for blank in ["", "  \t"] {
+        let error = Config::load_with_env(overrides_with_key(blank), &env).unwrap_err();
+        assert_eq!(
+            config_error(error).to_string(),
+            "the API key from --api-key is blank"
+        );
+    }
+}
+
+#[test]
+fn blank_env_key_is_an_error_naming_the_variable() {
+    let env = MapEnv::new().with("BAZARR_API_KEY", " ");
+    let error = Config::load_with_env(missing_config(), &env).unwrap_err();
+    assert_eq!(
+        config_error(error).to_string(),
+        "the API key from BAZARR_API_KEY is blank"
+    );
+}
+
+#[test]
+fn blank_toml_key_is_an_error_naming_the_field() {
+    let dir = tempfile::tempdir().unwrap();
+    let error =
+        Config::load_with_env(file(&dir, "api_key = \"   \"\n"), &MapEnv::new()).unwrap_err();
+    assert_eq!(
+        config_error(error).to_string(),
+        "the API key from api_key in config.toml is blank"
+    );
+}
+
+#[test]
+fn whitespace_only_secret_files_are_errors_naming_their_layer() {
+    let dir = tempfile::tempdir().unwrap();
+    let secret = dir.path().join("api-key");
+    std::fs::write(&secret, " \n\t\n").unwrap();
+    let secret = secret.to_str().unwrap();
+
+    let env = MapEnv::new().with("BAZARR_API_KEY_FILE", secret);
+    let error = Config::load_with_env(missing_config(), &env).unwrap_err();
+    assert_eq!(
+        config_error(error).to_string(),
+        format!("the API key from BAZARR_API_KEY_FILE ({secret}) is blank")
+    );
+
+    let overrides = file(&dir, &format!("api_key_file = \"{secret}\"\n"));
+    let file_error = Config::load_with_env(overrides, &MapEnv::new()).unwrap_err();
+    assert_eq!(
+        config_error(file_error).to_string(),
+        "the API key from api_key_file in config.toml is blank"
+    );
+}
+
+#[test]
+fn env_api_key_beats_file_value() {
+    let dir = tempfile::tempdir().unwrap();
+    let overrides = file(&dir, "api_key = \"from-toml\"\n");
+    let env = MapEnv::new().with("BAZARR_API_KEY", "from-env");
+    let config = Config::load_with_env(overrides, &env).unwrap();
+    assert_eq!(api_key_of(&config), "from-env");
+}
+
+#[test]
+fn toml_value_and_file_conflict_errors() {
+    let dir = tempfile::tempdir().unwrap();
+    let overrides = file(&dir, "api_key = \"a\"\napi_key_file = \"/tmp/x\"\n");
+    let error = config_error(Config::load_with_env(overrides, &MapEnv::new()).unwrap_err());
+    assert_eq!(error, ConfigError::ConflictingApiKey);
+}
+
+#[test]
+fn log_level_env_overrides_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let text = "[log]\nlevel = \"warn\"\n";
+    let from_file = Config::load_with_env(file(&dir, text), &MapEnv::new()).unwrap();
+    assert_eq!(from_file.log.level.as_deref(), Some("warn"));
+
+    let env = MapEnv::new().with("BAZARR_LOG_LEVEL", "debug");
+    let from_env = Config::load_with_env(file(&dir, text), &env).unwrap();
+    assert_eq!(from_env.log.level.as_deref(), Some("debug"));
+}
+
+#[test]
+fn api_key_file_is_read_and_trimmed() {
+    let dir = tempfile::tempdir().unwrap();
+    let secret = dir.path().join("api-key");
+    std::fs::write(&secret, "  secret-key\n\n").unwrap();
+    let env = MapEnv::new().with("BAZARR_API_KEY_FILE", secret.to_str().unwrap());
+    let config = Config::load_with_env(missing_config(), &env).unwrap();
+    assert_eq!(api_key_of(&config), "secret-key");
+}

@@ -1,0 +1,9 @@
+---
+source: crates/bazarr-cli/tests/it/render_snapshots.rs
+expression: "capture(&name, &run)"
+---
+Name,Date,Pre-release,Current
+v1.6.0,2026-01-15,No,Yes
+␄
+␄
+exit 0

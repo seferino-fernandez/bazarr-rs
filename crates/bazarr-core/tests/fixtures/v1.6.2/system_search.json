@@ -1,0 +1,14 @@
+[
+  {
+    "title": "Breaking Bad",
+    "year": "2008",
+    "sonarrSeriesId": 12,
+    "poster": "/images/series/MediaCover/12/poster-250.jpg"
+  },
+  {
+    "title": "El Camino: A Breaking Bad Movie",
+    "year": "2019",
+    "radarrId": 7,
+    "poster": "/images/movies/MediaCover/7/poster-500.jpg"
+  }
+]

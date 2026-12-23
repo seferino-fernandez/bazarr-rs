@@ -1,0 +1,17 @@
+{
+  "data": [
+    {
+      "sonarrSeriesId": 1,
+      "title": "Breaking Bad",
+      "year": "2008",
+      "monitored": true,
+      "episodeFileCount": 62,
+      "episodeMissingCount": 3,
+      "profileId": 4,
+      "tags": [
+        "favorite"
+      ]
+    }
+  ],
+  "total": 2
+}

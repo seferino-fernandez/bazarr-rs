@@ -1,0 +1,43 @@
+{
+  "data": [
+    {
+      "sonarrEpisodeId": 10,
+      "sonarrSeriesId": 1,
+      "season": 1,
+      "episode": 2,
+      "title": "Cat's in the Bag...",
+      "subtitles": [
+        {
+          "id": 42,
+          "name": "Spanish",
+          "code2": "es",
+          "code3": "spa",
+          "path": null,
+          "forced": false,
+          "hi": false,
+          "embedded_track_id": 3
+        },
+        {
+          "name": "English",
+          "code2": "en",
+          "code3": "eng",
+          "path": "/tv/ep.en.srt",
+          "forced": false,
+          "hi": false,
+          "file_size": 1234
+        },
+        {
+          "id": null,
+          "name": "French",
+          "code2": "fr",
+          "code3": "fra",
+          "path": "/tv/ep.fr.srt",
+          "forced": false,
+          "hi": false,
+          "file_size": 987
+        }
+      ],
+      "missing_subtitles": []
+    }
+  ]
+}

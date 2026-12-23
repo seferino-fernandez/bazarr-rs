@@ -1,0 +1,14 @@
+---
+source: crates/bazarr-cli/tests/it/render_snapshots.rs
+expression: "capture(&name, &run)"
+---
++-------+
+| Tag   |
++=======+
+| 4k    |
+|-------|
+| anime |
++-------+
+␄
+␄
+exit 0

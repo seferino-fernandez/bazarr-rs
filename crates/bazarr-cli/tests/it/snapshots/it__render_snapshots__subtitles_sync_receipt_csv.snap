@@ -1,0 +1,10 @@
+---
+source: crates/bazarr-cli/tests/it/render_snapshots.rs
+expression: "capture(&name, &run)"
+---
+operation,ids,count,queued
+sync_subtitles,345,1,true
+␄
+bazarr: note: queued; check `bazarr system jobs list`
+␄
+exit 4

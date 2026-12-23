@@ -1,0 +1,16 @@
+---
+source: crates/bazarr-cli/tests/it/render_snapshots.rs
+expression: "capture(&name, &run)"
+---
+Badges
+  Wanted episodes      3
+  Wanted movies        1
+  Throttled providers  0
+  Health issues        2
+  Announcements        0
+SignalR
+  Sonarr  Live
+  Radarr  Down
+␄
+␄
+exit 0

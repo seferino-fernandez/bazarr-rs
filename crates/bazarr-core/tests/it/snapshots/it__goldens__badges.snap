@@ -1,0 +1,13 @@
+---
+source: crates/bazarr-core/tests/it/goldens.rs
+expression: written
+---
+{
+  "announcements": 0,
+  "episodes": 3,
+  "movies": 1,
+  "providers": 0,
+  "radarr_signalr": "DOWN",
+  "sonarr_signalr": "LIVE",
+  "status": 2
+}

@@ -1,0 +1,14 @@
+---
+source: crates/bazarr-core/tests/it/goldens.rs
+expression: written
+---
+[
+  {
+    "sonarrSeriesId": 3,
+    "title": "The Expanse"
+  },
+  {
+    "radarrId": 9,
+    "title": "The Matrix"
+  }
+]

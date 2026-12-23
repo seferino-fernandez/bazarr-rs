@@ -1,0 +1,38 @@
+[package]
+name = "bazarr-catalog"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Internal operation catalog shared by bazarr-cli and bazarr-mcp"
+readme = "README.md"
+homepage.workspace = true
+repository.workspace = true
+license.workspace = true
+keywords = ["bazarr", "cli", "mcp", "servarr", "subtitles"]
+categories = ["command-line-utilities"]
+
+[package.metadata.docs.rs]
+all-features = true
+
+[features]
+# Each operation's CLI face: its command paths, top-level shortcut and clap
+# arguments.
+cli = ["dep:clap", "bazarr-core/clap"]
+# Each operation's MCP face, and the receipt's JSON schema for tool output.
+mcp = ["dep:schemars", "dep:serde_with", "bazarr-core/schema"]
+
+[dependencies]
+bazarr-core.workspace = true
+clap = { workspace = true, optional = true }
+schemars = { workspace = true, optional = true }
+serde.workspace = true
+serde_with = { workspace = true, optional = true }
+
+[dev-dependencies]
+bazarr-core = { workspace = true, features = ["test-util"] }
+serde_json.workspace = true
+tempfile.workspace = true
+tokio.workspace = true
+
+[lints]
+workspace = true

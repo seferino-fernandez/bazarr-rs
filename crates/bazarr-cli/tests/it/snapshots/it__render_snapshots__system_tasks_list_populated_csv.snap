@@ -1,0 +1,9 @@
+---
+source: crates/bazarr-cli/tests/it/render_snapshots.rs
+expression: "capture(&name, &run)"
+---
+Task Id,Name,Interval,Next Run,Running
+update_series,Update Series list from Sonarr,every 1 hour,17:00,No
+␄
+␄
+exit 0

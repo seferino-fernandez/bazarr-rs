@@ -1,0 +1,30 @@
+---
+source: crates/bazarr-cli/tests/it/render_snapshots.rs
+expression: "capture(&name, &run)"
+---
+{
+  "data": [
+    {
+      "imdbId": "tt2543164",
+      "missing_subtitles": [],
+      "monitored": true,
+      "radarrId": 7,
+      "subtitles": [
+        {
+          "code2": "en",
+          "code3": "eng",
+          "forced": false,
+          "hi": false,
+          "name": "English",
+          "path": "/movies/arrival.en.srt"
+        }
+      ],
+      "title": "Arrival",
+      "year": "2016"
+    }
+  ],
+  "total": 1
+}
+␄
+␄
+exit 0

@@ -1,0 +1,150 @@
+name: Release Binaries
+
+on:
+  release:
+    types: [published]
+
+permissions: {}
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  upload-assets:
+    name: Build and upload (${{ matrix.target }})
+    if: github.repository_owner == 'seferino-fernandez' && !github.event.release.prerelease
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+          - os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+          - os: macos-latest
+            target: x86_64-apple-darwin
+          - os: macos-latest
+            target: aarch64-apple-darwin
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+          - os: windows-11-arm
+            target: aarch64-pc-windows-msvc
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Rust toolchain
+        shell: bash
+        run: |
+          rustup toolchain install
+          rustup target add "${{ matrix.target }}"
+          rustc --version
+
+      - name: Build and upload bazarr
+        uses: taiki-e/upload-rust-binary-action@f0d45ae91ee7b8ee928de7a9d04d893a08bcbec6 # v1.30.2
+        with:
+          bin: bazarr
+          target: ${{ matrix.target }}
+          include: LICENSE,README.md
+          tar: unix
+          zip: windows
+          checksum: sha256
+          locked: true
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and upload bazarr-mcp
+        uses: taiki-e/upload-rust-binary-action@f0d45ae91ee7b8ee928de7a9d04d893a08bcbec6 # v1.30.2
+        with:
+          bin: bazarr-mcp
+          target: ${{ matrix.target }}
+          include: LICENSE,README.md
+          tar: unix
+          zip: windows
+          checksum: sha256
+          locked: true
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+  homebrew:
+    name: Update Homebrew formulas
+    if: github.repository_owner == 'seferino-fernandez' && !github.event.release.prerelease
+    needs: upload-assets
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Checkout Homebrew tap
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: seferino-fernandez/homebrew-tools
+          path: homebrew-tap
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+
+      - name: Render and validate formulas
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          version="${TAG#v}"
+          mkdir -p checksums homebrew-tap/Formula
+
+          sha_of() {
+            local asset="$1"
+            gh release download "$TAG" --pattern "${asset}.sha256" --dir checksums --clobber
+            awk '{print $1}' "checksums/${asset}.sha256"
+          }
+
+          for bin in bazarr bazarr-mcp; do
+            darwin_arm64="$(sha_of "${bin}-aarch64-apple-darwin")"
+            darwin_x86_64="$(sha_of "${bin}-x86_64-apple-darwin")"
+            linux_arm64="$(sha_of "${bin}-aarch64-unknown-linux-gnu")"
+            linux_x86_64="$(sha_of "${bin}-x86_64-unknown-linux-gnu")"
+
+            formula="homebrew-tap/Formula/${bin}.rb"
+            .github/scripts/homebrew-formula.sh \
+              "$bin" \
+              "$version" \
+              "$darwin_arm64" \
+              "$darwin_x86_64" \
+              "$linux_arm64" \
+              "$linux_x86_64" > "$formula"
+            ruby -c "$formula"
+          done
+
+      - name: Commit and push formulas to Homebrew tap
+        shell: bash
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          version="${TAG#v}"
+          cd homebrew-tap
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add Formula/bazarr.rb Formula/bazarr-mcp.rb
+          if git diff --cached --quiet; then
+            echo "Homebrew formulas are already up to date."
+            exit 0
+          fi
+
+          git commit -m "chore(bazarr): update formulas to ${version}"
+
+          for attempt in 1 2 3; do
+            if git push; then
+              exit 0
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "::error::failed to push Homebrew formulas after 3 attempts"
+              exit 1
+            fi
+            git pull --rebase
+          done

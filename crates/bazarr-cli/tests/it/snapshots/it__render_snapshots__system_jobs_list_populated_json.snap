@@ -1,0 +1,20 @@
+---
+source: crates/bazarr-cli/tests/it/render_snapshots.rs
+expression: "capture(&name, &run)"
+---
+[
+  {
+    "is_progress": true,
+    "is_signalr": false,
+    "job_id": 5,
+    "job_name": "Sync Subtitles",
+    "last_run_time": "2026-07-12 09:00:00",
+    "progress_max": 10,
+    "progress_message": "3 of 10",
+    "progress_value": 3,
+    "status": "running"
+  }
+]
+␄
+␄
+exit 0

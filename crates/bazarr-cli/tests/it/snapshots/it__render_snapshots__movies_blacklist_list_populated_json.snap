@@ -1,0 +1,23 @@
+---
+source: crates/bazarr-cli/tests/it/render_snapshots.rs
+expression: "capture(&name, &run)"
+---
+[
+  {
+    "language": {
+      "code2": "es",
+      "code3": "spa",
+      "forced": true,
+      "hi": false,
+      "name": "Spanish"
+    },
+    "parsed_timestamp": "07/09/26 10:00:00",
+    "provider": "opensubtitles",
+    "radarrId": 7,
+    "subs_id": "xyz",
+    "title": "Inception"
+  }
+]
+␄
+␄
+exit 0

@@ -1,0 +1,15 @@
+---
+source: crates/bazarr-cli/tests/it/render_snapshots.rs
+expression: "capture(&name, &run)"
+---
+{
+  "operation": "grab_subtitles",
+  "episodeIds": [
+    345
+  ],
+  "count": 1,
+  "queued": false
+}
+␄
+␄
+exit 0

@@ -1,0 +1,22 @@
+{
+  "data": [
+    {
+      "action": 4,
+      "title": "Inception",
+      "radarrId": 7,
+      "monitored": true,
+      "language": {
+        "name": "English",
+        "code2": "en",
+        "code3": "eng",
+        "forced": false,
+        "hi": false
+      },
+      "provider": "manual",
+      "parsed_timestamp": "07/09/26 10:00:00",
+      "blacklisted": false,
+      "upgradable": false
+    }
+  ],
+  "total": 3
+}

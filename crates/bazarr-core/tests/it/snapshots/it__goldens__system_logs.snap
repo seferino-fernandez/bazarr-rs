@@ -1,0 +1,17 @@
+---
+source: crates/bazarr-core/tests/it/goldens.rs
+expression: written
+---
+[
+  {
+    "message": "Started",
+    "timestamp": "2026-07-12 10:00:00",
+    "type": "INFO"
+  },
+  {
+    "exception": "Traceback...\n  line 1",
+    "message": "Boom",
+    "timestamp": "2026-07-12 10:01:00",
+    "type": "ERROR"
+  }
+]

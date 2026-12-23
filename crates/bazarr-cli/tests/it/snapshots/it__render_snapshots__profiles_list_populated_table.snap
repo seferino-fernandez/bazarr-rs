@@ -1,0 +1,12 @@
+---
+source: crates/bazarr-cli/tests/it/render_snapshots.rs
+expression: "capture(&name, &run)"
+---
++----+---------+--------+-----------+--------------+-----+
+| ID | Name    | Cutoff | Languages | Must-Contain | Tag |
++========================================================+
+| 1  | English |        | en        |              |     |
++----+---------+--------+-----------+--------------+-----+
+␄
+␄
+exit 0

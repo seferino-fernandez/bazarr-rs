@@ -1,0 +1,14 @@
+---
+source: crates/bazarr-cli/tests/it/render_snapshots.rs
+expression: "capture(&name, &run)"
+---
++---------------+-----------+--------------+
+| Provider      | Status    | Retry        |
++==========================================+
+| opensubtitles | Good      | -            |
+|---------------+-----------+--------------|
+| podnapisi     | Throttled | in 5 minutes |
++---------------+-----------+--------------+
+␄
+␄
+exit 0

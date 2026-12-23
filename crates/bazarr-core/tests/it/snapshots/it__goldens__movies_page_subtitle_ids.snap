@@ -1,0 +1,33 @@
+---
+source: crates/bazarr-core/tests/it/goldens.rs
+expression: written
+---
+{
+  "data": [
+    {
+      "missing_subtitles": [],
+      "radarrId": 7,
+      "subtitles": [
+        {
+          "code2": "en",
+          "code3": "eng",
+          "embedded_track_id": 2,
+          "forced": false,
+          "hi": false,
+          "id": 42,
+          "name": "English"
+        },
+        {
+          "code2": "en",
+          "code3": "eng",
+          "forced": false,
+          "hi": false,
+          "name": "English",
+          "path": "/movies/arrival.en.srt"
+        }
+      ],
+      "title": "Arrival"
+    }
+  ],
+  "total": 1
+}

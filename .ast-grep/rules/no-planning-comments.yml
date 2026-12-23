@@ -1,0 +1,15 @@
+id: no-planning-comments
+language: Rust
+severity: error
+message: "Comment cites an issue, plan, history, placeholder or another repository: explain the why; issue numbers go in the commit trailer."
+rule:
+  all:
+    - any:
+        - kind: line_comment
+        - kind: block_comment
+    - any:
+        - regex: '#[0-9]+\b'
+        - regex: '(?i)\bstage (one|two|three|[0-9])\b|\blater stages?\b|\bnext stage\b|\bfollow-?up\b|\bphase [0-9]|\bfor now\b|\bwill be (added|re-?added|replaced|removed)\b|\bonce .* lands\b'
+        - regex: '(?i)\bpreviously\b|\bused to be\b|\bwas changed\b|\bas before\b|\bno longer\b|\bformerly\b|\bwas once\b'
+        - regex: '\b(TODO|FIXME|XXX)\b'
+        - regex: '\b[a-z]+arr-rs\b'

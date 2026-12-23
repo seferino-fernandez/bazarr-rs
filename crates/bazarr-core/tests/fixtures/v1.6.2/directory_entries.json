@@ -1,0 +1,12 @@
+[
+  {
+    "name": "movies",
+    "children": true,
+    "path": "/media/movies/"
+  },
+  {
+    "name": "tv",
+    "children": true,
+    "path": "/media/tv/"
+  }
+]

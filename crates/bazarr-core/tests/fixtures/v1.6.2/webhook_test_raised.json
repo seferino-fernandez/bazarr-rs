@@ -1,0 +1,6 @@
+{
+  "data": {
+    "success": false,
+    "message": "Failed to test webhook: boom"
+  }
+}

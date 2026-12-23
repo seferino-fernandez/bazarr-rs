@@ -1,0 +1,29 @@
+---
+source: crates/bazarr-core/tests/it/goldens.rs
+expression: written
+---
+[
+  {
+    "dont_matches": [
+      "resolution"
+    ],
+    "forced": "False",
+    "hearing_impaired": "False",
+    "language": "English",
+    "matches": [
+      "title",
+      "year"
+    ],
+    "orig_score": 90,
+    "original_format": "True",
+    "provider": "opensubtitles",
+    "release_info": [
+      "Arrival.2016.1080p"
+    ],
+    "score": 98,
+    "score_without_hash": 80,
+    "subtitle": "gASVLQAAAA==opaque-blob",
+    "uploader": "someone",
+    "url": "https://example.test/sub/2"
+  }
+]

@@ -1,0 +1,10 @@
+---
+source: crates/bazarr-cli/tests/it/render_snapshots.rs
+expression: "capture(&name, &run)"
+---
+Name,Path
+movies,/media/movies/
+tv,/media/tv/
+␄
+␄
+exit 0

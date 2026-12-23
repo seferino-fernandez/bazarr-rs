@@ -1,0 +1,8 @@
+---
+source: crates/bazarr-cli/tests/it/render_snapshots.rs
+expression: "capture(&name, &run)"
+---
+Done delete_blacklist for subtitle 998
+␄
+␄
+exit 0

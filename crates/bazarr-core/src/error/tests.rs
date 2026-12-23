@@ -1,0 +1,341 @@
+use super::*;
+use reqwest::Method;
+use secrecy::SecretString;
+use std::borrow::Cow;
+use std::error::Error as _;
+use std::time::Duration;
+
+const API_KEY: &str = "test-key";
+const SECRET_URL: &str = "http://u:p@host/x?apikey=test-key";
+
+/// Builds a transport error whose original text held [`SECRET_URL`].
+fn http_error() -> Error {
+    let source = reqwest::Client::new()
+        .get("http://u:p@host:99999/x?apikey=test-key")
+        .build()
+        .expect_err("an out-of-range port fails to build");
+    crate::transport::http_error(source)
+}
+
+/// Builds a decoder failure on a body that quotes [`SECRET_URL`].
+fn deserialization(endpoint: Endpoint) -> Error {
+    Error::Deserialization {
+        endpoint,
+        source: serde_json::from_str::<u32>(&format!("\"{SECRET_URL}\""))
+            .expect_err("a string is not a u32")
+            .into(),
+    }
+}
+
+/// One row per variant: the error, its Display, whether it has a source,
+/// its public message, `is_not_found` and `outcome_unknown`.
+#[expect(
+    clippy::too_many_lines,
+    reason = "one flat table row per variant reads better than splitting it"
+)]
+fn rows() -> Vec<(Error, &'static str, bool, &'static str, bool, bool)> {
+    let key = SecretString::from(API_KEY);
+    vec![
+        (
+            http_error(),
+            "HTTP transport error",
+            true,
+            "Bazarr request failed: the request could not be built",
+            false,
+            false,
+        ),
+        (
+            Error::Timeout {
+                kind: TimeoutKind::Transfer,
+            },
+            "the transfer timeout elapsed before Bazarr answered",
+            false,
+            "the transfer timeout elapsed before Bazarr answered",
+            false,
+            true,
+        ),
+        (
+            Error::Redirected {
+                status: 302,
+                location: Some(SECRET_URL.to_owned()),
+            },
+            "Bazarr answered with a redirect (302 to http://u:p@host/x?apikey=test-key); check base_url",
+            false,
+            "Bazarr answered with a redirect (302); check base_url",
+            false,
+            false,
+        ),
+        (
+            Error::Authentication,
+            "Bazarr rejected the API key (401)",
+            false,
+            "Bazarr rejected the API key (401)",
+            false,
+            false,
+        ),
+        (
+            Error::Forbidden,
+            "Bazarr refused access to this request (403)",
+            false,
+            "Bazarr refused access to this request (403)",
+            false,
+            false,
+        ),
+        (
+            Error::NotFound {
+                kind: "backup",
+                id: "nightly.zip".to_owned(),
+            },
+            "backup nightly.zip not found",
+            false,
+            "backup nightly.zip not found",
+            true,
+            false,
+        ),
+        (
+            Error::Api(ApiError::from_body(
+                404,
+                format!("{SECRET_URL} missing {API_KEY}").as_bytes(),
+                Some(&key),
+            )),
+            "API error (404): http://********@host/x?apikey=******** missing ********",
+            false,
+            "Bazarr rejected the request (HTTP 404)",
+            true,
+            false,
+        ),
+        (
+            Error::RateLimited {
+                retry_after: Duration::from_secs(30),
+            },
+            "Bazarr rate limited the request; retry after 30s",
+            false,
+            "Bazarr rate limited the request; retry after 30s",
+            false,
+            false,
+        ),
+        (
+            Error::InvalidInput {
+                field: "selector",
+                message: Cow::Borrowed("specify at least one series id or episode id"),
+            },
+            "invalid selector: specify at least one series id or episode id",
+            false,
+            "invalid selector: specify at least one series id or episode id",
+            false,
+            false,
+        ),
+        (
+            deserialization(Endpoint::new(Method::PATCH, &["api", "subtitles"])),
+            "could not decode the Bazarr response from PATCH /api/subtitles",
+            true,
+            "could not decode the Bazarr response from PATCH /api/subtitles",
+            false,
+            true,
+        ),
+        (
+            Error::Config(ConfigError::BlankApiKey {
+                source: "BAZARR_API_KEY".to_owned(),
+            }),
+            "configuration error: the API key from BAZARR_API_KEY is blank",
+            false,
+            "configuration error: the API key from BAZARR_API_KEY is blank",
+            false,
+            false,
+        ),
+        (
+            Error::Io(std::io::Error::new(
+                std::io::ErrorKind::PermissionDenied,
+                SECRET_URL,
+            )),
+            "I/O error",
+            true,
+            "I/O error: permission denied",
+            false,
+            false,
+        ),
+        (
+            Error::MissingApiKey,
+            "no API key configured; set BAZARR_API_KEY, BAZARR_API_KEY_FILE, --api-key, or api_key in config.toml",
+            false,
+            "no API key configured; set BAZARR_API_KEY, BAZARR_API_KEY_FILE, --api-key, or api_key in config.toml",
+            false,
+            false,
+        ),
+    ]
+}
+
+/// Names a variant, so a variant without a row fails to compile here.
+fn variant(error: &Error) -> &'static str {
+    match error {
+        Error::Http(_) => "Http",
+        Error::Timeout { .. } => "Timeout",
+        Error::Redirected { .. } => "Redirected",
+        Error::Authentication => "Authentication",
+        Error::Forbidden => "Forbidden",
+        Error::NotFound { .. } => "NotFound",
+        Error::Api(_) => "Api",
+        Error::RateLimited { .. } => "RateLimited",
+        Error::InvalidInput { .. } => "InvalidInput",
+        Error::Deserialization { .. } => "Deserialization",
+        Error::Config(_) => "Config",
+        Error::Io(_) => "Io",
+        Error::MissingApiKey => "MissingApiKey",
+    }
+}
+
+#[test]
+fn every_variant_has_one_row() {
+    let names: std::collections::BTreeSet<_> = rows().iter().map(|row| variant(&row.0)).collect();
+    assert_eq!(names.len(), 13, "{names:?}");
+    assert_eq!(rows().len(), 13);
+}
+
+#[test]
+fn each_variant_displays_classifies_and_words_its_public_message() {
+    for (error, display, has_source, public, not_found, unknown) in rows() {
+        let name = variant(&error);
+        assert_eq!(error.to_string(), display, "{name} Display");
+        assert_eq!(error.source().is_some(), has_source, "{name} source");
+        assert_eq!(error.public_message(), public, "{name} public message");
+        assert_eq!(error.is_not_found(), not_found, "{name} is_not_found");
+        assert_eq!(error.outcome_unknown(), unknown, "{name} outcome_unknown");
+    }
+}
+
+#[test]
+fn no_cause_repeats_in_its_parent_display() {
+    for (error, ..) in rows() {
+        let mut parent: &dyn std::error::Error = &error;
+        while let Some(cause) = parent.source() {
+            let text = cause.to_string();
+            assert!(
+                text.is_empty() || !parent.to_string().contains(&text),
+                "{}: {text:?} repeats in {:?}",
+                variant(&error),
+                parent.to_string()
+            );
+            parent = cause;
+        }
+    }
+}
+
+#[test]
+fn public_message_holds_neither_the_api_key_nor_the_host() {
+    for (error, ..) in rows() {
+        let message = error.public_message();
+        assert!(!message.contains(API_KEY), "{message}");
+        assert!(!message.contains("host"), "{message}");
+    }
+}
+
+#[test]
+fn transport_error_source_holds_no_url() {
+    let error = http_error();
+    let mut text = String::new();
+    let mut source = error.source();
+    while let Some(cause) = source {
+        text.push_str(&cause.to_string());
+        source = cause.source();
+    }
+    assert!(!text.contains("apikey"), "{text}");
+    assert!(!text.contains(API_KEY), "{text}");
+}
+
+#[test]
+fn a_read_that_does_not_decode_has_a_known_outcome() {
+    assert!(!deserialization(Endpoint::new(Method::GET, &["api", "series"])).outcome_unknown());
+}
+
+#[test]
+fn connect_timeout_has_a_known_outcome() {
+    assert!(
+        !Error::Timeout {
+            kind: TimeoutKind::Connect
+        }
+        .outcome_unknown()
+    );
+    assert!(
+        Error::Timeout {
+            kind: TimeoutKind::Request
+        }
+        .outcome_unknown()
+    );
+}
+
+#[test]
+fn api_error_other_than_404_is_not_not_found() {
+    assert!(!Error::Api(ApiError::from_body(400, b"", None)).is_not_found());
+}
+
+#[test]
+fn deserialization_error_drops_body_values() {
+    let error = DeserializationError::from(
+        serde_json::from_str::<Vec<u8>>(&format!("\"{SECRET_URL}\"")).unwrap_err(),
+    );
+    assert_eq!(
+        error.to_string(),
+        "invalid type: string, expected a sequence at line 1 column 35"
+    );
+    assert!(!format!("{error:?}").contains("host"));
+}
+
+#[test]
+fn deserialization_error_masks_unknown_variant_names() {
+    #[derive(Debug, serde::Deserialize)]
+    enum Kind {
+        Alpha,
+    }
+    let error =
+        DeserializationError::from(serde_json::from_str::<Kind>("\"hunter2\"").unwrap_err());
+    assert_eq!(
+        error.to_string(),
+        "unknown variant ********, expected `Alpha` at line 1 column 9"
+    );
+    assert!(matches!(Kind::Alpha, Kind::Alpha));
+}
+
+#[test]
+fn deserialization_error_keeps_syntax_text() {
+    let error = DeserializationError::from(serde_json::from_str::<Vec<u8>>("[1 x]").unwrap_err());
+    assert_eq!(error.to_string(), "expected `,` or `]` at line 1 column 4");
+}
+
+#[test]
+fn toml_config_error_names_the_file_line_and_column() {
+    let error = ConfigError::Toml {
+        path: "config.toml".into(),
+        line: Some(2),
+        column: Some(11),
+        message: "expected a boolean".into(),
+    };
+    assert_eq!(
+        error.to_string(),
+        "invalid config file config.toml at line 2, column 11: expected a boolean"
+    );
+}
+
+#[test]
+fn invalid_env_config_error_names_the_variable_and_the_accepted_values() {
+    let error = ConfigError::InvalidEnv {
+        var: "BAZARR_HTTP_TIMEOUT_SECS",
+        expected: "a whole number of seconds",
+    };
+    assert_eq!(
+        error.to_string(),
+        "invalid BAZARR_HTTP_TIMEOUT_SECS: expected a whole number of seconds"
+    );
+}
+
+#[test]
+fn secret_file_config_error_names_the_file_and_the_failure_kind() {
+    let error = ConfigError::SecretFile {
+        source: "BAZARR_API_KEY_FILE",
+        path: "/run/secrets/key".into(),
+        kind: std::io::ErrorKind::NotFound,
+    };
+    assert_eq!(
+        error.to_string(),
+        "could not read the API key file /run/secrets/key named by BAZARR_API_KEY_FILE: entity not found"
+    );
+}

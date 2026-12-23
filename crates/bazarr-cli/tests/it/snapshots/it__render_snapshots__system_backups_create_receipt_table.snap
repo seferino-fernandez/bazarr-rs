@@ -1,0 +1,9 @@
+---
+source: crates/bazarr-cli/tests/it/render_snapshots.rs
+expression: "capture(&name, &run)"
+---
+Queued create_system_backup
+␄
+bazarr: note: queued; check `bazarr system jobs list`
+␄
+exit 4

@@ -1,0 +1,8 @@
+---
+source: crates/bazarr-core/tests/it/goldens.rs
+expression: written
+---
+[
+  "4k",
+  "anime"
+]

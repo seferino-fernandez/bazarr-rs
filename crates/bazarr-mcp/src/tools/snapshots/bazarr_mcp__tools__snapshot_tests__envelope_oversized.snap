@@ -1,0 +1,14 @@
+---
+source: crates/bazarr-mcp/src/tools/snapshot_tests.rs
+expression: result.raw()
+---
+{
+  "content": [
+    {
+      "text": "response_too_large: 854 bytes exceeds 256; narrow the request (smaller page_size, a filter, or a specific id)",
+      "type": "text"
+    }
+  ],
+  "isError": true,
+  "resultType": "complete"
+}

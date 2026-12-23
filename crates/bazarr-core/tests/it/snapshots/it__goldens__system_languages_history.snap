@@ -1,0 +1,18 @@
+---
+source: crates/bazarr-core/tests/it/goldens.rs
+expression: written
+---
+[
+  {
+    "code2": "en",
+    "code3": "eng",
+    "enabled": false,
+    "name": "English"
+  },
+  {
+    "code2": "fr",
+    "code3": "fra",
+    "enabled": false,
+    "name": "French"
+  }
+]

@@ -1,0 +1,23 @@
+---
+source: crates/bazarr-core/tests/it/goldens.rs
+expression: written
+---
+[
+  {
+    "episodeTitle": "Pilot",
+    "episode_number": "1x01",
+    "language": {
+      "code2": "en",
+      "code3": "eng",
+      "forced": false,
+      "hi": false,
+      "name": "English"
+    },
+    "parsed_timestamp": "07/09/26 14:32:01",
+    "provider": "opensubtitles",
+    "seriesTitle": "Breaking Bad",
+    "sonarrSeriesId": 1,
+    "subs_id": "abc",
+    "timestamp": "2 days ago"
+  }
+]

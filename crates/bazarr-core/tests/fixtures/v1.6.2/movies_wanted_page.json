@@ -1,0 +1,22 @@
+{
+  "data": [
+    {
+      "radarrId": 7,
+      "title": "Arrival",
+      "sceneName": "arrival.2016.1080p",
+      "missing_subtitles": [
+        {
+          "name": "German",
+          "code2": "de",
+          "code3": "ger",
+          "forced": false,
+          "hi": true
+        }
+      ],
+      "tags": [
+        "4k"
+      ]
+    }
+  ],
+  "total": 3
+}

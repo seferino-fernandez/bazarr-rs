@@ -1,0 +1,8 @@
+---
+source: crates/bazarr-cli/tests/it/render_snapshots.rs
+expression: "capture(&name, &run)"
+---
+No directories. Bazarr also returns an empty list on any error (path missing or unreadable, Sonarr or Radarr unreachable or misconfigured), so this may be an error.
+␄
+␄
+exit 0

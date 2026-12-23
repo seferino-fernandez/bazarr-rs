@@ -1,0 +1,27 @@
+{
+  "data": [
+    {
+      "provider": "opensubtitles",
+      "subtitle": "gASVLQAAAA==opaque-blob",
+      "language": "English",
+      "score": 120,
+      "orig_score": 100,
+      "score_without_hash": 96,
+      "forced": "False",
+      "hearing_impaired": "False",
+      "original_format": "True",
+      "uploader": "someone",
+      "url": "https://example.test/sub/1",
+      "matches": [
+        "series",
+        "year"
+      ],
+      "dont_matches": [
+        "resolution"
+      ],
+      "release_info": [
+        "Breaking.Bad.S01E02.1080p"
+      ]
+    }
+  ]
+}

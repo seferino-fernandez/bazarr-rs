@@ -1,0 +1,11 @@
+---
+source: crates/bazarr-cli/tests/it/render_snapshots.rs
+expression: "capture(&name, &run)"
+---
+{
+  "message": "External webhook connection successful",
+  "success": true
+}
+␄
+␄
+exit 0

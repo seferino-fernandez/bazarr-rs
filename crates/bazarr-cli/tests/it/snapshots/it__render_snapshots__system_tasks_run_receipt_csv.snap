@@ -1,0 +1,9 @@
+---
+source: crates/bazarr-cli/tests/it/render_snapshots.rs
+expression: "capture(&name, &run)"
+---
+operation,ids,count,queued
+run_system_task,update_series,1,false
+␄
+␄
+exit 0

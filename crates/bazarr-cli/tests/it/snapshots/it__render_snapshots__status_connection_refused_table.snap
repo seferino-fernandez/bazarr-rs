@@ -1,0 +1,8 @@
+---
+source: crates/bazarr-cli/tests/it/render_snapshots.rs
+expression: "capture(\"status_connection_refused_table\", &run)"
+---
+␄
+bazarr: Bazarr request failed: connection refused
+␄
+exit 1

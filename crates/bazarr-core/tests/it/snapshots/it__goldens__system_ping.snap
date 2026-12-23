@@ -1,0 +1,7 @@
+---
+source: crates/bazarr-core/tests/it/goldens.rs
+expression: written
+---
+{
+  "status": "OK"
+}

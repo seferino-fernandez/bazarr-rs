@@ -1,0 +1,6 @@
+{
+  "data": {
+    "success": false,
+    "message": "Authentication failed - check username and password"
+  }
+}

@@ -1,0 +1,8 @@
+---
+source: crates/bazarr-cli/tests/it/render_snapshots.rs
+expression: "capture(&name, &run)"
+---
+Done delete_system_backup for backup bazarr_backup_v1.zip
+␄
+␄
+exit 0

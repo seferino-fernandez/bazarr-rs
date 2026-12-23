@@ -1,0 +1,317 @@
+---
+source: crates/bazarr-mcp/src/tools/snapshot_tests.rs
+expression: inventory(&tools)
+---
+bazarr_add_blacklist
+  cli: episodes blacklist add, movies blacklist add
+  title: Add blacklist entry
+  hints: read_only=false destructive=true idempotent=true open_world=false
+  properties: id*, language*, media_type*, provider*, series_id, subs_id*, subtitles_path*
+  output schema: 784 bytes
+bazarr_apply_subtitles_mod
+  cli: subtitles apply-mod
+  title: Apply mod to subtitles
+  hints: read_only=false destructive=true idempotent=true open_world=false
+  properties: id*, language*, media_type*, mod_name*, path*
+  output schema: 784 bytes
+bazarr_browse_system_filesystem
+  cli: system filesystem browse
+  title: Browse system filesystem
+  hints: read_only=true destructive=false idempotent=true open_world=false
+  properties: page, page_size, path, source
+  output schema: 1393 bytes
+bazarr_clear_profile
+  cli: series clear-profile, movies clear-profile
+  title: Clear language profile
+  hints: read_only=false destructive=true idempotent=true open_world=false
+  properties: media_type*, movie_ids, series_ids
+  output schema: 784 bytes
+bazarr_clear_system_logs
+  cli: system logs clear
+  title: Clear system logs
+  hints: read_only=false destructive=true idempotent=true open_world=false
+  properties: none
+  output schema: 784 bytes
+bazarr_control_system_job
+  cli: system jobs force-start, system jobs move-top, system jobs move-bottom
+  title: Control system job
+  hints: read_only=false destructive=false idempotent=true open_world=false
+  properties: action*, id*
+  output schema: 784 bytes
+bazarr_create_system_backup
+  cli: system backups create
+  title: Create system backup
+  hints: read_only=false destructive=false idempotent=false open_world=true
+  properties: none
+  output schema: 784 bytes
+bazarr_delete_blacklist
+  cli: episodes blacklist delete, movies blacklist delete
+  title: Delete blacklist
+  hints: read_only=false destructive=true idempotent=true open_world=false
+  properties: all, media_type*, provider, subs_id
+  output schema: 784 bytes
+bazarr_delete_subtitles
+  cli: episodes subtitles delete, movies subtitles delete
+  title: Delete subtitle
+  hints: read_only=false destructive=true idempotent=true open_world=false
+  properties: forced, hi, id*, language*, media_type*, path*, series_id
+  output schema: 784 bytes
+bazarr_delete_system_backup
+  cli: system backups delete
+  title: Delete system backup
+  hints: read_only=false destructive=true idempotent=true open_world=false
+  properties: filename*
+  output schema: 784 bytes
+bazarr_delete_system_job
+  cli: system jobs delete
+  title: Delete system job
+  hints: read_only=false destructive=true idempotent=true open_world=false
+  properties: id*
+  output schema: 784 bytes
+bazarr_dismiss_system_announcement
+  cli: system announcements dismiss
+  title: Dismiss system announcement
+  hints: read_only=false destructive=false idempotent=true open_world=false
+  properties: hash*
+  output schema: 784 bytes
+bazarr_download_subtitles
+  cli: episodes subtitles download, movies subtitles download
+  title: Download subtitle
+  hints: read_only=false destructive=false idempotent=false open_world=true
+  properties: forced, hi, id*, language*, media_type*, series_id
+  output schema: 784 bytes
+bazarr_empty_system_job_queue
+  cli: system jobs empty
+  title: Empty system job queue
+  hints: read_only=false destructive=true idempotent=true open_world=false
+  properties: queue_name*
+  output schema: 784 bytes
+bazarr_extract_subtitles
+  cli: subtitles extract
+  title: Extract embedded subtitles
+  hints: read_only=false destructive=false idempotent=false open_world=true
+  properties: id*, language*, media_type*, subtitles_id*
+  output schema: 784 bytes
+bazarr_get_history_stats
+  cli: history stats
+  title: Get history stats
+  hints: read_only=true destructive=false idempotent=true open_world=false
+  properties: action, language, provider, time_frame
+  output schema: 759 bytes
+bazarr_get_system_badges
+  cli: system badges
+  title: Get badges
+  hints: read_only=true destructive=false idempotent=true open_world=false
+  properties: none
+  output schema: 962 bytes
+bazarr_get_system_ping
+  cli: system ping
+  title: Ping system
+  hints: read_only=true destructive=false idempotent=true open_world=false
+  properties: none
+  output schema: 183 bytes
+bazarr_get_system_status
+  cli: system status, status
+  title: Get system status
+  hints: read_only=true destructive=false idempotent=true open_world=false
+  properties: none
+  output schema: 1610 bytes
+bazarr_grab_subtitles
+  cli: episodes subtitles grab, movies subtitles grab
+  title: Grab subtitles
+  hints: read_only=false destructive=false idempotent=false open_world=true
+  properties: forced, hi, id*, media_type*, original_format, provider*, series_id, subtitle*
+  output schema: 784 bytes
+bazarr_guess_subtitles_info
+  cli: subtitles guess-info
+  title: Guess info from subtitle filenames
+  hints: read_only=true destructive=false idempotent=true open_world=false
+  properties: filenames*, page, page_size
+  output schema: 1403 bytes
+bazarr_list_blacklist
+  cli: episodes blacklist list, movies blacklist list
+  title: List blacklist
+  hints: read_only=true destructive=false idempotent=true open_world=false
+  properties: media_type*, page, page_size, verbose
+  output schema: 3669 bytes
+bazarr_list_episodes
+  cli: episodes list
+  title: List episodes
+  hints: read_only=true destructive=false idempotent=true open_world=false
+  properties: episode_ids, page, page_size, series_ids, verbose
+  output schema: 2173 bytes
+bazarr_list_history
+  cli: episodes history list, movies history list
+  title: List history
+  hints: read_only=true destructive=false idempotent=true open_world=false
+  properties: episode_id, media_type*, movie_id, page, page_size, verbose
+  output schema: 4761 bytes
+bazarr_list_language_profiles
+  cli: profiles list
+  title: List language profiles
+  hints: read_only=true destructive=false idempotent=true open_world=false
+  properties: page, page_size, verbose
+  output schema: 985 bytes
+bazarr_list_languages
+  cli: languages list
+  title: List languages
+  hints: read_only=true destructive=false idempotent=true open_world=false
+  properties: history, page, page_size, verbose
+  output schema: 1094 bytes
+bazarr_list_library
+  cli: series list, movies list
+  title: List library
+  hints: read_only=true destructive=false idempotent=true open_world=false
+  properties: audio_language, media_type*, missing, monitored, movie_ids, no_profile, page, page_size, profile_id, series_ids, sort_by, sort_order, tags, verbose
+  output schema: 3584 bytes
+bazarr_list_media_tracks
+  cli: subtitles tracks list
+  title: List media tracks
+  hints: read_only=true destructive=false idempotent=true open_world=false
+  properties: radarr_movie_id, sonarr_episode_id, subtitles_path*
+  output schema: 2274 bytes
+bazarr_list_providers
+  cli: providers list
+  title: List providers
+  hints: read_only=true destructive=false idempotent=true open_world=false
+  properties: history, page, page_size
+  output schema: 1174 bytes
+bazarr_list_subtitles_cues
+  cli: subtitles cues list
+  title: List subtitle cues
+  hints: read_only=true destructive=false idempotent=true open_world=false
+  properties: length, start, subtitle_path*
+  output schema: 2188 bytes
+bazarr_list_system_announcements
+  cli: system announcements list
+  title: List system announcements
+  hints: read_only=true destructive=false idempotent=true open_world=false
+  properties: page, page_size, verbose
+  output schema: 1151 bytes
+bazarr_list_system_backups
+  cli: system backups list
+  title: List system backups
+  hints: read_only=true destructive=false idempotent=true open_world=false
+  properties: page, page_size, verbose
+  output schema: 1069 bytes
+bazarr_list_system_health_issues
+  cli: system health
+  title: List system health issues
+  hints: read_only=true destructive=false idempotent=true open_world=false
+  properties: page, page_size
+  output schema: 1222 bytes
+bazarr_list_system_jobs
+  cli: system jobs list
+  title: List system jobs
+  hints: read_only=true destructive=false idempotent=true open_world=false
+  properties: id, page, page_size, status, verbose
+  output schema: 1362 bytes
+bazarr_list_system_logs
+  cli: system logs list
+  title: List system logs
+  hints: read_only=true destructive=false idempotent=true open_world=false
+  properties: page, page_size, verbose
+  output schema: 1022 bytes
+bazarr_list_system_releases
+  cli: system releases
+  title: List system releases
+  hints: read_only=true destructive=false idempotent=true open_world=false
+  properties: page, page_size, verbose
+  output schema: 1114 bytes
+bazarr_list_system_tasks
+  cli: system tasks list
+  title: List system tasks
+  hints: read_only=true destructive=false idempotent=true open_world=false
+  properties: page, page_size, verbose
+  output schema: 1183 bytes
+bazarr_list_tags
+  cli: series tags list, movies tags list
+  title: List tags
+  hints: read_only=true destructive=false idempotent=true open_world=false
+  properties: media_type*, page, page_size
+  output schema: 696 bytes
+bazarr_list_wanted
+  cli: episodes wanted list, movies wanted list
+  title: List wanted
+  hints: read_only=true destructive=false idempotent=true open_world=false
+  properties: episode_ids, media_type*, movie_ids, page, page_size, verbose
+  output schema: 3320 bytes
+bazarr_reset_providers
+  cli: providers reset
+  title: Reset providers
+  hints: read_only=false destructive=false idempotent=true open_world=false
+  properties: none
+  output schema: 784 bytes
+bazarr_run_system_task
+  cli: system tasks run
+  title: Run system task
+  hints: read_only=false destructive=false idempotent=true open_world=false
+  properties: taskid*
+  output schema: 784 bytes
+bazarr_scan_disk
+  cli: series scan-disk, movies scan-disk
+  title: Scan disk
+  hints: read_only=false destructive=false idempotent=true open_world=false
+  properties: media_type*, movie_id, series_id
+  output schema: 784 bytes
+bazarr_search_library
+  cli: library search, search
+  title: Search the library
+  hints: read_only=true destructive=false idempotent=true open_world=false
+  properties: page, page_size, query*, verbose
+  output schema: 1141 bytes
+bazarr_search_missing
+  cli: series search-missing, movies search-missing
+  title: Search missing subtitles
+  hints: read_only=false destructive=false idempotent=false open_world=true
+  properties: media_type*, movie_id, series_id
+  output schema: 784 bytes
+bazarr_search_subtitles
+  cli: episodes subtitles search, movies subtitles search
+  title: Search subtitles
+  hints: read_only=true destructive=false idempotent=true open_world=true
+  properties: id*, media_type*, page, page_size, verbose
+  output schema: 1585 bytes
+bazarr_search_wanted
+  cli: series search-wanted, movies search-wanted
+  title: Search all wanted subtitles
+  hints: read_only=false destructive=false idempotent=false open_world=true
+  properties: media_type*
+  output schema: 784 bytes
+bazarr_set_profile
+  cli: series set-profile, movies set-profile
+  title: Set language profile
+  hints: read_only=false destructive=false idempotent=true open_world=false
+  properties: media_type*, movie_ids, profile_id*, series_ids
+  output schema: 784 bytes
+bazarr_sync_metadata
+  cli: series sync, movies sync
+  title: Sync metadata
+  hints: read_only=false destructive=false idempotent=true open_world=false
+  properties: media_type*, movie_id, series_id
+  output schema: 784 bytes
+bazarr_sync_subtitles
+  cli: subtitles sync
+  title: Sync subtitles
+  hints: read_only=false destructive=true idempotent=false open_world=true
+  properties: forced, gss, hi, id*, language*, max_offset_seconds, media_type*, no_fix_framerate, path*, quality_max_framerate_deviation, quality_max_offset_seconds, quality_min_score, reference
+  output schema: 784 bytes
+bazarr_test_system_webhook
+  cli: system webhooks test
+  title: Test system webhook
+  hints: read_only=false destructive=false idempotent=false open_world=true
+  properties: none
+  output schema: 346 bytes
+bazarr_translate_subtitles
+  cli: subtitles translate
+  title: Translate subtitles
+  hints: read_only=false destructive=false idempotent=false open_world=true
+  properties: forced, hi, id*, media_type*, original_format, path, subtitles_id, target_language*
+  output schema: 784 bytes
+bazarr_upload_subtitles
+  cli: episodes subtitles upload, movies subtitles upload
+  title: Upload subtitle
+  hints: read_only=false destructive=false idempotent=true open_world=false
+  properties: file_path*, forced, hi, id*, language*, media_type*, series_id
+  output schema: 784 bytes
+52 tools

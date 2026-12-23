@@ -1,0 +1,137 @@
+{
+  "data": [
+    {
+      "index": 1,
+      "content": "Line 1",
+      "proprietary": "",
+      "start": {
+        "hours": 0,
+        "minutes": 0,
+        "seconds": 1,
+        "total_seconds": 1,
+        "microseconds": 0
+      },
+      "end": {
+        "hours": 0,
+        "minutes": 0,
+        "seconds": 2,
+        "total_seconds": 2,
+        "microseconds": 500000
+      }
+    },
+    {
+      "index": 2,
+      "content": "Line 2",
+      "proprietary": "",
+      "start": {
+        "hours": 0,
+        "minutes": 0,
+        "seconds": 3,
+        "total_seconds": 3,
+        "microseconds": 0
+      },
+      "end": {
+        "hours": 0,
+        "minutes": 0,
+        "seconds": 4,
+        "total_seconds": 4,
+        "microseconds": 500000
+      }
+    },
+    {
+      "index": 3,
+      "content": "Line 3",
+      "proprietary": "",
+      "start": {
+        "hours": 0,
+        "minutes": 0,
+        "seconds": 5,
+        "total_seconds": 5,
+        "microseconds": 0
+      },
+      "end": {
+        "hours": 0,
+        "minutes": 0,
+        "seconds": 6,
+        "total_seconds": 6,
+        "microseconds": 500000
+      }
+    },
+    {
+      "index": 4,
+      "content": null,
+      "proprietary": "",
+      "start": {
+        "hours": 0,
+        "minutes": 0,
+        "seconds": 7,
+        "total_seconds": 7,
+        "microseconds": 0
+      },
+      "end": {
+        "hours": 0,
+        "minutes": 0,
+        "seconds": 8,
+        "total_seconds": 8,
+        "microseconds": 500000
+      },
+      "style": "Default"
+    },
+    {
+      "index": 5,
+      "content": "Line 5",
+      "proprietary": "",
+      "start": {
+        "hours": 0,
+        "minutes": 0,
+        "seconds": 9,
+        "total_seconds": 9,
+        "microseconds": 0
+      },
+      "end": {
+        "hours": 0,
+        "minutes": 0,
+        "seconds": 10,
+        "total_seconds": 10,
+        "microseconds": 500000
+      }
+    },
+    {
+      "index": 6,
+      "content": "Line 6\nwith a second line",
+      "start": {
+        "hours": 0,
+        "minutes": 0,
+        "seconds": 11,
+        "total_seconds": 11,
+        "microseconds": 0
+      },
+      "end": {
+        "hours": 0,
+        "minutes": 0,
+        "seconds": 12,
+        "total_seconds": 12,
+        "microseconds": 500000
+      }
+    },
+    {
+      "index": 7,
+      "content": "Line 7",
+      "proprietary": "",
+      "start": {
+        "hours": 0,
+        "minutes": 0,
+        "seconds": 13,
+        "total_seconds": 13,
+        "microseconds": 0
+      },
+      "end": {
+        "hours": 0,
+        "minutes": 0,
+        "seconds": 14,
+        "total_seconds": 14,
+        "microseconds": 500000
+      }
+    }
+  ]
+}

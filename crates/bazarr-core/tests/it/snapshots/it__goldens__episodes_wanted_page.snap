@@ -1,0 +1,27 @@
+---
+source: crates/bazarr-core/tests/it/goldens.rs
+expression: written
+---
+{
+  "data": [
+    {
+      "episodeTitle": "Cat's in the Bag...",
+      "episode_number": "1x02",
+      "missing_subtitles": [
+        {
+          "code2": "fr",
+          "code3": "fra",
+          "forced": false,
+          "hi": false,
+          "name": "French"
+        }
+      ],
+      "seriesTitle": "Breaking Bad",
+      "seriesType": "standard",
+      "sonarrEpisodeId": 10,
+      "sonarrSeriesId": 1,
+      "tags": []
+    }
+  ],
+  "total": 12
+}

@@ -1,0 +1,25 @@
+{
+  "data": [
+    {
+      "sonarrSeriesId": 1,
+      "title": "Breaking Bad",
+      "year": "2008",
+      "monitored": true,
+      "episodeFileCount": 62,
+      "episodeMissingCount": 3,
+      "tvdbId": 81189,
+      "profileId": 4,
+      "audio_language": [
+        {
+          "name": "English",
+          "code2": "en",
+          "code3": "eng"
+        }
+      ],
+      "tags": [
+        "favorite"
+      ]
+    }
+  ],
+  "total": 137
+}

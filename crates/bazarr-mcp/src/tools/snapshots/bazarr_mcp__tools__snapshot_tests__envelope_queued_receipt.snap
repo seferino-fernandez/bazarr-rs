@@ -1,0 +1,23 @@
+---
+source: crates/bazarr-mcp/src/tools/snapshot_tests.rs
+expression: result.raw()
+---
+{
+  "content": [
+    {
+      "text": "{\"count\":0,\"operation\":\"create_system_backup\",\"queued\":true}",
+      "type": "text"
+    },
+    {
+      "text": "Bazarr only queued a job; check `bazarr_list_system_jobs` for the result.",
+      "type": "text"
+    }
+  ],
+  "isError": false,
+  "resultType": "complete",
+  "structuredContent": {
+    "count": 0,
+    "operation": "create_system_backup",
+    "queued": true
+  }
+}

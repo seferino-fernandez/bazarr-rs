@@ -1,0 +1,9 @@
+---
+source: crates/bazarr-cli/tests/it/render_snapshots.rs
+expression: "capture(&name, &run)"
+---
+ID,Title,Year,Files,Missing,Profile,Monitored
+1,Breaking Bad,2008,62,3,4,Yes
+␄
+␄
+exit 0

@@ -1,0 +1,9 @@
+---
+source: crates/bazarr-cli/tests/it/render_snapshots.rs
+expression: "capture(&name, &run)"
+---
+ID,Title,Missing
+7,Arrival,de:hi
+␄
+␄
+exit 0

@@ -1,0 +1,16 @@
+---
+source: crates/bazarr-cli/tests/it/render_snapshots.rs
+expression: "capture(&name, &run)"
+---
+{
+  "operation": "clear_profile",
+  "movieIds": [
+    7,
+    8
+  ],
+  "count": 2,
+  "queued": false
+}
+␄
+␄
+exit 0

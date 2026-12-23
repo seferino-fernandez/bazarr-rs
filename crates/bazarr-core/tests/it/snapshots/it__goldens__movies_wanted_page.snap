@@ -1,0 +1,26 @@
+---
+source: crates/bazarr-core/tests/it/goldens.rs
+expression: written
+---
+{
+  "data": [
+    {
+      "missing_subtitles": [
+        {
+          "code2": "de",
+          "code3": "ger",
+          "forced": false,
+          "hi": true,
+          "name": "German"
+        }
+      ],
+      "radarrId": 7,
+      "sceneName": "arrival.2016.1080p",
+      "tags": [
+        "4k"
+      ],
+      "title": "Arrival"
+    }
+  ],
+  "total": 3
+}

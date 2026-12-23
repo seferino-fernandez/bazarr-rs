@@ -1,0 +1,13 @@
+---
+source: crates/bazarr-core/tests/it/goldens.rs
+expression: written
+---
+[
+  {
+    "is_progress": false,
+    "is_signalr": false,
+    "job_id": 7,
+    "job_name": "Search Wanted Subtitles",
+    "status": "canceled"
+  }
+]

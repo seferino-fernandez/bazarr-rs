@@ -1,0 +1,14 @@
+[workspace]
+changelog_update = false
+git_release_enable = false
+git_tag_enable = false
+
+[[package]]
+name = "bazarr-cli"
+changelog_update = true
+changelog_path = "CHANGELOG.md"
+changelog_include = ["bazarr-core", "bazarr-catalog", "bazarr-mcp"]
+git_release_enable = true
+git_release_name = "bazarr v{{ version }}"
+git_tag_enable = true
+git_tag_name = "v{{ version }}"

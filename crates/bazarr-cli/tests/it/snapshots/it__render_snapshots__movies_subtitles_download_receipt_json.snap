@@ -1,0 +1,15 @@
+---
+source: crates/bazarr-cli/tests/it/render_snapshots.rs
+expression: "capture(&name, &run)"
+---
+{
+  "operation": "download_subtitles",
+  "movieIds": [
+    7
+  ],
+  "count": 1,
+  "queued": false
+}
+␄
+␄
+exit 0

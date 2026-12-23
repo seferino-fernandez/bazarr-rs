@@ -1,0 +1,18 @@
+---
+source: crates/bazarr-core/tests/it/goldens.rs
+expression: written
+---
+[
+  {
+    "poster": "/images/series/MediaCover/12/poster-250.jpg",
+    "sonarrSeriesId": 12,
+    "title": "Breaking Bad",
+    "year": "2008"
+  },
+  {
+    "poster": "/images/movies/MediaCover/7/poster-500.jpg",
+    "radarrId": 7,
+    "title": "El Camino: A Breaking Bad Movie",
+    "year": "2019"
+  }
+]

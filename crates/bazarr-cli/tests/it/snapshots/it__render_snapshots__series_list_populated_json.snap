@@ -1,0 +1,32 @@
+---
+source: crates/bazarr-cli/tests/it/render_snapshots.rs
+expression: "capture(&name, &run)"
+---
+{
+  "data": [
+    {
+      "audio_language": [
+        {
+          "code2": "en",
+          "code3": "eng",
+          "name": "English"
+        }
+      ],
+      "episodeFileCount": 62,
+      "episodeMissingCount": 3,
+      "monitored": true,
+      "profileId": 4,
+      "sonarrSeriesId": 1,
+      "tags": [
+        "favorite"
+      ],
+      "title": "Breaking Bad",
+      "tvdbId": 81189,
+      "year": "2008"
+    }
+  ],
+  "total": 137
+}
+␄
+␄
+exit 0

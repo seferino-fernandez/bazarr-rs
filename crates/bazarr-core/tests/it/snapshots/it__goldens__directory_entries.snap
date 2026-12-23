@@ -1,0 +1,16 @@
+---
+source: crates/bazarr-core/tests/it/goldens.rs
+expression: written
+---
+[
+  {
+    "children": true,
+    "name": "movies",
+    "path": "/media/movies/"
+  },
+  {
+    "children": true,
+    "name": "tv",
+    "path": "/media/tv/"
+  }
+]

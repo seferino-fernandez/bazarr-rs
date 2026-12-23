@@ -1,0 +1,14 @@
+---
+source: crates/bazarr-mcp/src/tools/snapshot_tests.rs
+expression: result.raw()
+---
+{
+  "content": [
+    {
+      "text": "Bazarr rejected the request (HTTP 404): Not Found; use the matching list tool to find valid ids",
+      "type": "text"
+    }
+  ],
+  "isError": true,
+  "resultType": "complete"
+}

@@ -1,0 +1,23 @@
+{
+  "data": [
+    {
+      "radarrId": 7,
+      "title": "Arrival",
+      "year": "2016",
+      "monitored": true,
+      "imdbId": "tt2543164",
+      "subtitles": [
+        {
+          "name": "English",
+          "code2": "en",
+          "code3": "eng",
+          "path": "/movies/arrival.en.srt",
+          "forced": false,
+          "hi": false
+        }
+      ],
+      "missing_subtitles": []
+    }
+  ],
+  "total": 1
+}

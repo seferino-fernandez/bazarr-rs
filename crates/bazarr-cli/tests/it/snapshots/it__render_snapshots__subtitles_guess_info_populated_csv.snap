@@ -1,0 +1,10 @@
+---
+source: crates/bazarr-cli/tests/it/render_snapshots.rs
+expression: "capture(&name, &run)"
+---
+Filename,Language,Season,Episode
+Show.S01E02.en.srt,English,1,2
+Movie.2016.es.srt,Spanish,0,0
+␄
+␄
+exit 0

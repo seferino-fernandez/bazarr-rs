@@ -1,0 +1,27 @@
+---
+source: crates/bazarr-core/tests/it/goldens.rs
+expression: written
+---
+{
+  "data": [
+    {
+      "imdbId": "tt2543164",
+      "missing_subtitles": [],
+      "monitored": true,
+      "radarrId": 7,
+      "subtitles": [
+        {
+          "code2": "en",
+          "code3": "eng",
+          "forced": false,
+          "hi": false,
+          "name": "English",
+          "path": "/movies/arrival.en.srt"
+        }
+      ],
+      "title": "Arrival",
+      "year": "2016"
+    }
+  ],
+  "total": 1
+}

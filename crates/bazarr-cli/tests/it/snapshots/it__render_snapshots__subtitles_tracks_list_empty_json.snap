@@ -1,0 +1,12 @@
+---
+source: crates/bazarr-cli/tests/it/render_snapshots.rs
+expression: "capture(&name, &run)"
+---
+{
+  "audio_tracks": [],
+  "embedded_subtitles_tracks": [],
+  "external_subtitles_tracks": []
+}
+␄
+␄
+exit 0

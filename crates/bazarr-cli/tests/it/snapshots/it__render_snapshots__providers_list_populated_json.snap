@@ -1,0 +1,19 @@
+---
+source: crates/bazarr-cli/tests/it/render_snapshots.rs
+expression: "capture(&name, &run)"
+---
+[
+  {
+    "name": "opensubtitles",
+    "retry": "-",
+    "status": "Good"
+  },
+  {
+    "name": "podnapisi",
+    "retry": "in 5 minutes",
+    "status": "Throttled"
+  }
+]
+␄
+␄
+exit 0

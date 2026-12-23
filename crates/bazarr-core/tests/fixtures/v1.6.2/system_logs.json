@@ -1,0 +1,16 @@
+{
+  "data": [
+    {
+      "timestamp": "2026-07-12 10:00:00",
+      "type": "INFO",
+      "message": "Started",
+      "exception": null
+    },
+    {
+      "timestamp": "2026-07-12 10:01:00",
+      "type": "ERROR",
+      "message": "Boom",
+      "exception": "Traceback...\n  line 1"
+    }
+  ]
+}

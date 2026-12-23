@@ -1,0 +1,16 @@
+---
+source: crates/bazarr-core/tests/it/goldens.rs
+expression: written
+---
+[
+  {
+    "body": [
+      "Fixed a bug",
+      "Added a feature"
+    ],
+    "current": true,
+    "date": "2026-01-15",
+    "name": "v1.6.0",
+    "prerelease": false
+  }
+]

@@ -1,0 +1,13 @@
+---
+source: crates/bazarr-cli/tests/it/render_snapshots.rs
+expression: "capture(&name, &run)"
+---
++--------------+---------+---------------------+---------+------------+
+| Series       | Episode | Title               | Missing | Episode ID |
++=====================================================================+
+| Breaking Bad | 1x02    | Cat's in the Bag... | fr      | 10         |
++--------------+---------+---------------------+---------+------------+
+Page 1 of 1 (12 records)
+␄
+␄
+exit 0

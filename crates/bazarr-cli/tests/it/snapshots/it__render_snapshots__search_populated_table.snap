@@ -1,0 +1,14 @@
+---
+source: crates/bazarr-cli/tests/it/render_snapshots.rs
+expression: "capture(&name, &run)"
+---
++--------+----+---------------------------------+------+
+| Type   | Id | Title                           | Year |
++======================================================+
+| series | 12 | Breaking Bad                    | 2008 |
+|--------+----+---------------------------------+------|
+| movie  | 7  | El Camino: A Breaking Bad Movie | 2019 |
++--------+----+---------------------------------+------+
+␄
+␄
+exit 0

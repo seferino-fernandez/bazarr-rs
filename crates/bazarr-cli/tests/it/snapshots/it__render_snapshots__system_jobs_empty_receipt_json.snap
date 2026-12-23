@@ -1,0 +1,15 @@
+---
+source: crates/bazarr-cli/tests/it/render_snapshots.rs
+expression: "capture(&name, &run)"
+---
+{
+  "operation": "empty_system_job_queue",
+  "queueNames": [
+    "failed"
+  ],
+  "count": 1,
+  "queued": false
+}
+␄
+␄
+exit 0

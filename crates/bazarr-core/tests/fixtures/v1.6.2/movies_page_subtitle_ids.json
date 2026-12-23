@@ -1,0 +1,30 @@
+{
+  "data": [
+    {
+      "radarrId": 7,
+      "title": "Arrival",
+      "subtitles": [
+        {
+          "id": 42,
+          "name": "English",
+          "code2": "en",
+          "code3": "eng",
+          "path": null,
+          "forced": false,
+          "hi": false,
+          "embedded_track_id": 2
+        },
+        {
+          "name": "English",
+          "code2": "en",
+          "code3": "eng",
+          "path": "/movies/arrival.en.srt",
+          "forced": false,
+          "hi": false
+        }
+      ],
+      "missing_subtitles": []
+    }
+  ],
+  "total": 1
+}

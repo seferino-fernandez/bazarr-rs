@@ -1,0 +1,14 @@
+{
+  "data": [
+    {
+      "body": [
+        "Fixed a bug",
+        "Added a feature"
+      ],
+      "name": "v1.6.0",
+      "date": "2026-01-15",
+      "prerelease": false,
+      "current": true
+    }
+  ]
+}

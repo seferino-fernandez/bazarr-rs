@@ -1,0 +1,12 @@
+---
+source: crates/bazarr-cli/tests/it/render_snapshots.rs
+expression: "capture(&name, &run)"
+---
+Series
+No series history in this window.
+
+Movies
+No movie history in this window.
+␄
+␄
+exit 0

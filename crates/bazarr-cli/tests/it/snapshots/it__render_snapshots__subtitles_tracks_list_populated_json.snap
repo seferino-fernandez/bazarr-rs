@@ -1,0 +1,34 @@
+---
+source: crates/bazarr-cli/tests/it/render_snapshots.rs
+expression: "capture(&name, &run)"
+---
+{
+  "audio_tracks": [
+    {
+      "language": "English",
+      "name": "Surround",
+      "stream": "a:0"
+    }
+  ],
+  "embedded_subtitles_tracks": [
+    {
+      "forced": false,
+      "hearing_impaired": true,
+      "language": "English",
+      "name": "SDH",
+      "stream": "s:0"
+    }
+  ],
+  "external_subtitles_tracks": [
+    {
+      "forced": false,
+      "hearing_impaired": false,
+      "language": "Spanish",
+      "name": "ep.es.srt",
+      "path": "/tv/ep.es.srt"
+    }
+  ]
+}
+␄
+␄
+exit 0

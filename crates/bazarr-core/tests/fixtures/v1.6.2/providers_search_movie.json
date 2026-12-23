@@ -1,0 +1,27 @@
+{
+  "data": [
+    {
+      "provider": "opensubtitles",
+      "subtitle": "gASVLQAAAA==opaque-blob",
+      "language": "English",
+      "score": 98,
+      "orig_score": 90,
+      "score_without_hash": 80,
+      "forced": "False",
+      "hearing_impaired": "False",
+      "original_format": "True",
+      "uploader": "someone",
+      "url": "https://example.test/sub/2",
+      "matches": [
+        "title",
+        "year"
+      ],
+      "dont_matches": [
+        "resolution"
+      ],
+      "release_info": [
+        "Arrival.2016.1080p"
+      ]
+    }
+  ]
+}

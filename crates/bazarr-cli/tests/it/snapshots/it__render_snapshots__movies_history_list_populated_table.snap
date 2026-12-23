@@ -1,0 +1,13 @@
+---
+source: crates/bazarr-cli/tests/it/render_snapshots.rs
+expression: "capture(&name, &run)"
+---
++-------------------+-----------+--------+----------+----------+-------+------------+-------------+
+| Time              | Title     | Action | Language | Provider | Score | Upgradable | Blacklisted |
++=================================================================================================+
+| 07/09/26 10:00:00 | Inception | Upload | en       | manual   |       | No         | No          |
++-------------------+-----------+--------+----------+----------+-------+------------+-------------+
+Page 1 of 1 (3 records)
+␄
+␄
+exit 0

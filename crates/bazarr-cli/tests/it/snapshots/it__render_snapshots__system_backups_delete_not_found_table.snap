@@ -1,0 +1,9 @@
+---
+source: crates/bazarr-cli/tests/it/render_snapshots.rs
+expression: "capture(&name, &run)"
+---
+␄
+bazarr: Bazarr rejected the request (HTTP 404): Not Found
+bazarr: hint: list the resource to find valid ids
+␄
+exit 1

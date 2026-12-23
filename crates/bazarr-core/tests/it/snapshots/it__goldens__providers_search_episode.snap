@@ -1,0 +1,29 @@
+---
+source: crates/bazarr-core/tests/it/goldens.rs
+expression: written
+---
+[
+  {
+    "dont_matches": [
+      "resolution"
+    ],
+    "forced": "False",
+    "hearing_impaired": "False",
+    "language": "English",
+    "matches": [
+      "series",
+      "year"
+    ],
+    "orig_score": 100,
+    "original_format": "True",
+    "provider": "opensubtitles",
+    "release_info": [
+      "Breaking.Bad.S01E02.1080p"
+    ],
+    "score": 120,
+    "score_without_hash": 96,
+    "subtitle": "gASVLQAAAA==opaque-blob",
+    "uploader": "someone",
+    "url": "https://example.test/sub/1"
+  }
+]

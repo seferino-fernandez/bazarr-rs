@@ -1,0 +1,12 @@
+---
+source: crates/bazarr-cli/tests/it/render_snapshots.rs
+expression: "capture(&name, &run)"
+---
++----+---------+---------------------+--------+---------+-----------+
+| ID | Episode | Title               | Subs   | Missing | Monitored |
++===================================================================+
+| 10 | S01E02  | Cat's in the Bag... | en, es | fr:hi   | Yes       |
++----+---------+---------------------+--------+---------+-----------+
+␄
+␄
+exit 0

@@ -1,0 +1,22 @@
+---
+source: crates/bazarr-core/tests/it/goldens.rs
+expression: written
+---
+{
+  "movies": [
+    {
+      "count": 1,
+      "date": "2026-07-01"
+    }
+  ],
+  "series": [
+    {
+      "count": 3,
+      "date": "2026-07-01"
+    },
+    {
+      "count": 0,
+      "date": "2026-07-02"
+    }
+  ]
+}

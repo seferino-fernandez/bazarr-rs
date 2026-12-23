@@ -1,0 +1,9 @@
+---
+source: crates/bazarr-cli/tests/it/render_snapshots.rs
+expression: "capture(&name, &run)"
+---
+Score,Provider,Lang,HI,Forced,Uploader,Release,Subtitle
+98,opensubtitles,English,False,False,someone,Arrival.2016.1080p,gASVLQAAAA==opaque-blob
+␄
+␄
+exit 0

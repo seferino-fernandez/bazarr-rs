@@ -1,0 +1,416 @@
+//! Episode and movie subtitle history and its statistics.
+
+use bazarr_core::BazarrClient;
+use bazarr_core::models::{
+    EpisodeHistoryEntry, EpisodeId, HistoryAction, HistoryStats, HistoryStatsOptions,
+    HistoryTimeFrame, MediaKind, MovieHistoryEntry, MovieId, Page, Paging,
+};
+use serde::{Deserialize, Serialize};
+
+use super::kind;
+
+#[cfg(feature = "cli")]
+use crate::cli::{CliArgs, LeafHelp, PagingArgs};
+use crate::macros::operation;
+use crate::{Result, Run};
+
+operation! {
+    ListHistory {
+        name: "bazarr_list_history",
+        title: "List history",
+        about: "List episode or movie subtitle-event history (paged with `--page` / `--page-size`)",
+        policy: READ,
+        queued: false,
+        cli: [["episodes", "history", "list"] => EpisodeHistoryArgs, ["movies", "history", "list"] => MovieHistoryArgs],
+        mcp: "List episode or movie subtitle-event history, newest first (optional `episode_id` (episodes) or `movie_id` (movies) filter). Each row's `action` is `{ \"code\": N, \"label\": \"Download\" }`; `timestamp` is relative and `parsed_timestamp` absolute; `score` is a percentage string.",
+    }
+}
+
+/// Parameters for `bazarr_list_history`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ListHistoryParams {
+    /// Episode or movie history.
+    pub media_type: MediaKind,
+    /// The rows to return.
+    pub paging: Paging,
+    /// Episodes only: filter to one Sonarr episode id. Bazarr then ignores
+    /// the paging, and the page has no total.
+    pub episode_id: Option<EpisodeId>,
+    /// Movies only: filter to one Radarr movie id. Bazarr then ignores the
+    /// paging, and the page has no total.
+    pub movie_id: Option<MovieId>,
+}
+
+/// A page of episode or movie history, tagged by `media_type`.
+#[derive(Debug, Clone, Serialize)]
+#[serde(tag = "media_type", rename_all = "lowercase")]
+pub enum HistoryPage {
+    /// Episode history.
+    Episode {
+        /// The page.
+        #[serde(flatten)]
+        page: Page<EpisodeHistoryEntry>,
+    },
+    /// Movie history.
+    Movie {
+        /// The page.
+        #[serde(flatten)]
+        page: Page<MovieHistoryEntry>,
+    },
+}
+
+impl Run for ListHistory {
+    type Params = ListHistoryParams;
+    type Output = HistoryPage;
+
+    async fn call(client: &BazarrClient, params: ListHistoryParams) -> Result<HistoryPage> {
+        let media_type = params.media_type;
+        let paging = params.paging;
+        let history = client.history();
+        match media_type {
+            MediaKind::Episode => {
+                kind::refuses(media_type, "movie_id", params.movie_id.is_some())?;
+                Ok(HistoryPage::Episode {
+                    page: history.episodes(paging, params.episode_id).await?,
+                })
+            }
+            MediaKind::Movie => {
+                kind::refuses(media_type, "episode_id", params.episode_id.is_some())?;
+                Ok(HistoryPage::Movie {
+                    page: history.movies(paging, params.movie_id).await?,
+                })
+            }
+        }
+    }
+}
+
+/// The help of a `history list` leaf, naming its `kind`.
+#[cfg(feature = "cli")]
+fn list_history_help(kind: &str) -> LeafHelp {
+    LeafHelp {
+        about: format!("List {kind} subtitle-event history (paged with `--page` / `--page-size`)"),
+        long_about: None,
+    }
+}
+
+/// Arguments of `episodes history list`.
+#[cfg(feature = "cli")]
+#[derive(Debug, clap::Args)]
+pub struct EpisodeHistoryArgs {
+    #[command(flatten)]
+    paging: PagingArgs,
+    /// Filter to one Sonarr episode id (suppresses the paging footer).
+    #[arg(long = "episode-id")]
+    episode_id: Option<EpisodeId>,
+}
+
+#[cfg(feature = "cli")]
+impl CliArgs<ListHistory> for EpisodeHistoryArgs {
+    fn help() -> Option<LeafHelp> {
+        Some(list_history_help("episode"))
+    }
+
+    fn params(self) -> Result<ListHistoryParams> {
+        Ok(ListHistoryParams {
+            media_type: MediaKind::Episode,
+            paging: self.paging.into(),
+            episode_id: self.episode_id,
+            movie_id: None,
+        })
+    }
+}
+
+/// Arguments of `movies history list`.
+#[cfg(feature = "cli")]
+#[derive(Debug, clap::Args)]
+pub struct MovieHistoryArgs {
+    #[command(flatten)]
+    paging: PagingArgs,
+    /// Filter to one Radarr movie id (suppresses the paging footer).
+    #[arg(long = "movie-id")]
+    movie_id: Option<MovieId>,
+}
+
+#[cfg(feature = "cli")]
+impl CliArgs<ListHistory> for MovieHistoryArgs {
+    fn help() -> Option<LeafHelp> {
+        Some(list_history_help("movie"))
+    }
+
+    fn params(self) -> Result<ListHistoryParams> {
+        Ok(ListHistoryParams {
+            media_type: MediaKind::Movie,
+            paging: self.paging.into(),
+            episode_id: None,
+            movie_id: self.movie_id,
+        })
+    }
+}
+
+operation! {
+    GetHistoryStats {
+        name: "bazarr_get_history_stats",
+        title: "Get history stats",
+        about: "Aggregated day-by-day history counts for series and movies",
+        policy: READ,
+        queued: false,
+        cli: [["history", "stats"] => HistoryStatsArgs],
+        examples: ["bazarr history stats", "bazarr history stats --time-frame week --action download", "bazarr -o json history stats --time-frame year --provider opensubtitlescom"],
+        mcp: "Aggregated day-by-day subtitle-history counts (series and movies) over a timeframe (Bazarr uses month when time_frame is omitted)",
+    }
+}
+
+/// Parameters for `bazarr_get_history_stats`.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Deserialize)]
+#[cfg_attr(feature = "mcp", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct HistoryStatsParams {
+    /// Timeframe window (`week`/`month`/`trimester`/`year`). Omit it and
+    /// Bazarr uses `month`.
+    #[serde(default)]
+    pub time_frame: Option<HistoryTimeFrame>,
+    /// Filter by action label (delete, download, manual, upgrade, upload, sync,
+    /// translated).
+    #[serde(default)]
+    pub action: Option<String>,
+    /// Filter by provider name.
+    #[serde(default)]
+    pub provider: Option<String>,
+    /// Filter by language name.
+    #[serde(default)]
+    pub language: Option<String>,
+}
+
+impl Run for GetHistoryStats {
+    type Params = HistoryStatsParams;
+    type Output = HistoryStats;
+
+    async fn call(client: &BazarrClient, params: HistoryStatsParams) -> Result<HistoryStats> {
+        let action = params
+            .action
+            .as_deref()
+            .map(str::parse::<HistoryAction>)
+            .transpose()?;
+        let options = HistoryStatsOptions {
+            time_frame: params.time_frame,
+            action,
+            provider: params.provider,
+            language: params.language,
+        };
+        Ok(client.history().stats(&options).await?)
+    }
+}
+
+/// Arguments of `history stats`.
+#[cfg(feature = "cli")]
+#[derive(Debug, clap::Args)]
+pub struct HistoryStatsArgs {
+    /// Timeframe window (Bazarr uses `month` when omitted).
+    #[arg(long = "time-frame", value_enum)]
+    time_frame: Option<HistoryTimeFrame>,
+    /// Filter by action label (delete, download, manual, upgrade, upload,
+    /// sync, translated).
+    #[arg(long)]
+    action: Option<String>,
+    /// Filter by provider name.
+    #[arg(long)]
+    provider: Option<String>,
+    /// Filter by language name.
+    #[arg(long)]
+    language: Option<String>,
+}
+
+#[cfg(feature = "cli")]
+impl CliArgs<GetHistoryStats> for HistoryStatsArgs {
+    fn params(self) -> Result<HistoryStatsParams> {
+        Ok(HistoryStatsParams {
+            time_frame: self.time_frame,
+            action: self.action,
+            provider: self.provider,
+            language: self.language,
+        })
+    }
+}
+
+#[cfg(feature = "mcp")]
+pub use tool::{EpisodeHistoryView, HistoryItems, ListHistoryToolArgs, MovieHistoryView};
+
+/// The history tool's arguments, result and compact views.
+#[cfg(feature = "mcp")]
+mod tool {
+    use bazarr_core::models::{
+        EpisodeHistoryEntry, EpisodeId, HistoryAction, MediaKind, MovieHistoryEntry, MovieId,
+        SeriesId, SubtitleLanguage,
+    };
+    use schemars::JsonSchema;
+    use serde::{Deserialize, Serialize};
+
+    use super::{HistoryPage, ListHistory, ListHistoryParams};
+    use crate::Result;
+    use crate::mcp::{Compact, Items, McpOperation, PageNumber, PageSize, Record, Window};
+
+    /// Arguments of `bazarr_list_history`.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, JsonSchema)]
+    #[serde(deny_unknown_fields)]
+    pub struct ListHistoryToolArgs {
+        /// Episode or movie history.
+        pub media_type: MediaKind,
+        /// Episodes only: filter to one Sonarr episode id.
+        #[serde(default)]
+        pub episode_id: Option<EpisodeId>,
+        /// Movies only: filter to one Radarr movie id.
+        #[serde(default)]
+        pub movie_id: Option<MovieId>,
+        /// One-based page number (default 1).
+        #[serde(default)]
+        pub page: Option<PageNumber>,
+        /// Records per page, 1 to 100 (default 25).
+        #[serde(default)]
+        pub page_size: Option<PageSize>,
+        /// Return full records instead of compact views.
+        #[serde(default)]
+        pub verbose: bool,
+    }
+
+    /// A page of episode or movie history, tagged by `media_type`.
+    #[derive(Debug, Clone, Serialize, JsonSchema)]
+    #[serde(tag = "media_type", rename_all = "lowercase")]
+    pub enum HistoryItems {
+        /// Episode history.
+        Episode {
+            /// The page.
+            #[serde(flatten)]
+            page: Items<Record<EpisodeHistoryEntry>>,
+        },
+        /// Movie history.
+        Movie {
+            /// The page.
+            #[serde(flatten)]
+            page: Items<Record<MovieHistoryEntry>>,
+        },
+    }
+
+    impl McpOperation for ListHistory {
+        type Args = ListHistoryToolArgs;
+        type Shape = (Window, bool);
+        type Result = HistoryItems;
+
+        fn params(args: ListHistoryToolArgs) -> Result<(ListHistoryParams, (Window, bool))> {
+            let window = Window::new(args.page, args.page_size);
+            let params = ListHistoryParams {
+                media_type: args.media_type,
+                paging: window.paging(),
+                episode_id: args.episode_id,
+                movie_id: args.movie_id,
+            };
+            Ok((params, (window, args.verbose)))
+        }
+
+        fn result(output: HistoryPage, (window, verbose): (Window, bool)) -> HistoryItems {
+            match output {
+                HistoryPage::Episode { page } => HistoryItems::Episode {
+                    page: window.page(page).records(verbose),
+                },
+                HistoryPage::Movie { page } => HistoryItems::Movie {
+                    page: window.page(page).records(verbose),
+                },
+            }
+        }
+    }
+
+    /// An episode history row: what happened, to which episode, from which
+    /// provider.
+    #[serde_with::skip_serializing_none]
+    #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+    pub struct EpisodeHistoryView {
+        /// What happened.
+        pub action: Option<HistoryAction>,
+        /// Sonarr series id.
+        #[serde(rename = "sonarrSeriesId")]
+        pub sonarr_series_id: Option<SeriesId>,
+        /// Sonarr episode id.
+        #[serde(rename = "sonarrEpisodeId")]
+        pub sonarr_episode_id: Option<EpisodeId>,
+        /// Series title.
+        #[serde(rename = "seriesTitle")]
+        pub series_title: Option<String>,
+        /// Season and episode, e.g. `1x02`.
+        pub episode_number: Option<String>,
+        /// Subtitle language.
+        pub language: Option<SubtitleLanguage>,
+        /// Provider that served the subtitle.
+        pub provider: Option<String>,
+        /// Provider subtitle id.
+        pub subs_id: Option<String>,
+        /// Path of the subtitle file.
+        pub subtitles_path: Option<String>,
+        /// Match score, as a percentage string.
+        pub score: Option<String>,
+        /// When it happened, humanized.
+        pub timestamp: Option<String>,
+    }
+
+    impl Compact for EpisodeHistoryEntry {
+        type View = EpisodeHistoryView;
+
+        fn compact(self) -> EpisodeHistoryView {
+            EpisodeHistoryView {
+                action: self.action,
+                sonarr_series_id: self.sonarr_series_id,
+                sonarr_episode_id: self.sonarr_episode_id,
+                series_title: self.series_title,
+                episode_number: self.episode_number,
+                language: self.language,
+                provider: self.provider,
+                subs_id: self.subs_id,
+                subtitles_path: self.subtitles_path,
+                score: self.score,
+                timestamp: self.timestamp,
+            }
+        }
+    }
+
+    /// A movie history row: what happened, to which movie, from which
+    /// provider.
+    #[serde_with::skip_serializing_none]
+    #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+    pub struct MovieHistoryView {
+        /// What happened.
+        pub action: Option<HistoryAction>,
+        /// Radarr movie id.
+        #[serde(rename = "radarrId")]
+        pub radarr_id: Option<MovieId>,
+        /// Movie title.
+        pub title: Option<String>,
+        /// Subtitle language.
+        pub language: Option<SubtitleLanguage>,
+        /// Provider that served the subtitle.
+        pub provider: Option<String>,
+        /// Provider subtitle id.
+        pub subs_id: Option<String>,
+        /// Path of the subtitle file.
+        pub subtitles_path: Option<String>,
+        /// Match score, as a percentage string.
+        pub score: Option<String>,
+        /// When it happened, humanized.
+        pub timestamp: Option<String>,
+    }
+
+    impl Compact for MovieHistoryEntry {
+        type View = MovieHistoryView;
+
+        fn compact(self) -> MovieHistoryView {
+            MovieHistoryView {
+                action: self.action,
+                radarr_id: self.radarr_id,
+                title: self.title,
+                language: self.language,
+                provider: self.provider,
+                subs_id: self.subs_id,
+                subtitles_path: self.subtitles_path,
+                score: self.score,
+                timestamp: self.timestamp,
+            }
+        }
+    }
+}

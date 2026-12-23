@@ -1,0 +1,15 @@
+# A test that hangs, such as one guarding against a blocking open or a
+# quadratic scan, fails after two minutes instead of stalling the run.
+[profile.default]
+slow-timeout = { period = "60s", terminate-after = 2 }
+
+# The stdio smoke test talks to a real server over pipes; a server that never
+# answers or never exits fails it after 15 seconds. Every profile inherits
+# the default profile's overrides.
+[[profile.default.overrides]]
+filter = "package(bazarr-mcp) & kind(test) & test(/^stdio::/)"
+slow-timeout = { period = "15s", terminate-after = 1 }
+
+[profile.ci]
+fail-fast = false
+slow-timeout = { period = "30s", terminate-after = 4 }

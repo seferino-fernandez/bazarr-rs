@@ -1,0 +1,16 @@
+---
+source: crates/bazarr-core/tests/it/goldens.rs
+expression: written
+---
+[
+  {
+    "name": "opensubtitles",
+    "retry": "-",
+    "status": "Good"
+  },
+  {
+    "name": "podnapisi",
+    "retry": "in 5 minutes",
+    "status": "Throttled"
+  }
+]

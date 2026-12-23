@@ -1,0 +1,25 @@
+---
+source: crates/bazarr-core/tests/it/goldens.rs
+expression: written
+---
+[
+  {
+    "content": "Hello",
+    "end": {
+      "hours": 0,
+      "microseconds": 500000,
+      "minutes": 0,
+      "seconds": 3,
+      "total_seconds": 3
+    },
+    "index": 1,
+    "proprietary": "",
+    "start": {
+      "hours": 0,
+      "microseconds": 0,
+      "minutes": 0,
+      "seconds": 1,
+      "total_seconds": 1
+    }
+  }
+]

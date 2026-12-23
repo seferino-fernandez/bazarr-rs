@@ -1,0 +1,23 @@
+{
+  "data": [
+    {
+      "sonarrSeriesId": 1,
+      "sonarrEpisodeId": 10,
+      "seriesTitle": "Breaking Bad",
+      "episodeTitle": "Cat's in the Bag...",
+      "episode_number": "1x02",
+      "seriesType": "standard",
+      "missing_subtitles": [
+        {
+          "name": "French",
+          "code2": "fr",
+          "code3": "fra",
+          "forced": false,
+          "hi": false
+        }
+      ],
+      "tags": []
+    }
+  ],
+  "total": 12
+}

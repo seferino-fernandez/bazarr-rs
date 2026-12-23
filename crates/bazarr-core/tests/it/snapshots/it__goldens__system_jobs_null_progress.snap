@@ -1,0 +1,13 @@
+---
+source: crates/bazarr-core/tests/it/goldens.rs
+expression: written
+---
+[
+  {
+    "is_progress": false,
+    "is_signalr": false,
+    "job_id": 1,
+    "job_name": "Update Movies",
+    "status": "pending"
+  }
+]

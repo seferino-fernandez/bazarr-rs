@@ -1,0 +1,10 @@
+{
+  "data": [
+    {
+      "action": 99,
+      "sonarrSeriesId": 1,
+      "sonarrEpisodeId": 42
+    }
+  ],
+  "total": 1
+}

@@ -1,0 +1,29 @@
+---
+source: crates/bazarr-mcp/src/tools/snapshot_tests.rs
+expression: result.raw()
+---
+{
+  "content": [
+    {
+      "text": "{\"bazarr_config_directory\":\"/config\",\"bazarr_directory\":\"/app/bazarr\",\"bazarr_version\":\"v1.6.0\",\"cpu_cores\":4,\"database_engine\":\"SQLite 3.40.0\",\"database_migration\":\"abc123\",\"operating_system\":\"Linux-6.0\",\"package_version\":\"v1.6.0\",\"python_version\":\"3.11.0\",\"radarr_version\":\"5.0.0\",\"sonarr_version\":\"4.0.0\",\"start_time\":1620000000.123,\"timezone\":\"UTC\"}",
+      "type": "text"
+    }
+  ],
+  "isError": false,
+  "resultType": "complete",
+  "structuredContent": {
+    "bazarr_config_directory": "/config",
+    "bazarr_directory": "/app/bazarr",
+    "bazarr_version": "v1.6.0",
+    "cpu_cores": 4,
+    "database_engine": "SQLite 3.40.0",
+    "database_migration": "abc123",
+    "operating_system": "Linux-6.0",
+    "package_version": "v1.6.0",
+    "python_version": "3.11.0",
+    "radarr_version": "5.0.0",
+    "sonarr_version": "4.0.0",
+    "start_time": 1620000000.123,
+    "timezone": "UTC"
+  }
+}

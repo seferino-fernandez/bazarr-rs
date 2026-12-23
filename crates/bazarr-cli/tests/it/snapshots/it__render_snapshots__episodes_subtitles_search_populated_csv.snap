@@ -1,0 +1,9 @@
+---
+source: crates/bazarr-cli/tests/it/render_snapshots.rs
+expression: "capture(&name, &run)"
+---
+Score,Provider,Lang,HI,Forced,Uploader,Release,Subtitle
+120,opensubtitles,English,False,False,someone,Breaking.Bad.S01E02.1080p,gASVLQAAAA==opaque-blob
+␄
+␄
+exit 0
