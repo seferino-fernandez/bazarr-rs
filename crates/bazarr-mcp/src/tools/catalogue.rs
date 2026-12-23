@@ -13,8 +13,6 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use bazarr_catalog::{McpOperation, NoArgs, Visitor, visit};
-use bazarr_core::BazarrClient;
-use bazarr_core::redact::Redacted;
 use rmcp::handler::server::common::{schema_for_empty_input, schema_for_input};
 use rmcp::handler::server::router::tool::{ToolRoute, ToolRouter};
 use rmcp::handler::server::wrapper::Parameters;
@@ -22,6 +20,7 @@ use rmcp::model::{CallToolResult, ContentBlock, JsonObject, Tool, ToolAnnotation
 use schemars::JsonSchema;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
+use serde_json::Value;
 
 use super::error::ToolError;
 use super::handler::AppTools;
@@ -155,39 +154,37 @@ fn declared_keys<P: DeserializeOwned>() -> &'static [&'static str] {
     fields.0
 }
 
-/// Builds a successful tool result from an operation's redacted output.
+/// Builds a successful tool result from an operation's output.
 ///
-/// The redacted JSON moves into `structured_content` without a copy, and the
-/// one text block is that JSON serialized once.
-pub(super) fn tool_result<T>(output: Redacted<T>) -> CallToolResult {
+/// The JSON moves into `structured_content` without a copy, and the one text
+/// block is that JSON serialized once.
+pub(super) fn tool_result(output: Value) -> CallToolResult {
     #[expect(
         clippy::disallowed_methods,
-        reason = "the one place a structured result is built, always from a redacted value"
+        reason = "the one place a structured result is built"
     )]
-    CallToolResult::structured(output.into_value())
+    CallToolResult::structured(output)
 }
 
-/// Redacts `value` through `client`, so its API key is masked with the core
-/// ruleset, and builds the tool result from it.
+/// Serializes `value` and builds the tool result from it.
 ///
 /// # Errors
 ///
 /// Returns a tool error, without the serializer's text, when `value` does
 /// not serialize to JSON.
-pub(super) fn output<T: Serialize>(
-    client: &BazarrClient,
-    value: &T,
-) -> Result<CallToolResult, ToolError> {
-    client.redact(value).map(tool_result).map_err(|_error| {
-        ToolError::from("internal: the result could not be serialized".to_owned())
-    })
+pub(super) fn output<T: Serialize>(value: &T) -> Result<CallToolResult, ToolError> {
+    serde_json::to_value(value)
+        .map(tool_result)
+        .map_err(|_error| {
+            ToolError::from("internal: the result could not be serialized".to_owned())
+        })
 }
 
 type ToolFuture<'a> = Pin<Box<dyn Future<Output = Result<CallToolResult, ToolError>> + Send + 'a>>;
 
 impl AppTools {
     fn run<O: McpOperation>(&self, Parameters(args): Parameters<O::Args>) -> ToolFuture<'_> {
-        Box::pin(async move { output(&self.client, &O::handle(&self.client, args).await?) })
+        Box::pin(async move { output(&O::handle(&self.client, args).await?) })
     }
 }
 
@@ -201,7 +198,7 @@ pub(super) fn point_at_jobs(mut result: CallToolResult) -> CallToolResult {
         .structured_content
         .as_ref()
         .and_then(|value| value.get("queued"))
-        .and_then(serde_json::Value::as_bool)
+        .and_then(Value::as_bool)
         == Some(true);
     if queued && result.is_error != Some(true) {
         result.content.push(ContentBlock::text(JOBS_HINT));
@@ -221,7 +218,6 @@ mod tests {
     use super::{JOBS_HINT, output, point_at_jobs, tool_result};
     use crate::test_support::tools_over;
     use crate::tools::handler::AppTools;
-    use bazarr_core::redact::Redacted;
 
     fn tools() -> AppTools {
         tools_over(&InMemory::new())
@@ -659,7 +655,7 @@ mod tests {
 
     /// The tool result a receipt finishes into.
     fn finished(receipt: &Receipt) -> CallToolResult {
-        tool_result(Redacted::new(receipt).unwrap())
+        output(receipt).unwrap()
     }
 
     /// The address of the heap buffer of the string under `key`.
@@ -668,37 +664,17 @@ mod tests {
     }
 
     #[test]
-    fn a_tool_result_moves_the_redacted_value_and_serializes_its_text_once() {
-        let redacted = Redacted::new(&json!({
-            "blob": "x".repeat(4096),
-            "apikey": "sentinel-secret",
-        }))
-        .unwrap();
-        let before = buffer(redacted.as_value(), "blob");
+    fn a_tool_result_moves_the_value_and_serializes_its_text_once() {
+        let value = json!({ "blob": "x".repeat(4096) });
+        let before = buffer(&value, "blob");
 
-        let result = tool_result(redacted);
+        let result = tool_result(value);
 
         let structured = result.structured_content.as_ref().expect("structured");
         // The same allocation: the value was moved into the result, not cloned.
         assert_eq!(buffer(structured, "blob"), before);
-        assert_eq!(structured["apikey"], "********");
         assert_eq!(texts(&result), [serde_json::to_string(structured).unwrap()]);
         assert_eq!(result.is_error, Some(false));
-    }
-
-    #[test]
-    fn an_output_is_redacted_with_the_clients_api_key() {
-        let client = bazarr_core::BazarrClient::from_config(&bazarr_core::Config {
-            api_key: Some(bazarr_core::SecretString::from("live-key-5e1f")),
-            ..bazarr_core::Config::default()
-        })
-        .unwrap();
-        let result = output(&client, &json!({ "message": "key live-key-5e1f used" })).unwrap();
-        assert_eq!(
-            result.structured_content,
-            Some(json!({ "message": "key ******** used" }))
-        );
-        assert_eq!(texts(&result), [r#"{"message":"key ******** used"}"#]);
     }
 
     #[test]
@@ -712,7 +688,7 @@ mod tests {
             }
         }
 
-        let error = output(&InMemory::new().client(), &Unserializable).unwrap_err();
+        let error = output(&Unserializable).unwrap_err();
         let text = error.to_string();
         assert!(!text.contains("refused"), "serde text leaked: {text}");
         assert!(text.starts_with("internal: "), "got: {text}");

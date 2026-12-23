@@ -5,15 +5,15 @@ expression: "capture(&name, &run)"
 {
   "data": [
     {
-      "episodeTitle": "Cat's in the Bag...",
       "episode_number": "1x02",
+      "episodeTitle": "Cat's in the Bag...",
       "missing_subtitles": [
         {
+          "name": "French",
           "code2": "fr",
           "code3": "fra",
           "forced": false,
-          "hi": false,
-          "name": "French"
+          "hi": false
         }
       ],
       "seriesTitle": "Breaking Bad",

@@ -4,11 +4,9 @@ use crate::base_url::BaseUrl;
 use crate::call::{Call, Decode, StatusError};
 use crate::error::{ApiError, Endpoint, Error};
 use crate::models::{MediaTarget, SubtitleFlags, SubtitleUpload};
-use crate::redact::Redacted;
 use crate::transport::{Incoming, Outgoing, Target, Transport};
 use reqwest::{Method, StatusCode};
 use secrecy::SecretString;
-use serde::Serialize;
 use std::fmt;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -136,36 +134,6 @@ impl BazarrClient {
                 api_key,
             }),
         }
-    }
-
-    /// Serializes `value` once and redacts credentials, including this client's API key.
-    ///
-    /// Applies the rules of [`Redacted::new`] and also masks this client's API
-    /// key, literally and percent-encoded, wherever it appears in a string.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use bazarr_core::{BazarrClient, SecretString};
-    /// use serde_json::json;
-    ///
-    /// let client = BazarrClient::builder()
-    ///     .api_key(SecretString::from("s3cr3t-token"))
-    ///     .build()?;
-    /// let redacted = client.redact(&json!({ "note": "saw s3cr3t-token" }))?;
-    /// assert_eq!(redacted.as_value()["note"], "saw ********");
-    /// # Ok::<(), Box<dyn std::error::Error>>(())
-    /// ```
-    ///
-    /// # Errors
-    ///
-    /// Returns the [`serde_json::Error`] when `value` cannot be serialized to
-    /// JSON.
-    pub fn redact<T: Serialize>(
-        &self,
-        value: &T,
-    ) -> std::result::Result<Redacted<T>, serde_json::Error> {
-        Redacted::with_api_key(value, self.inner.api_key.as_ref())
     }
 
     /// Sends `call` and decodes its response.

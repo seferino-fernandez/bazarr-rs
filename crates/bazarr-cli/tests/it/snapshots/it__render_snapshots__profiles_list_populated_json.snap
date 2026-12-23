@@ -4,19 +4,19 @@ expression: "capture(&name, &run)"
 ---
 [
   {
+    "profileId": 1,
+    "name": "English",
     "items": [
       {
-        "audio_exclude": "False",
-        "forced": "False",
-        "hi": "False",
         "id": 1,
-        "language": "en"
+        "language": "en",
+        "audio_exclude": "False",
+        "hi": "False",
+        "forced": "False"
       }
     ],
     "mustContain": [],
-    "mustNotContain": [],
-    "name": "English",
-    "profileId": 1
+    "mustNotContain": []
   }
 ]
 ␄

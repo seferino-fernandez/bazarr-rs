@@ -98,7 +98,7 @@ fn rows() -> Vec<(Error, &'static str, bool, &'static str, bool, bool)> {
                 format!("{SECRET_URL} missing {API_KEY}").as_bytes(),
                 Some(&key),
             )),
-            "API error (404): http://********@host/x?apikey=******** missing ********",
+            "API error (404): http://u:p@host/x?apikey=******** missing ********",
             false,
             "Bazarr rejected the request (HTTP 404)",
             true,
@@ -266,6 +266,42 @@ fn connect_timeout_has_a_known_outcome() {
 #[test]
 fn api_error_other_than_404_is_not_not_found() {
     assert!(!Error::Api(ApiError::from_body(400, b"", None)).is_not_found());
+}
+
+#[test]
+fn api_error_masks_the_api_key_and_keeps_the_other_text() {
+    let rows = [
+        (
+            Some("k3y/+v"),
+            "prek3y/+vpost k3y/+v",
+            "pre********post ********",
+        ),
+        (
+            Some("k3y/+v"),
+            "GET http://h/x?q=k3y%2F%2Bv&n=1",
+            "GET http://h/x?q=********&n=1",
+        ),
+        (Some("k-._~9"), "k-._~9", "********"),
+        (
+            Some("k3y"),
+            "/tv/Secret/Season 01: password: swordfish",
+            "/tv/Secret/Season 01: password: swordfish",
+        ),
+        (Some(""), "no key", "no key"),
+        (None, "apikey=abc", "apikey=abc"),
+    ];
+    for (key, body, expected) in rows {
+        let key = key.map(SecretString::from);
+        let error = ApiError::from_body(500, body.as_bytes(), key.as_ref());
+        assert_eq!(error.message(), expected, "{body}");
+    }
+}
+
+#[test]
+fn api_error_stays_capped_when_masking_lengthens_the_text() {
+    let body = "k".repeat(8192);
+    let error = ApiError::from_body(500, body.as_bytes(), Some(&SecretString::from("k")));
+    assert_eq!(error.message(), format!("{}…", "*".repeat(8192)));
 }
 
 #[test]

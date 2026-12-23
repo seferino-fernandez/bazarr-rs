@@ -4,16 +4,16 @@ expression: "capture(&name, &run)"
 ---
 [
   {
-    "date": "Oct 20 2026",
+    "type": "backup",
     "filename": "bazarr_backup_v1.6.2.2026.10.20.zip",
     "size": "12.3 MB",
-    "type": "backup"
+    "date": "Oct 20 2026"
   },
   {
-    "date": "Oct 18 2026",
+    "type": "backup",
     "filename": "bazarr_backup_v1.6.2.2026.10.18.zip",
     "size": "980.1 kB",
-    "type": "backup"
+    "date": "Oct 18 2026"
   }
 ]
 ␄

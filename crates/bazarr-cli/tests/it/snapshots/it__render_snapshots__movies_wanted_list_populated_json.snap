@@ -7,11 +7,11 @@ expression: "capture(&name, &run)"
     {
       "missing_subtitles": [
         {
+          "name": "German",
           "code2": "de",
           "code3": "ger",
           "forced": false,
-          "hi": true,
-          "name": "German"
+          "hi": true
         }
       ],
       "radarrId": 7,

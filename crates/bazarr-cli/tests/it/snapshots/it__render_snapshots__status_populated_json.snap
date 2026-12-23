@@ -3,19 +3,19 @@ source: crates/bazarr-cli/tests/it/render_snapshots.rs
 expression: "capture(&name, &run)"
 ---
 {
-  "bazarr_config_directory": "/config",
-  "bazarr_directory": "/app/bazarr",
   "bazarr_version": "v1.6.0",
-  "cpu_cores": 4,
+  "package_version": "v1.6.0",
+  "sonarr_version": "4.0.0",
+  "radarr_version": "5.0.0",
+  "operating_system": "Linux-6.0",
+  "python_version": "3.11.0",
   "database_engine": "SQLite 3.40.0",
   "database_migration": "abc123",
-  "operating_system": "Linux-6.0",
-  "package_version": "v1.6.0",
-  "python_version": "3.11.0",
-  "radarr_version": "5.0.0",
-  "sonarr_version": "4.0.0",
+  "bazarr_directory": "/app/bazarr",
+  "bazarr_config_directory": "/config",
   "start_time": 1620000000.123,
-  "timezone": "UTC"
+  "timezone": "UTC",
+  "cpu_cores": 4
 }
 ␄
 ␄

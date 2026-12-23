@@ -801,12 +801,6 @@ async fn error_message_masks_the_configured_api_key() {
 }
 
 #[tokio::test]
-async fn error_message_masks_secret_assignments() {
-    let api = api_error_for(ResponseTemplate::new(500).set_body_string("token=abc&x=1")).await;
-    assert_eq!(api.message(), "token=********&x=1");
-}
-
-#[tokio::test]
 async fn error_message_comes_from_detail_or_nested_error_message() {
     let detail =
         api_error_for(ResponseTemplate::new(400).set_body_json(serde_json::json!({"detail": "x"})))

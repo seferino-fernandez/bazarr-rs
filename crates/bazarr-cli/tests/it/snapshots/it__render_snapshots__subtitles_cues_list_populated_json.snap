@@ -4,22 +4,22 @@ expression: "capture(&name, &run)"
 ---
 [
   {
-    "content": "Hello",
-    "end": {
-      "hours": 0,
-      "microseconds": 500000,
-      "minutes": 0,
-      "seconds": 3,
-      "total_seconds": 3
-    },
     "index": 1,
+    "content": "Hello",
     "proprietary": "",
     "start": {
       "hours": 0,
-      "microseconds": 0,
       "minutes": 0,
       "seconds": 1,
-      "total_seconds": 1
+      "total_seconds": 1,
+      "microseconds": 0
+    },
+    "end": {
+      "hours": 0,
+      "minutes": 0,
+      "seconds": 3,
+      "total_seconds": 3,
+      "microseconds": 500000
     }
   }
 ]

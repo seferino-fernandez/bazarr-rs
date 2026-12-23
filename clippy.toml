@@ -33,11 +33,11 @@ max-fn-params-bools = 2
 max-struct-bools = 3
 
 # Every successful tool result is built by `tool_result` in
-# crates/bazarr-mcp/src/tools/catalogue.rs, from an already redacted value.
+# crates/bazarr-mcp/src/tools/catalogue.rs.
 disallowed-types = [
-  { path = "rmcp::handler::server::wrapper::Json", reason = "return the operation's output through `catalogue::output`, which redacts it once and builds the result" },
+  { path = "rmcp::handler::server::wrapper::Json", reason = "return the operation's output through `catalogue::output`, which serializes it once and builds the result" },
 ]
 disallowed-methods = [
-  { path = "rmcp::model::CallToolResult::structured", reason = "only `catalogue::tool_result` builds a structured result, from a `Redacted` value" },
+  { path = "rmcp::model::CallToolResult::structured", reason = "only `catalogue::tool_result` builds a structured result" },
   { path = "rmcp::model::CallToolResult::structured_error", reason = "a failure is a `ToolError` text result; only `catalogue::tool_result` builds a structured result" },
 ]

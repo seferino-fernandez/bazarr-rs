@@ -50,10 +50,6 @@ pub(super) const COVERAGE: Coverage = &[
     ),
     (
         "bazarr_list_system_logs",
-        list_system_logs_masks_a_secret_in_the_error,
-    ),
-    (
-        "bazarr_list_system_logs",
         list_system_logs_caps_an_oversized_upstream_error,
     ),
     (
@@ -279,32 +275,6 @@ async fn list_system_logs_pages_the_lines_in_the_adapter() {
         None,
         "compact by default"
     );
-}
-
-/// Bazarr relays an upstream failure verbatim, and the URL it names can carry
-/// the Radarr API key, which the core client masks before the tool sees it.
-#[tokio::test]
-async fn list_system_logs_masks_a_secret_in_the_error() {
-    let harness = ToolHarness::start();
-    harness.respond(
-        Method::GET,
-        "/api/system/logs",
-        Canned::status(
-            500.try_into().unwrap(),
-            "ConnectionError http://radarr:7878/api/v3/movie?apikey=PROBESECRET",
-        ),
-    );
-
-    let result = harness.call("bazarr_list_system_logs", json!({})).await;
-
-    harness.expect_request(request_of(async |c| c.logs().list().await).await);
-    assert_eq!(
-        result.error_text(),
-        "Bazarr rejected the request (HTTP 500): \
-         ConnectionError http://radarr:7878/api/v3/movie?apikey=********"
-    );
-    let response = format!("{result:?}");
-    assert!(!response.contains("PROBESECRET"), "{response}");
 }
 
 /// An upstream error body past the response budget arrives as Bazarr's text

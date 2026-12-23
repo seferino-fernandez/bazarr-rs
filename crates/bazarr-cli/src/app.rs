@@ -6,7 +6,7 @@ use crate::error::CliError;
 use crate::handles::{Input, Output, Stdio};
 use crate::log::{default_filter, resolve_log_level};
 use crate::output;
-use crate::output::{Outcome, OutputFormat, Presentation, Redactor, Status, TableWidth};
+use crate::output::{Outcome, OutputFormat, Presentation, Status, TableWidth};
 use bazarr_core::{Config, ConfigOverrides, SecretString};
 use clap::Parser;
 use clap_verbosity_flag::Verbosity;
@@ -156,14 +156,13 @@ where
         TableWidth::Full
     };
     let color = out.color();
-    let (outcome, format, used_client) = match execute(cli, env, client, err, stdin) {
+    let (outcome, format) = match execute(cli, env, client, err, stdin) {
         Ok(Some(executed)) => executed,
         Ok(None) => return ExitCode::SUCCESS,
         Err(error) => return error.report(err),
     };
     let mut out = BufWriter::new(out);
     let presentation = Presentation {
-        redactor: Redactor::new(used_client.as_ref()),
         format,
         width,
         color,
@@ -202,9 +201,9 @@ fn write_parse_error(out: &mut impl Output, error: &clap::Error) -> io::Result<(
     result
 }
 
-/// The parsed command's outcome, the format to render it in and the client
-/// that ran it, or `None` when the command wrote its own result.
-type Executed = Option<(Outcome, OutputFormat, Option<bazarr_core::BazarrClient>)>;
+/// The parsed command's outcome and the format to render it in, or `None`
+/// when the command wrote its own result.
+type Executed = Option<(Outcome, OutputFormat)>;
 
 /// Rejects a format a local command cannot honour, before it runs.
 fn script_format(format: OutputFormat, command: &str) -> Result<(), CliError> {
@@ -236,7 +235,7 @@ fn execute(
     match cli.command {
         Command::Local(Local::Completions { shell }) => {
             script_format(format, "completions")?;
-            Ok(Some((completions::run(shell, command()), format, None)))
+            Ok(Some((completions::run(shell, command()), format)))
         }
         Command::Local(Local::Man { out_dir }) => {
             script_format(format, "man")?;
@@ -248,9 +247,8 @@ fn execute(
                 .enable_all()
                 .build()
                 .map_err(|error| CliError::Runtime(error.into()))?;
-            let (outcome, used_client) =
-                runtime.block_on(dispatch(invocation, session, env, err, stdin))?;
-            Ok(Some((outcome, format, used_client)))
+            let outcome = runtime.block_on(dispatch(invocation, session, env, err, stdin))?;
+            Ok(Some((outcome, format)))
         }
     }
 }
@@ -272,7 +270,7 @@ async fn dispatch(
     env: &impl bazarr_core::env::Env,
     err: &mut impl Output,
     stdin: &mut impl Input,
-) -> Result<(Outcome, Option<bazarr_core::BazarrClient>), CliError> {
+) -> Result<Outcome, CliError> {
     // An injected client already carries its connection, so the connection
     // flags are dropped rather than validated.
     let builds_client = session.client.is_none();
@@ -300,8 +298,7 @@ async fn dispatch(
         stdin,
         err,
     };
-    let outcome = invocation.run(&mut ctx).await?;
-    Ok((outcome, Some(ctx.client)))
+    invocation.run(&mut ctx).await
 }
 
 fn init_tracing(

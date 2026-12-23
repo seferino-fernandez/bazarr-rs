@@ -4,18 +4,18 @@ expression: "capture(&name, &run)"
 ---
 [
   {
+    "title": "Inception",
+    "radarrId": 7,
+    "provider": "opensubtitles",
+    "subs_id": "xyz",
     "language": {
+      "name": "Spanish",
       "code2": "es",
       "code3": "spa",
       "forced": true,
-      "hi": false,
-      "name": "Spanish"
+      "hi": false
     },
-    "parsed_timestamp": "07/09/26 10:00:00",
-    "provider": "opensubtitles",
-    "radarrId": 7,
-    "subs_id": "xyz",
-    "title": "Inception"
+    "parsed_timestamp": "07/09/26 10:00:00"
   }
 ]
 ␄

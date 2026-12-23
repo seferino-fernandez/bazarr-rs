@@ -4,15 +4,15 @@ expression: "capture(&name, &run)"
 ---
 [
   {
-    "message": "Started",
     "timestamp": "2026-07-12 10:00:00",
-    "type": "INFO"
+    "type": "INFO",
+    "message": "Started"
   },
   {
-    "exception": "Traceback...\n  line 1",
-    "message": "Boom",
     "timestamp": "2026-07-12 10:01:00",
-    "type": "ERROR"
+    "type": "ERROR",
+    "message": "Boom",
+    "exception": "Traceback...\n  line 1"
   }
 ]
 ␄

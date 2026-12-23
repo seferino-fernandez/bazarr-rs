@@ -7,11 +7,11 @@ expression: "capture(&name, &run)"
     "episode": 2,
     "missing_subtitles": [
       {
+        "name": "French",
         "code2": "fr",
         "code3": "fra",
         "forced": false,
-        "hi": true,
-        "name": "French"
+        "hi": true
       }
     ],
     "monitored": true,
@@ -21,21 +21,21 @@ expression: "capture(&name, &run)"
     "sonarrSeriesId": 1,
     "subtitles": [
       {
+        "name": "English",
         "code2": "en",
         "code3": "eng",
-        "file_size": 1234,
+        "path": "/tv/ep.en.srt",
         "forced": false,
         "hi": false,
-        "name": "English",
-        "path": "/tv/ep.en.srt"
+        "file_size": 1234
       },
       {
+        "name": "Spanish",
         "code2": "es",
         "code3": "spa",
-        "embedded_track_id": 3,
         "forced": false,
         "hi": false,
-        "name": "Spanish"
+        "embedded_track_id": 3
       }
     ],
     "title": "Cat's in the Bag..."

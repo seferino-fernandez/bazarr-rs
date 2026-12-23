@@ -5,27 +5,27 @@ expression: "capture(&name, &run)"
 {
   "audio_tracks": [
     {
-      "language": "English",
+      "stream": "a:0",
       "name": "Surround",
-      "stream": "a:0"
+      "language": "English"
     }
   ],
   "embedded_subtitles_tracks": [
     {
-      "forced": false,
-      "hearing_impaired": true,
-      "language": "English",
+      "stream": "s:0",
       "name": "SDH",
-      "stream": "s:0"
+      "language": "English",
+      "forced": false,
+      "hearing_impaired": true
     }
   ],
   "external_subtitles_tracks": [
     {
-      "forced": false,
-      "hearing_impaired": false,
-      "language": "Spanish",
       "name": "ep.es.srt",
-      "path": "/tv/ep.es.srt"
+      "path": "/tv/ep.es.srt",
+      "language": "Spanish",
+      "forced": false,
+      "hearing_impaired": false
     }
   ]
 }

@@ -4,8 +4,8 @@ expression: "capture(&name, &run)"
 ---
 [
   {
-    "issue": "Sonarr root folder not accessible",
-    "object": "/tv/Show"
+    "object": "/tv/Show",
+    "issue": "Sonarr root folder not accessible"
   }
 ]
 ␄

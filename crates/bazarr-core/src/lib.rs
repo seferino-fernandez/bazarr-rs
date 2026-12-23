@@ -15,7 +15,6 @@ pub mod models;
 mod pagination;
 pub mod prelude;
 mod providers;
-pub mod redact;
 mod shared;
 mod subtitles;
 mod system;

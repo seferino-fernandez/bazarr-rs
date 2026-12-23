@@ -5,9 +5,9 @@
 //! The wire helpers ([`McpConnection`], [`modern_request`], [`result_of`])
 //! write raw JSON-RPC into an in-memory pipe served by [`AppTools`], so a
 //! request takes the same path a real stdio client's does: params
-//! deserialization, [`rmcp::ServerHandler::call_tool`], the
-//! confirmation gate and redaction. [`ToolHarness`] builds on them to call one
-//! tool by name and inspect both its result and the upstream requests it sent.
+//! deserialization, [`rmcp::ServerHandler::call_tool`] and the confirmation
+//! gate. [`ToolHarness`] builds on them to call one tool by name and inspect
+//! both its result and the upstream requests it sent.
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};

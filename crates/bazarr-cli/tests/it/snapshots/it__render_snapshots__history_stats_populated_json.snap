@@ -3,20 +3,20 @@ source: crates/bazarr-cli/tests/it/render_snapshots.rs
 expression: "capture(&name, &run)"
 ---
 {
-  "movies": [
-    {
-      "count": 1,
-      "date": "2026-07-01"
-    }
-  ],
   "series": [
     {
-      "count": 3,
-      "date": "2026-07-01"
+      "date": "2026-07-01",
+      "count": 3
     },
     {
-      "count": 0,
-      "date": "2026-07-02"
+      "date": "2026-07-02",
+      "count": 0
+    }
+  ],
+  "movies": [
+    {
+      "date": "2026-07-01",
+      "count": 1
     }
   ]
 }

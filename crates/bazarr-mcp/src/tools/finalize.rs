@@ -1,8 +1,8 @@
 //! Bounds the serialized size of every completed tool result.
 //!
-//! Results are already redacted when they are built, so finishing only
-//! measures them: the whole [`CallToolResult`] as it goes on the wire,
-//! `structured_content` and every content block alike, error results too.
+//! Finishing only measures a result: the whole [`CallToolResult`] as it goes
+//! on the wire, `structured_content` and every content block alike, error
+//! results too.
 
 use rmcp::model::{CallToolResult, ContentBlock};
 
@@ -63,7 +63,6 @@ pub(super) fn enforce_response_budget(result: CallToolResult, max_bytes: usize) 
 
 #[cfg(test)]
 mod tests {
-    use bazarr_core::redact::Redacted;
     use rmcp::model::{CallToolResult, ContentBlock};
     use serde_json::json;
     use stats_alloc::{INSTRUMENTED_SYSTEM, Region, StatsAlloc};
@@ -80,7 +79,7 @@ mod tests {
 
     /// A structured result as the catalogue builds it.
     fn structured(value: &serde_json::Value) -> CallToolResult {
-        tool_result(Redacted::new(value).unwrap())
+        tool_result(value.clone())
     }
 
     /// The wire size of `result`, from an independent full serialization.

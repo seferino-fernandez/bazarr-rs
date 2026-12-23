@@ -66,31 +66,20 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn every_format_renders_from_redacted_data() {
-        use crate::output::{OutputFormat, Presentation, Redactor, TableWidth, emit};
-        use bazarr_core::{BazarrClient, Config, SecretString};
+    fn every_format_shows_the_message_as_bazarr_sent_it() {
+        use crate::output::{OutputFormat, emit};
+        use crate::test_support::plain;
 
-        let client = BazarrClient::from_config(&Config {
-            api_key: Some(SecretString::from("live-key-5e1f")),
-            ..Config::default()
-        })
-        .unwrap();
         let entries = vec![SystemLogEntry {
             timestamp: Some("t".to_string()),
             kind: Some("ERROR".to_string()),
-            message: Some("GET /api?apikey=abc used live-key-5e1f".to_string()),
-            exception: Some("password=hunter2".to_string()),
+            message: Some("Secret: /media/tv/Secret/Season 01".to_string()),
+            exception: Some("password: swordfish".to_string()),
         }];
         let outcome = Outcome::list(&LOG_VIEW, entries, |items| items, None);
         let render = |format| {
             let mut out = Vec::new();
-            let presentation = Presentation {
-                redactor: Redactor::new(Some(&client)),
-                format,
-                width: TableWidth::Fixed(200),
-                color: false,
-            };
-            emit(&outcome, presentation, &mut out).unwrap();
+            emit(&outcome, plain(format), &mut out).unwrap();
             String::from_utf8(out).unwrap()
         };
         assert_eq!(
@@ -98,25 +87,21 @@ pub(crate) mod tests {
             concat!(
                 "[\n",
                 "  {\n",
-                "    \"exception\": \"password=********\",\n",
-                "    \"message\": \"GET /api?apikey=******** used ********\",\n",
                 "    \"timestamp\": \"t\",\n",
-                "    \"type\": \"ERROR\"\n",
+                "    \"type\": \"ERROR\",\n",
+                "    \"message\": \"Secret: /media/tv/Secret/Season 01\",\n",
+                "    \"exception\": \"password: swordfish\"\n",
                 "  }\n",
                 "]\n",
             )
         );
         assert_eq!(
             render(OutputFormat::Csv),
-            "Timestamp,Type,Message\nt,ERROR,GET /api?apikey=******** used ********\n"
+            "Timestamp,Type,Message\nt,ERROR,Secret: /media/tv/Secret/Season 01\n"
         );
         let table = render(OutputFormat::Table);
         assert!(
-            table.contains("| GET /api?apikey=******** used ******** |"),
-            "{table}"
-        );
-        assert!(
-            !table.contains("abc") && !table.contains("live-key"),
+            table.contains("| Secret: /media/tv/Secret/Season 01 |"),
             "{table}"
         );
     }
