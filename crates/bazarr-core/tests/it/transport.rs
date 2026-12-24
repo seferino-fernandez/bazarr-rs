@@ -344,6 +344,36 @@ async fn closed_port_is_a_refused_connection_without_the_url() {
     assert!(!chain.contains(&address.to_string()), "{chain}");
 }
 
+/// Fails every lookup, so a test does not depend on the machine's resolver.
+struct FailingResolver;
+
+impl reqwest::dns::Resolve for FailingResolver {
+    fn resolve(&self, _name: reqwest::dns::Name) -> reqwest::dns::Resolving {
+        Box::pin(std::future::ready(Err("no such host".into())))
+    }
+}
+
+#[tokio::test]
+async fn an_unresolved_host_is_a_failed_dns_lookup() {
+    let http = reqwest::Client::builder()
+        .dns_resolver(FailingResolver)
+        .build()
+        .unwrap();
+    let client = BazarrClient::builder()
+        .base_url(BaseUrl::parse("http://bazarr.example.test").unwrap())
+        .api_key(SecretString::from(API_KEY))
+        .http_client(http)
+        .build()
+        .unwrap();
+
+    let err = client.system().status().await.unwrap_err();
+    assert!(!err.outcome_unknown(), "{err:?}");
+    assert_eq!(
+        err.public_message(),
+        "Bazarr request failed: DNS lookup failed"
+    );
+}
+
 /// Renders an error and its whole source chain, as `anyhow`'s `{:#}` does.
 struct ChainDisplay<'a>(&'a Error);
 

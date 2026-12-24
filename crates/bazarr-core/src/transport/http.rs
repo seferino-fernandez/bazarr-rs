@@ -335,6 +335,8 @@ pub(crate) fn http_error(error: reqwest::Error) -> Error {
 fn http_cause(error: &reqwest::Error) -> HttpCause {
     if error.is_builder() {
         HttpCause::Builder
+    } else if error.is_dns() {
+        HttpCause::Dns
     } else if error.is_connect() {
         connect_cause(error)
     } else if error.is_body() || error.is_decode() {
@@ -346,10 +348,8 @@ fn http_cause(error: &reqwest::Error) -> HttpCause {
 
 /// Walks the source chain of a connect failure.
 ///
-/// A DNS failure is recognised by its message because the resolver's error
-/// type is private to the HTTP stack. A TLS failure arrives as an
-/// `InvalidData` I/O error, which the HTTP stack may wrap in a second I/O
-/// error.
+/// A TLS failure arrives as an `InvalidData` I/O error, which the HTTP stack
+/// may wrap in a second I/O error.
 fn connect_cause(error: &reqwest::Error) -> HttpCause {
     let mut cause = std::error::Error::source(error);
     while let Some(current) = cause {
@@ -366,9 +366,6 @@ fn connect_cause(error: &reqwest::Error) -> HttpCause {
             {
                 return HttpCause::Tls;
             }
-        }
-        if current.to_string() == "dns error" {
-            return HttpCause::Dns;
         }
         cause = current.source();
     }
