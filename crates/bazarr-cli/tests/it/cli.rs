@@ -543,7 +543,7 @@ async fn blacklist_delete_requires_a_selector() {
         .await;
     run.assert_code(2);
     assert!(
-        contains("specify all, or both").eval(&run.stderr),
+        contains("specify either all, or both").eval(&run.stderr),
         "{}",
         run.stderr
     );

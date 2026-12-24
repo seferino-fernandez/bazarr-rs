@@ -719,7 +719,7 @@ async fn blacklist_delete_without_selector_fails_validation_before_the_gate() {
         let bazarr = MemoryBazarr::new();
         let run = bazarr.run("table", &[kind, "blacklist", "delete"]).await;
         assert!(run.usage_error().starts_with(
-            "error: invalid selector: specify all, or both a provider and a subtitle id\n"
+            "error: invalid selector: specify either all, or both a provider and a subtitle id\n"
         ));
         bazarr.assert_no_request();
     }

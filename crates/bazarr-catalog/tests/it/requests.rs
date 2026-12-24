@@ -1538,14 +1538,11 @@ pub(crate) fn request_table() -> Vec<Case> {
             ),
         ),
         row::<blacklist::DeleteBlacklist>(
-            "blacklist_delete episode all ignores provider and subs_id",
+            "blacklist_delete episode all",
             capture(async |client| {
                 client
                     .blacklist()
-                    .delete(
-                        MediaKind::Episode,
-                        &blacklist(true, Some("opensubtitles"), Some("abc")),
-                    )
+                    .delete(MediaKind::Episode, &blacklist(true, None, None))
                     .await
             }),
             expect(

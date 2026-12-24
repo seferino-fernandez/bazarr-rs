@@ -36,8 +36,26 @@ fn blacklist_selector_rejects_none() {
     ));
     assert_eq!(
         err.to_string(),
-        "invalid selector: specify all, or both a provider and a subtitle id"
+        "invalid selector: specify either all, or both a provider and a subtitle id"
     );
+}
+
+#[test]
+fn blacklist_selector_rejects_all_with_any_part_of_an_entry() {
+    for (provider, subs_id) in [
+        (Some("prov"), Some("id")),
+        (Some("prov"), None),
+        (None, Some("id")),
+    ] {
+        let err =
+            BlacklistSelector::from_parts(true, provider.map(Into::into), subs_id.map(Into::into))
+                .unwrap_err();
+        assert_eq!(
+            err.to_string(),
+            "invalid selector: specify either all, or both a provider and a subtitle id",
+            "{provider:?} {subs_id:?}"
+        );
+    }
 }
 
 #[test]

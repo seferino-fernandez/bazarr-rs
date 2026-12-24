@@ -204,7 +204,7 @@ async fn episodes_blacklist_delete_without_selector_sends_no_request() {
         .run("table", &["episodes", "blacklist", "delete"])
         .await;
     assert!(run.usage_error().starts_with(
-        "error: invalid selector: specify all, or both a provider and a subtitle id\n\n\
+        "error: invalid selector: specify either all, or both a provider and a subtitle id\n\n\
          Usage: bazarr episodes blacklist delete "
     ));
     bazarr.assert_no_request();

@@ -45,7 +45,7 @@ pub(super) const COVERAGE: Coverage = &[
     ),
     (
         "bazarr_delete_blacklist",
-        delete_blacklist_for_an_episode_rejects_a_partial_selector_before_any_request,
+        delete_blacklist_for_an_episode_rejects_a_mixed_selector_before_any_request,
     ),
     (
         "bazarr_delete_blacklist",
@@ -70,7 +70,8 @@ pub(super) const COVERAGE: Coverage = &[
 ];
 
 /// The core's refusal of a selector that is neither `all` nor a full entry.
-const SELECTOR_ERROR: &str = "invalid selector: specify all, or both a provider and a subtitle id";
+const SELECTOR_ERROR: &str =
+    "invalid selector: specify either all, or both a provider and a subtitle id";
 
 /// Asserts `items` is the mapped [`fixtures::EPISODES_BLACKLIST`].
 fn assert_episode_rows(items: &Value) {
@@ -333,19 +334,24 @@ async fn delete_blacklist_for_an_episode_one_entry() {
 }
 
 #[tokio::test]
-async fn delete_blacklist_for_an_episode_rejects_a_partial_selector_before_any_request() {
-    let harness = ToolHarness::start();
-    harness.respond_no_content(Method::DELETE, "/api/episodes/blacklist");
+async fn delete_blacklist_for_an_episode_rejects_a_mixed_selector_before_any_request() {
+    for arguments in [
+        json!({"media_type": "episode", "provider": "opensubtitles"}),
+        json!({
+            "media_type": "episode",
+            "all": true,
+            "provider": "opensubtitles",
+            "subs_id": "42",
+        }),
+    ] {
+        let harness = ToolHarness::start();
+        harness.respond_no_content(Method::DELETE, "/api/episodes/blacklist");
 
-    let result = harness
-        .call(
-            "bazarr_delete_blacklist",
-            json!({"media_type": "episode", "provider": "opensubtitles"}),
-        )
-        .await;
+        let result = harness.call("bazarr_delete_blacklist", arguments).await;
 
-    harness.expect_no_requests();
-    assert_eq!(result.error_text(), SELECTOR_ERROR);
+        harness.expect_no_requests();
+        assert_eq!(result.error_text(), SELECTOR_ERROR);
+    }
 }
 
 #[tokio::test]

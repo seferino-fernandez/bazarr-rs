@@ -201,12 +201,12 @@ operation! {
         policy: DELETE,
         queued: false,
         cli: [["episodes", "blacklist", "delete"] => DeleteBlacklistArgs<EpisodeTarget>, ["movies", "blacklist", "delete"] => DeleteBlacklistArgs<MovieTarget>],
-        mcp: "Delete episode or movie blacklist entries: set all=true to clear every entry, or pass provider+subs_id to delete one.",
+        mcp: "Delete episode or movie blacklist entries: set only all=true to clear every entry, or pass only provider+subs_id to delete one.",
     }
 }
 
-/// Parameters for `bazarr_delete_blacklist`. Set `all` to clear every entry,
-/// or pass `provider` + `subs_id` to delete one.
+/// Parameters for `bazarr_delete_blacklist`. Set only `all` to clear every
+/// entry, or pass only `provider` + `subs_id` to delete one.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[cfg_attr(feature = "mcp", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]

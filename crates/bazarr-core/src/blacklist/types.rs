@@ -41,26 +41,27 @@ impl BlacklistSelector {
     /// Resolves the selector from separate `all`, `provider`, and `subs_id`
     /// inputs.
     ///
-    /// `all` selects every entry and wins over an entry identity; otherwise
-    /// both `provider` and `subs_id` are required.
+    /// `all` alone selects every entry, and `provider` with `subs_id` selects
+    /// one. Together they are refused, so that a caller who names one entry
+    /// never clears the whole blacklist.
     ///
     /// # Errors
     ///
-    /// Returns [`Error::InvalidInput`](crate::Error::InvalidInput) unless `all` is true or both
-    /// `provider` and `subs_id` are present.
+    /// Returns [`Error::InvalidInput`](crate::Error::InvalidInput) for any other
+    /// combination.
     pub fn from_parts(
         all: bool,
         provider: Option<String>,
         subs_id: Option<String>,
     ) -> crate::Result<Self> {
         match (all, provider, subs_id) {
-            (true, _, _) => Ok(Self::All),
+            (true, None, None) => Ok(Self::All),
             (false, Some(provider), Some(subs_id)) => {
                 Ok(Self::Entry(ProviderSubtitle { provider, subs_id }))
             }
             _ => Err(crate::Error::invalid_input(
                 "selector",
-                "specify all, or both a provider and a subtitle id",
+                "specify either all, or both a provider and a subtitle id",
             )),
         }
     }
