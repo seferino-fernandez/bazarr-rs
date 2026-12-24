@@ -132,6 +132,26 @@ async fn responses_are_ordered_per_route_and_the_last_repeats() {
 }
 
 #[tokio::test]
+async fn a_response_registered_between_requests_answers_the_next_one() {
+    let adapter = InMemory::new();
+    let client = adapter.client();
+    for delay in [7, 8] {
+        adapter.respond(
+            Method::GET,
+            "/api/system/ping",
+            Canned::status(StatusCode::TOO_MANY_REQUESTS, Vec::new()).retry_after(delay),
+        );
+        for _repeat in 0..2 {
+            let error = client.system().ping().await.unwrap_err();
+            assert!(
+                matches!(error, Error::RateLimited { retry_after } if retry_after == Duration::from_secs(delay)),
+                "{delay}: {error:?}"
+            );
+        }
+    }
+}
+
+#[tokio::test]
 async fn missing_response_records_the_request_and_returns_404() {
     let adapter = InMemory::new();
     let error = adapter.client().system().ping().await.unwrap_err();
