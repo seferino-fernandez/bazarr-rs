@@ -29,9 +29,10 @@ const ENV_TRANSFER_TIMEOUT: &str = "BAZARR_HTTP_TRANSFER_TIMEOUT_SECS";
 /// use bazarr_core::{Config, ConfigOverrides, ExposeSecret, SecretString};
 /// use bazarr_core::env::MapEnv;
 ///
+/// let file = tempfile::NamedTempFile::new()?;
 /// let env = MapEnv::new().with("BAZARR_API_KEY_FILE", "/nonexistent");
 /// let overrides = ConfigOverrides {
-///     config: Some("/nonexistent/config.toml".into()),
+///     config: Some(file.path().to_path_buf()),
 ///     base_url: Some("https://bazarr.example.test".into()),
 ///     api_key: Some(SecretString::from("cli-key")),
 /// };
@@ -108,11 +109,15 @@ impl Config {
     /// use bazarr_core::{Config, ConfigOverrides, ExposeSecret};
     /// use bazarr_core::env::MapEnv;
     ///
+    /// let file = tempfile::NamedTempFile::new()?;
+    /// let overrides = ConfigOverrides {
+    ///     config: Some(file.path().to_path_buf()),
+    ///     ..ConfigOverrides::default()
+    /// };
     /// let env = MapEnv::new()
-    ///     .with("BAZARR_CONFIG", "/nonexistent/config.toml")
     ///     .with("BAZARR_BASE_URL", "https://bazarr.example.test")
     ///     .with("BAZARR_API_KEY", "example-key");
-    /// let config = Config::load_with_env(ConfigOverrides::default(), &env)?;
+    /// let config = Config::load_with_env(overrides, &env)?;
     ///
     /// assert_eq!(config.base_url.as_str(), "https://bazarr.example.test/");
     /// assert_eq!(config.api_key.as_ref().map(|key| key.expose_secret()), Some("example-key"));

@@ -6,7 +6,7 @@ use bazarr_core::testing::{Canned, fixtures, request_of};
 use std::io::{self, Write};
 use std::process::ExitCode;
 
-use crate::common::MemoryBazarr;
+use crate::common::{MemoryBazarr, empty_config};
 use bazarr_cli::{Output, Stdio, run_with_client};
 use tokio::runtime::{Builder, Runtime};
 
@@ -15,13 +15,10 @@ fn runtime() -> Runtime {
 }
 
 fn argv(command: &[&str]) -> Vec<String> {
-    let config = std::env::temp_dir()
-        .join(format!("bazarr-cli-in-process-{}", std::process::id()))
-        .join("missing/config.toml");
     let mut args = vec![
         "bazarr".to_string(),
         "--config".to_string(),
-        config.to_string_lossy().into_owned(),
+        empty_config().to_string_lossy().into_owned(),
         "--base-url".to_string(),
         "ignored-invalid-url".to_string(),
         "--api-key".to_string(),

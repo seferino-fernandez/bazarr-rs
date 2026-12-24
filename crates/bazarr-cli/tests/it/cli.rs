@@ -7,7 +7,7 @@ use bazarr_core::{
     models::ProfileId, models::ProviderSubtitle, models::SeriesId,
 };
 
-use crate::common::{MemoryBazarr, UNREACHABLE, command, spawn};
+use crate::common::{MemoryBazarr, UNREACHABLE, command, empty_config, spawn};
 
 use predicates::prelude::{Predicate, PredicateBooleanExt};
 use predicates::str::contains;
@@ -237,7 +237,8 @@ async fn episodes_list_requires_an_id_filter() {
 
 #[test]
 fn missing_api_key_errors_clearly() {
-    let env = bazarr_core::env::MapEnv::new().with("BAZARR_CONFIG", NO_CONFIG);
+    let env =
+        bazarr_core::env::MapEnv::new().with("BAZARR_CONFIG", empty_config().to_string_lossy());
     let mut out = Vec::new();
     let mut err = Vec::new();
     let code = bazarr_cli::run_with_env(
@@ -614,8 +615,6 @@ fn any_log_line() -> impl Predicate<str> {
 fn attempted_request() -> impl Predicate<str> {
     contains("connection refused")
 }
-
-const NO_CONFIG: &str = "/nonexistent/config.toml";
 
 #[test]
 fn log_level_env_enables_core_debug() {

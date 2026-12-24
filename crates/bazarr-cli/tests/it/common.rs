@@ -36,7 +36,7 @@ pub(crate) const UNREACHABLE: &str = "http://127.0.0.1:1";
 /// The environment is cleared, so nothing from the host, such as a
 /// developer's `BAZARR_*` settings, a proxy or `CLICOLOR_FORCE`, reaches the
 /// child. It then holds only `NO_COLOR=1`, `TZ=UTC` and a `BAZARR_CONFIG`
-/// that never exists, plus `LLVM_PROFILE_FILE` when set, so a coverage run
+/// naming an empty file, plus `LLVM_PROFILE_FILE` when set, so a coverage run
 /// still counts what the child executes.
 pub(crate) fn command(bin: &str) -> Command {
     let mut command = Command::cargo_bin(bin).unwrap();
@@ -44,7 +44,7 @@ pub(crate) fn command(bin: &str) -> Command {
         .env_clear()
         .env("NO_COLOR", "1")
         .env("TZ", "UTC")
-        .env("BAZARR_CONFIG", missing_config());
+        .env("BAZARR_CONFIG", empty_config());
     if let Some(profile) = std::env::var_os("LLVM_PROFILE_FILE") {
         command.env("LLVM_PROFILE_FILE", profile);
     }
@@ -103,7 +103,7 @@ impl MemoryBazarr {
 
     /// Runs the CLI outside the test runtime with isolated configuration.
     pub(crate) async fn run(&self, format: &str, args: &[&str]) -> Run {
-        self.run_with_config(missing_config(), format, args).await
+        self.run_with_config(empty_config(), format, args).await
     }
 
     /// Runs the CLI as [`run`](Self::run) does, with `BAZARR_CONFIG` set to
@@ -164,10 +164,10 @@ impl MemoryBazarr {
     }
 }
 
-fn missing_config() -> PathBuf {
-    std::env::temp_dir()
-        .join(format!("bazarr-cli-tests-{}", std::process::id()))
-        .join("missing/config.toml")
+/// Returns the path of an empty configuration file, which keeps a
+/// developer's own one out of a run.
+pub(crate) fn empty_config() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/it/empty.toml")
 }
 
 /// The exit status and output of one `bazarr` invocation.

@@ -12,7 +12,7 @@ use bazarr_core::env::MapEnv;
 use bazarr_core::testing::{Canned, fixtures};
 use serde_json::json;
 
-use crate::common::MemoryBazarr;
+use crate::common::{MemoryBazarr, empty_config};
 
 /// The process status of each documented outcome.
 const SUCCESS: u8 = 0;
@@ -116,16 +116,10 @@ impl Ran {
     }
 }
 
-fn config_path() -> String {
-    std::env::temp_dir()
-        .join(format!("bazarr-cli-exit-codes-{}", std::process::id()))
-        .join("missing/config.toml")
-        .to_string_lossy()
-        .into_owned()
-}
-
 fn argv(format: &str, args: &[&str]) -> Vec<String> {
-    let mut argv: Vec<String> = ["bazarr", "--config", &config_path(), "-o", format, "-q"]
+    let config = empty_config();
+    let config = config.to_str().unwrap();
+    let mut argv: Vec<String> = ["bazarr", "--config", config, "-o", format, "-q"]
         .map(ToOwned::to_owned)
         .to_vec();
     argv.extend(args.iter().map(ToString::to_string));

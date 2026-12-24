@@ -16,14 +16,17 @@ fn at(path: &Path) -> ConfigOverrides {
 }
 
 /// Keeps the developer's own config file out of a test.
-fn missing_config() -> ConfigOverrides {
-    at(Path::new("/nonexistent/bazarr/config.toml"))
+fn empty_config() -> ConfigOverrides {
+    at(Path::new(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/fixtures/empty.toml"
+    )))
 }
 
 fn overrides_with_key(key: &str) -> ConfigOverrides {
     ConfigOverrides {
         api_key: Some(SecretString::from(key)),
-        ..missing_config()
+        ..empty_config()
     }
 }
 
@@ -58,7 +61,7 @@ struct AdapterSettings {
 
 #[test]
 fn defaults_apply_when_nothing_is_configured() {
-    let config = Config::load_with_env(missing_config(), &MapEnv::new()).unwrap();
+    let config = Config::load_with_env(empty_config(), &MapEnv::new()).unwrap();
     assert_eq!(config.base_url.as_str(), "http://localhost:6767/");
     assert!(config.api_key.is_none());
     assert_eq!(config.log.level, None);
@@ -121,7 +124,7 @@ fn unknown_keys_and_tables_still_parse() {
 #[test]
 fn an_invalid_timeout_variable_is_a_typed_error_naming_it() {
     let env = MapEnv::new().with("BAZARR_HTTP_TIMEOUT_SECS", "fast");
-    let error = config_error(Config::load_with_env(missing_config(), &env).unwrap_err());
+    let error = config_error(Config::load_with_env(empty_config(), &env).unwrap_err());
     assert!(
         matches!(
             error,
@@ -138,7 +141,7 @@ fn an_invalid_timeout_variable_is_a_typed_error_naming_it() {
 #[test]
 fn an_invalid_transfer_timeout_variable_is_a_typed_error_naming_it() {
     let env = MapEnv::new().with("BAZARR_HTTP_TRANSFER_TIMEOUT_SECS", "-1");
-    let error = config_error(Config::load_with_env(missing_config(), &env).unwrap_err());
+    let error = config_error(Config::load_with_env(empty_config(), &env).unwrap_err());
     assert!(
         matches!(
             error,
@@ -171,7 +174,7 @@ fn timeouts_come_from_the_file_and_the_environment_wins() {
 #[test]
 fn a_missing_winning_env_key_file_names_the_variable_and_the_path() {
     let env = MapEnv::new().with("BAZARR_API_KEY_FILE", "/nonexistent");
-    let error = config_error(Config::load_with_env(missing_config(), &env).unwrap_err());
+    let error = config_error(Config::load_with_env(empty_config(), &env).unwrap_err());
     assert_eq!(
         error,
         ConfigError::SecretFile {
@@ -240,9 +243,9 @@ fn an_extension_shares_the_one_file_read_with_core() {
 }
 
 #[test]
-fn an_extension_defaults_when_the_file_or_its_table_is_missing() {
+fn an_extension_defaults_when_its_table_is_missing() {
     let dir = tempfile::tempdir().unwrap();
-    for overrides in [missing_config(), file(&dir, "[log]\nlevel = \"warn\"\n")] {
+    for overrides in [empty_config(), file(&dir, "[log]\nlevel = \"warn\"\n")] {
         let (_, extension) =
             Config::load_with_extension::<Extension>(overrides, &MapEnv::new()).unwrap();
         assert!(!extension.adapter.enabled);
@@ -271,7 +274,7 @@ fn an_extension_value_of_the_wrong_type_is_located_and_masked() {
 #[test]
 fn an_invalid_winning_base_url_is_a_config_error() {
     let env = MapEnv::new().with("BAZARR_BASE_URL", "ftp://h");
-    let error = config_error(Config::load_with_env(missing_config(), &env).unwrap_err());
+    let error = config_error(Config::load_with_env(empty_config(), &env).unwrap_err());
     assert!(
         matches!(error, ConfigError::InvalidBaseUrl { .. }),
         "{error:?}"
@@ -330,7 +333,7 @@ fn blank_override_key_is_an_error_naming_the_flag() {
 #[test]
 fn blank_env_key_is_an_error_naming_the_variable() {
     let env = MapEnv::new().with("BAZARR_API_KEY", " ");
-    let error = Config::load_with_env(missing_config(), &env).unwrap_err();
+    let error = Config::load_with_env(empty_config(), &env).unwrap_err();
     assert_eq!(
         config_error(error).to_string(),
         "the API key from BAZARR_API_KEY is blank"
@@ -356,7 +359,7 @@ fn whitespace_only_secret_files_are_errors_naming_their_layer() {
     let secret = secret.to_str().unwrap();
 
     let env = MapEnv::new().with("BAZARR_API_KEY_FILE", secret);
-    let error = Config::load_with_env(missing_config(), &env).unwrap_err();
+    let error = Config::load_with_env(empty_config(), &env).unwrap_err();
     assert_eq!(
         config_error(error).to_string(),
         format!("the API key from BAZARR_API_KEY_FILE ({secret}) is blank")
@@ -405,6 +408,6 @@ fn api_key_file_is_read_and_trimmed() {
     let secret = dir.path().join("api-key");
     std::fs::write(&secret, "  secret-key\n\n").unwrap();
     let env = MapEnv::new().with("BAZARR_API_KEY_FILE", secret.to_str().unwrap());
-    let config = Config::load_with_env(missing_config(), &env).unwrap();
+    let config = Config::load_with_env(empty_config(), &env).unwrap();
     assert_eq!(api_key_of(&config), "secret-key");
 }
