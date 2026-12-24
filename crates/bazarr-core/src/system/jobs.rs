@@ -156,7 +156,9 @@ impl Jobs<'_> {
     /// Applies a queue action to a pending Bazarr job.
     ///
     /// Sends `POST /api/system/jobs` to force-start `id` or move it to the top
-    /// or bottom of the queue.
+    /// or bottom of the queue. Bazarr answers with success even when the job
+    /// is not pending or does not exist, and then changes nothing;
+    /// [`list`](Self::list) shows whether the action took effect.
     ///
     /// # Errors
     ///
@@ -201,14 +203,17 @@ impl Jobs<'_> {
 
     /// Deletes a pending job from Bazarr's queue.
     ///
-    /// Sends `DELETE /api/system/jobs` for `id`.
+    /// Sends `DELETE /api/system/jobs` for `id`. Bazarr answers HTTP 400 with
+    /// `Job ID not provided` for any job outside its pending queue, so that
+    /// status becomes [`crate::Error::JobNotPending`].
     ///
     /// # Errors
     ///
     /// Returns [`crate::Error::Http`] or [`crate::Error::Timeout`] on transport failure,
     /// [`crate::Error::Redirected`] on a 3xx response, [`crate::Error::Authentication`] or
     /// [`crate::Error::Forbidden`] on auth failure, [`crate::Error::RateLimited`] on HTTP 429,
-    /// and [`crate::Error::Api`] for any other non-success response. When
+    /// [`crate::Error::JobNotPending`] if the job is not pending or does not exist, and
+    /// [`crate::Error::Api`] for any other non-success response. When
     /// [`crate::Error::outcome_unknown`] is `true`, Bazarr may already have deleted the job;
     /// inspect the jobs list before retrying.
     ///
@@ -227,10 +232,10 @@ impl Jobs<'_> {
 /// and performs no I/O, so the endpoint's exact wire shape can be checked
 /// without a server.
 pub(crate) mod build {
-    use crate::call::Call;
+    use crate::call::{Call, StatusError};
     use crate::models::{JobAction, JobId, JobQueue, JobStatus, SystemJob};
     use crate::wire::Query;
-    use reqwest::Method;
+    use reqwest::{Method, StatusCode};
 
     pub(crate) fn system_jobs(
         id: Option<JobId>,
@@ -257,7 +262,9 @@ pub(crate) mod build {
     pub(crate) fn system_job_delete(id: JobId) -> Call<()> {
         let mut q = Query::new();
         q.int("id", id);
-        Call::empty(Method::DELETE, &["api", "system", "jobs"]).query(q)
+        Call::empty(Method::DELETE, &["api", "system", "jobs"])
+            .query(q)
+            .status_error(StatusCode::BAD_REQUEST, StatusError::JobNotPending { id })
     }
 }
 

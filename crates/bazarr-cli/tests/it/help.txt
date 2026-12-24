@@ -857,7 +857,9 @@ Examples:
   bazarr system jobs list --status running
   bazarr -o json system jobs list --status failed
 ==== bazarr system jobs force-start
-Force a pending job to start now
+Force a pending job to start now.
+
+Bazarr reports success even when the job is not pending, and then changes nothing; check `bazarr system jobs list`.
 
 Usage: bazarr system jobs force-start [OPTIONS] <ID>
 
@@ -906,7 +908,9 @@ Global options:
           
           -q silences logging. When passed, overrides BAZARR_LOG_LEVEL and the configured log.level. RUST_LOG overrides everything.
 ==== bazarr system jobs move-top
-Move a pending job to the top of the queue
+Move a pending job to the top of the queue.
+
+Bazarr reports success even when the job is not pending, and then changes nothing; check `bazarr system jobs list`.
 
 Usage: bazarr system jobs move-top [OPTIONS] <ID>
 
@@ -955,7 +959,9 @@ Global options:
           
           -q silences logging. When passed, overrides BAZARR_LOG_LEVEL and the configured log.level. RUST_LOG overrides everything.
 ==== bazarr system jobs move-bottom
-Move a pending job to the bottom of the queue
+Move a pending job to the bottom of the queue.
+
+Bazarr reports success even when the job is not pending, and then changes nothing; check `bazarr system jobs list`.
 
 Usage: bazarr system jobs move-bottom [OPTIONS] <ID>
 

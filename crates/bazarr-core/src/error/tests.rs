@@ -1,4 +1,5 @@
 use super::*;
+use crate::models::JobId;
 use reqwest::Method;
 use secrecy::SecretString;
 use std::borrow::Cow;
@@ -90,6 +91,16 @@ fn rows() -> Vec<(Error, &'static str, bool, &'static str, bool, bool)> {
             false,
             "backup nightly.zip not found",
             true,
+            false,
+        ),
+        (
+            Error::JobNotPending {
+                id: JobId::new(5).unwrap(),
+            },
+            "job 5 is not pending or does not exist",
+            false,
+            "job 5 is not pending or does not exist",
+            false,
             false,
         ),
         (
@@ -188,6 +199,7 @@ variants! {
     Authentication,
     Forbidden,
     NotFound,
+    JobNotPending,
     Api,
     RateLimited,
     InvalidInput,

@@ -6,7 +6,7 @@
 //! the exact wire shape of every endpoint can be checked without a server.
 
 use crate::Error;
-use crate::models::SubtitleUpload;
+use crate::models::{JobId, SubtitleUpload};
 use crate::pagination::Page;
 use crate::shared::Envelope;
 use crate::wire::{Pairs, Query};
@@ -97,12 +97,18 @@ pub(crate) enum StatusError {
         /// Names the resource the request addressed.
         id: String,
     },
+    /// Becomes [`Error::JobNotPending`].
+    JobNotPending {
+        /// Identifies the job the request addressed.
+        id: JobId,
+    },
 }
 
 impl From<StatusError> for Error {
     fn from(error: StatusError) -> Self {
         match error {
             StatusError::NotFound { kind, id } => Self::NotFound { kind, id },
+            StatusError::JobNotPending { id } => Self::JobNotPending { id },
         }
     }
 }

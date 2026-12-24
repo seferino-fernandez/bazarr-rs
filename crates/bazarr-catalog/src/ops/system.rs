@@ -325,7 +325,7 @@ operation! {
         policy: CLOSED_UPDATE,
         queued: false,
         cli: [["system", "jobs", "force-start"] => ForceStartJobArgs, ["system", "jobs", "move-top"] => MoveJobTopArgs, ["system", "jobs", "move-bottom"] => MoveJobBottomArgs],
-        mcp: "Control a pending Bazarr job: force_start it now, or move_top / move_bottom in the queue",
+        mcp: "Control a pending Bazarr job: force_start it now, or move_top / move_bottom in the queue. Bazarr reports success even when the job is not pending, and then changes nothing; check `bazarr_list_system_jobs`.",
     }
 }
 

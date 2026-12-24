@@ -2,6 +2,7 @@
 //! checked through the in-memory transport.
 
 use crate::Error;
+use crate::models::JobId;
 use crate::testing::fixtures::{SYSTEM_PING, WEBHOOK_TEST_RAISED};
 use crate::testing::{Canned, InMemory};
 use reqwest::{Method, StatusCode};
@@ -106,6 +107,22 @@ async fn a_decoded_failure_status_returns_its_body_and_any_other_body_is_an_api_
         matches!(&server_error, Error::Api(api) if api.status() == 500),
         "{server_error:?}"
     );
+}
+
+#[tokio::test]
+async fn deleting_a_job_that_is_not_pending_says_so() {
+    // Bazarr answers with this text for every job outside its pending queue.
+    let upstream = answering(
+        &Method::DELETE,
+        "/api/system/jobs",
+        vec![Canned::status(
+            StatusCode::BAD_REQUEST,
+            r#""Job ID not provided""#,
+        )],
+    );
+    let job = JobId::new(5).unwrap();
+    let error = upstream.client().jobs().delete(job).await.unwrap_err();
+    assert_eq!(error.to_string(), "job 5 is not pending or does not exist");
 }
 
 #[tokio::test]

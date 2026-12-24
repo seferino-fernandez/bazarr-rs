@@ -43,7 +43,14 @@ macro_rules! job_control_args {
             fn help() -> Option<LeafHelp> {
                 Some(LeafHelp {
                     about: $about.to_owned(),
-                    long_about: None,
+                    long_about: Some(
+                        concat!(
+                            $about,
+                            ".\n\nBazarr reports success even when the job is not pending, and \
+                             then changes nothing; check `bazarr system jobs list`."
+                        )
+                        .to_owned(),
+                    ),
                 })
             }
 

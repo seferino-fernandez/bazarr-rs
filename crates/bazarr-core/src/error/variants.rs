@@ -1,4 +1,5 @@
 use super::{ApiError, ConfigError, DeserializationError, Endpoint, HttpError, TimeoutKind};
+use crate::models::JobId;
 use reqwest::Method;
 use std::borrow::Cow;
 use std::time::Duration;
@@ -82,6 +83,14 @@ pub enum Error {
         kind: &'static str,
         /// Contains the identifier the operation was called with.
         id: String,
+    },
+
+    /// Reports that Bazarr did not delete a job, because the job is not
+    /// waiting in its pending queue.
+    #[error("job {id} is not pending or does not exist")]
+    JobNotPending {
+        /// Identifies the job.
+        id: JobId,
     },
 
     /// Reports a non-success response not covered by another variant.
@@ -171,6 +180,7 @@ impl Error {
             | Self::Redirected { .. }
             | Self::Authentication
             | Self::Forbidden
+            | Self::JobNotPending { .. }
             | Self::RateLimited { .. }
             | Self::InvalidInput { .. }
             | Self::Deserialization { .. }
@@ -205,6 +215,7 @@ impl Error {
             | Self::Authentication
             | Self::Forbidden
             | Self::NotFound { .. }
+            | Self::JobNotPending { .. }
             | Self::Api(_)
             | Self::RateLimited { .. }
             | Self::InvalidInput { .. }
@@ -246,6 +257,7 @@ impl Error {
             | Self::Authentication
             | Self::Forbidden
             | Self::NotFound { .. }
+            | Self::JobNotPending { .. }
             | Self::RateLimited { .. }
             | Self::InvalidInput { .. }
             | Self::Deserialization { .. }
