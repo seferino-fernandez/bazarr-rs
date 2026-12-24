@@ -34,7 +34,7 @@ pub(crate) enum Decode<T> {
     Bare(Decoder<T>),
     /// Decodes a `{"data": [...], "total": n}` [`Page`].
     Page(Decoder<T>),
-    /// Accepts any success status without reading the body.
+    /// Accepts any success status and ignores the body.
     Empty(Decoder<T>),
     /// Unwraps the `{"data": [...]}` envelope and keeps one window of its
     /// array, with a decoder that captures the window's bounds.

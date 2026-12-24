@@ -173,7 +173,7 @@ pub struct Movie {
     pub poster: Option<String>,
     /// Summarizes the movie.
     pub overview: Option<String>,
-    /// Locates the movie directory.
+    /// Locates the movie file.
     pub path: Option<String>,
     /// Records the release year in Bazarr's string representation.
     pub year: Option<String>,
