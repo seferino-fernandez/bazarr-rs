@@ -984,7 +984,7 @@ impl Run for UploadSubtitles {
             i64::from(params.id),
             params.series_id.map(i64::from),
         )?;
-        let upload = SubtitleUpload::from_path(Path::new(&params.file_path))?;
+        let upload = SubtitleUpload::open(Path::new(&params.file_path)).await?;
         let flags = SubtitleFlags {
             forced: params.forced,
             hi: params.hi,

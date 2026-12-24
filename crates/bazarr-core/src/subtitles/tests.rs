@@ -6,6 +6,7 @@ use crate::models::MediaRef;
 use crate::test_support::*;
 use std::io::Write;
 use std::path::Path;
+use std::task::Poll;
 
 #[test]
 fn sync_ratio_rejects_min_score_above_one() {
@@ -124,6 +125,30 @@ fn subtitle_file(suffix: &str, content: &[u8]) -> tempfile::NamedTempFile {
     let mut file = tempfile::Builder::new().suffix(suffix).tempfile().unwrap();
     file.write_all(content).unwrap();
     file
+}
+
+/// The runtime has one thread for blocking work, and the test keeps it busy,
+/// so an open that runs there is still pending after its first poll.
+#[test]
+fn subtitle_upload_open_leaves_the_async_thread_free() {
+    let file = subtitle_file(".srt", b"hi\n");
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .max_blocking_threads(1)
+        .build()
+        .unwrap();
+    runtime.block_on(async {
+        let (release, held) = std::sync::mpsc::channel();
+        let busy = tokio::task::spawn_blocking(move || held.recv());
+        let mut open = std::pin::pin!(SubtitleUpload::open(file.path()));
+        std::future::poll_fn(|cx| {
+            assert!(open.as_mut().poll(cx).is_pending());
+            Poll::Ready(())
+        })
+        .await;
+        release.send(()).unwrap();
+        busy.await.unwrap().unwrap();
+        assert_eq!(open.await.unwrap().size(), 3);
+    });
 }
 
 #[test]

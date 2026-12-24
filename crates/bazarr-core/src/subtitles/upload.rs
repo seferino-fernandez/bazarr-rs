@@ -18,8 +18,9 @@ pub const SUBTITLE_EXTENSIONS: [&str; 8] = ["srt", "sub", "smi", "txt", "ssa", "
 ///
 /// Bazarr validates subtitle formats from filename extensions, so the
 /// filename keeps an extension Bazarr accepts. Build one with
-/// [`SubtitleUpload::from_path`]. The file is streamed when the upload is
-/// sent, not read into memory first.
+/// [`SubtitleUpload::open`], or with [`SubtitleUpload::from_path`] outside
+/// async code. The file is streamed when the upload is sent, not read into
+/// memory first.
 #[derive(Debug)]
 pub struct SubtitleUpload {
     filename: String,
@@ -28,7 +29,34 @@ pub struct SubtitleUpload {
 }
 
 impl SubtitleUpload {
-    /// Opens the subtitle file at `path` for upload.
+    /// Opens the subtitle file at `path` for upload without blocking the
+    /// async runtime.
+    ///
+    /// It runs [`from_path`](Self::from_path), whose rules apply, on tokio's
+    /// thread pool for blocking work, so a slow disk or network share does
+    /// not hold up other tasks.
+    ///
+    /// # Errors
+    ///
+    /// Returns the errors of [`from_path`](Self::from_path), and
+    /// [`Error::Io`] when the runtime shuts down first.
+    ///
+    /// # Panics
+    ///
+    /// Panics when called outside a tokio runtime.
+    ///
+    /// # Cancel safety
+    ///
+    /// This function is cancel safe: it only reads. The file may still be
+    /// opened, and then closed, after the future is dropped.
+    pub async fn open(path: &Path) -> crate::Result<Self> {
+        let path = path.to_owned();
+        tokio::task::spawn_blocking(move || Self::from_path(&path))
+            .await
+            .map_err(std::io::Error::from)?
+    }
+
+    /// Opens the subtitle file at `path` for upload, blocking the thread.
     ///
     /// The extension must be one Bazarr accepts (matched case-insensitively),
     /// `path` must resolve to a regular file, and the file may hold at most
