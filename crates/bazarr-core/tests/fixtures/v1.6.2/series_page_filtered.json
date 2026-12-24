@@ -5,6 +5,7 @@
       "title": "Breaking Bad",
       "year": "2008",
       "monitored": true,
+      "created_at_timestamp": "2026-01-02 03:04:05.678901",
       "episodeFileCount": 62,
       "episodeMissingCount": 3,
       "profileId": 4,

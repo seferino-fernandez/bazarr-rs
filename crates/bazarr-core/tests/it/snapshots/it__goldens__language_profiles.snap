@@ -7,6 +7,7 @@ expression: written
     "items": [
       {
         "audio_exclude": "False",
+        "audio_only_include": "True",
         "forced": "False",
         "hi": "False",
         "id": 1,

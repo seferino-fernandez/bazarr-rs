@@ -5,6 +5,7 @@ expression: written
 {
   "data": [
     {
+      "created_at_timestamp": "2026-01-02 03:04:05.678901",
       "imdbId": "tt2543164",
       "missing_subtitles": [],
       "monitored": true,

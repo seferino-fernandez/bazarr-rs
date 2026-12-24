@@ -77,6 +77,9 @@ pub struct Series {
     pub alternative_titles: Option<Vec<String>>,
     /// Lists [`AudioLanguage`] values present across the series' episodes.
     pub audio_language: Option<Vec<AudioLanguage>>,
+    /// Records when Bazarr added the series, in its server's local time, such as
+    /// `2026-01-02 03:04:05.678901`.
+    pub created_at_timestamp: Option<String>,
     /// Indicates whether the series has ended.
     pub ended: Option<bool>,
     /// Counts episode files on disk.
@@ -167,6 +170,9 @@ pub struct Movie {
     pub alternative_titles: Option<Vec<String>>,
     /// Lists [`AudioLanguage`] values present in the movie file.
     pub audio_language: Option<Vec<AudioLanguage>>,
+    /// Records when Bazarr added the movie, in its server's local time, such as
+    /// `2026-01-02 03:04:05.678901`.
+    pub created_at_timestamp: Option<String>,
     /// Locates the movie fanart image.
     pub fanart: Option<String>,
     /// Locates the movie poster image.
@@ -637,6 +643,9 @@ pub struct ProfileItem {
     pub language: Option<String>,
     /// Indicates audio-language exclusion as `"True"` or `"False"`.
     pub audio_exclude: Option<String>,
+    /// Indicates as `"True"` or `"False"` whether subtitles are wanted only when
+    /// the audio is in this language.
+    pub audio_only_include: Option<String>,
     /// Indicates a hearing-impaired subtitle preference as `"True"` or `"False"`.
     pub hi: Option<String>,
     /// Indicates a forced-subtitle preference as `"True"` or `"False"`.
