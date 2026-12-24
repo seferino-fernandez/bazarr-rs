@@ -50,6 +50,10 @@ pub(super) const COVERAGE: Coverage = &[
     ),
     (
         "bazarr_list_system_logs",
+        list_system_logs_decodes_only_the_page_asked_for,
+    ),
+    (
+        "bazarr_list_system_logs",
         list_system_logs_caps_an_oversized_upstream_error,
     ),
     (
@@ -274,6 +278,37 @@ async fn list_system_logs_pages_the_lines_in_the_adapter() {
         logs["items"][0].get("exception"),
         None,
         "compact by default"
+    );
+}
+
+/// Lines outside the page are counted but not decoded, so one that is not a
+/// log entry fails only the page that holds it.
+#[tokio::test]
+async fn list_system_logs_decodes_only_the_page_asked_for() {
+    let harness = ToolHarness::start();
+    harness.respond_json(
+        Method::GET,
+        "/api/system/logs",
+        &json!({"data": [{"message": "a"}, {"message": "b"}, "not an entry"]}),
+    );
+
+    let result = harness
+        .call("bazarr_list_system_logs", json!({"page_size": 2}))
+        .await;
+    let logs = result.structured();
+    assert_eq!(logs["items"], json!([{"message": "a"}, {"message": "b"}]));
+    assert_eq!(logs["total_records"], 3);
+
+    let failed = harness
+        .call(
+            "bazarr_list_system_logs",
+            json!({"page": 2, "page_size": 2}),
+        )
+        .await;
+    assert!(
+        failed.error_text().contains("decode"),
+        "{}",
+        failed.error_text()
     );
 }
 

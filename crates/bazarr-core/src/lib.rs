@@ -21,6 +21,7 @@ mod system;
 #[cfg(feature = "test-util")]
 pub mod testing;
 mod transport;
+mod window;
 mod wire;
 mod wire_enum;
 

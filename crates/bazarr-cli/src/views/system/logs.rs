@@ -1,8 +1,8 @@
 //! The views of `system logs`.
 
 use bazarr_catalog::NoArgs;
-use bazarr_catalog::ops::system;
-use bazarr_core::models::SystemLogEntry;
+use bazarr_catalog::ops::system::{self, ListLogsParams};
+use bazarr_core::models::{Page, SystemLogEntry};
 
 use crate::output::Outcome;
 use crate::output::{self, ListView};
@@ -17,8 +17,8 @@ const LOG_VIEW: ListView<[SystemLogEntry], 3> = ListView {
 };
 
 impl View for system::ListSystemLogs {
-    fn outcome(output: Vec<SystemLogEntry>, _params: &NoArgs) -> Outcome {
-        Outcome::list(&LOG_VIEW, output, |items| items, None)
+    fn outcome(output: Page<SystemLogEntry>, _params: &ListLogsParams) -> Outcome {
+        Outcome::list(&LOG_VIEW, output.data, |items| items, None)
     }
 }
 

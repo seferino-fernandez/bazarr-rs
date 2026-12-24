@@ -1,20 +1,27 @@
-//! Decodes a window of a cue list's `data` array without building the
-//! cues outside it.
+//! Decodes a window of a `{"data": [...]}` envelope's array without building
+//! the rows outside it.
 
-use crate::models::{SubtitleCue, SubtitleCueWindow};
 use serde::Deserialize;
-use serde::de::{self, DeserializeSeed, IgnoredAny, MapAccess, SeqAccess, Visitor};
+use serde::de::{
+    self, DeserializeOwned, DeserializeSeed, IgnoredAny, MapAccess, SeqAccess, Visitor,
+};
 use std::fmt;
+use std::marker::PhantomData;
 
-/// Decodes `{"data": [cue, ...]}`, keeping the cues in
-/// `[start, start + length)` and counting every cue.
-pub(super) fn decode(
+/// Decodes `{"data": [row, ...]}` and returns the rows in
+/// `[start, start + length)` with the count of every row.
+pub(crate) fn decode<T: DeserializeOwned>(
     body: &[u8],
     start: usize,
     length: usize,
-) -> serde_json::Result<SubtitleCueWindow> {
+) -> serde_json::Result<(Vec<T>, usize)> {
     let mut deserializer = serde_json::Deserializer::from_slice(body);
-    let window = Envelope(Cues { start, length }).deserialize(&mut deserializer)?;
+    let rows = Rows {
+        start,
+        length,
+        row: PhantomData,
+    };
+    let window = Envelope(rows).deserialize(&mut deserializer)?;
     deserializer.end()?;
     Ok(window)
 }
@@ -31,11 +38,11 @@ enum Field {
     Other,
 }
 
-/// Reads the `{"data": ...}` envelope with `Cues` for its array.
-struct Envelope(Cues);
+/// Reads the `{"data": ...}` envelope with `Rows` for its array.
+struct Envelope<T>(Rows<T>);
 
-impl<'de> DeserializeSeed<'de> for Envelope {
-    type Value = SubtitleCueWindow;
+impl<'de, T: Deserialize<'de>> DeserializeSeed<'de> for Envelope<T> {
+    type Value = (Vec<T>, usize);
 
     fn deserialize<D: de::Deserializer<'de>>(
         self,
@@ -45,20 +52,20 @@ impl<'de> DeserializeSeed<'de> for Envelope {
     }
 }
 
-impl<'de> Visitor<'de> for Envelope {
-    type Value = SubtitleCueWindow;
+impl<'de, T: Deserialize<'de>> Visitor<'de> for Envelope<T> {
+    type Value = (Vec<T>, usize);
 
     fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str("struct Envelope")
     }
 
     fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
-        let mut cues = Some(self.0);
+        let mut rows = Some(self.0);
         let mut window = None;
         while let Some(field) = map.next_key()? {
             match field {
                 Field::Data => {
-                    let Some(seed) = cues.take() else {
+                    let Some(seed) = rows.take() else {
                         return Err(de::Error::duplicate_field("data"));
                     };
                     window = Some(map.next_value_seed(seed)?);
@@ -78,16 +85,18 @@ impl<'de> Visitor<'de> for Envelope {
     }
 }
 
-/// Reads a cue array, building only the cues inside the window.
-struct Cues {
-    /// Holds the offset of the first cue to keep.
+/// Reads an array of rows, building only the rows inside the window.
+struct Rows<T> {
+    /// Holds the offset of the first row to keep.
     start: usize,
-    /// Holds the most cues to keep.
+    /// Holds the most rows to keep.
     length: usize,
+    /// Names the row type.
+    row: PhantomData<T>,
 }
 
-impl<'de> DeserializeSeed<'de> for Cues {
-    type Value = SubtitleCueWindow;
+impl<'de, T: Deserialize<'de>> DeserializeSeed<'de> for Rows<T> {
+    type Value = (Vec<T>, usize);
 
     fn deserialize<D: de::Deserializer<'de>>(
         self,
@@ -97,8 +106,8 @@ impl<'de> DeserializeSeed<'de> for Cues {
     }
 }
 
-impl<'de> Visitor<'de> for Cues {
-    type Value = SubtitleCueWindow;
+impl<'de, T: Deserialize<'de>> Visitor<'de> for Rows<T> {
+    type Value = (Vec<T>, usize);
 
     fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str("a sequence")
@@ -106,13 +115,11 @@ impl<'de> Visitor<'de> for Cues {
 
     fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
         let end = self.start.saturating_add(self.length);
-        let mut cues = Vec::new();
+        let mut rows = Vec::new();
         let mut total: usize = 0;
         loop {
             let present = if (self.start..end).contains(&total) {
-                seq.next_element::<SubtitleCue>()?
-                    .map(|cue| cues.push(cue))
-                    .is_some()
+                seq.next_element::<T>()?.map(|row| rows.push(row)).is_some()
             } else {
                 seq.next_element::<IgnoredAny>()?.is_some()
             };
@@ -121,6 +128,6 @@ impl<'de> Visitor<'de> for Cues {
             }
             total = total.saturating_add(1);
         }
-        Ok(SubtitleCueWindow { cues, total })
+        Ok((rows, total))
     }
 }
