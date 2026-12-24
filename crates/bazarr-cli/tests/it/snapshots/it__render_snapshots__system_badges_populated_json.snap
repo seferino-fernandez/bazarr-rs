@@ -3,13 +3,13 @@ source: crates/bazarr-cli/tests/it/render_snapshots.rs
 expression: "capture(&name, &run)"
 ---
 {
-  "announcements": 0,
   "episodes": 3,
   "movies": 1,
   "providers": 0,
-  "radarr_signalr": "DOWN",
+  "status": 2,
   "sonarr_signalr": "LIVE",
-  "status": 2
+  "radarr_signalr": "DOWN",
+  "announcements": 0
 }
 ␄
 ␄

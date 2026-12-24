@@ -50,7 +50,7 @@ pub(super) const COVERAGE: Coverage = &[
     ),
     (
         "bazarr_list_system_logs",
-        list_system_logs_masks_a_secret_in_the_error,
+        list_system_logs_decodes_only_the_page_asked_for,
     ),
     (
         "bazarr_list_system_logs",
@@ -281,30 +281,35 @@ async fn list_system_logs_pages_the_lines_in_the_adapter() {
     );
 }
 
-/// Bazarr relays an upstream failure verbatim, and the URL it names can carry
-/// the Radarr API key, which the core client masks before the tool sees it.
+/// Lines outside the page are counted but not decoded, so one that is not a
+/// log entry fails only the page that holds it.
 #[tokio::test]
-async fn list_system_logs_masks_a_secret_in_the_error() {
+async fn list_system_logs_decodes_only_the_page_asked_for() {
     let harness = ToolHarness::start();
-    harness.respond(
+    harness.respond_json(
         Method::GET,
         "/api/system/logs",
-        Canned::status(
-            500.try_into().unwrap(),
-            "ConnectionError http://radarr:7878/api/v3/movie?apikey=PROBESECRET",
-        ),
+        &json!({"data": [{"message": "a"}, {"message": "b"}, "not an entry"]}),
     );
 
-    let result = harness.call("bazarr_list_system_logs", json!({})).await;
+    let result = harness
+        .call("bazarr_list_system_logs", json!({"page_size": 2}))
+        .await;
+    let logs = result.structured();
+    assert_eq!(logs["items"], json!([{"message": "a"}, {"message": "b"}]));
+    assert_eq!(logs["total_records"], 3);
 
-    harness.expect_request(request_of(async |c| c.logs().list().await).await);
-    assert_eq!(
-        result.error_text(),
-        "Bazarr rejected the request (HTTP 500): \
-         ConnectionError http://radarr:7878/api/v3/movie?apikey=********"
+    let failed = harness
+        .call(
+            "bazarr_list_system_logs",
+            json!({"page": 2, "page_size": 2}),
+        )
+        .await;
+    assert!(
+        failed.error_text().contains("decode"),
+        "{}",
+        failed.error_text()
     );
-    let response = format!("{result:?}");
-    assert!(!response.contains("PROBESECRET"), "{response}");
 }
 
 /// An upstream error body past the response budget arrives as Bazarr's text

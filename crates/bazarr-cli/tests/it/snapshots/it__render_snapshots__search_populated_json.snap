@@ -4,16 +4,16 @@ expression: "capture(&name, &run)"
 ---
 [
   {
-    "poster": "/images/series/MediaCover/12/poster-250.jpg",
-    "sonarrSeriesId": 12,
     "title": "Breaking Bad",
-    "year": "2008"
+    "year": "2008",
+    "sonarrSeriesId": 12,
+    "poster": "/images/series/MediaCover/12/poster-250.jpg"
   },
   {
-    "poster": "/images/movies/MediaCover/7/poster-500.jpg",
-    "radarrId": 7,
     "title": "El Camino: A Breaking Bad Movie",
-    "year": "2019"
+    "year": "2019",
+    "radarrId": 7,
+    "poster": "/images/movies/MediaCover/7/poster-500.jpg"
   }
 ]
 ␄

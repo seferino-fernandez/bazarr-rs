@@ -29,6 +29,14 @@ impl From<Option<u16>> for TableWidth {
     }
 }
 
+/// How one outcome is presented: its format, table width and colour.
+#[derive(Clone, Copy)]
+pub(crate) struct Presentation {
+    pub(crate) format: OutputFormat,
+    pub(crate) width: TableWidth,
+    pub(crate) color: bool,
+}
+
 /// Builds the [`comfy_table`] table for a list view.
 ///
 /// `width` chooses terminal detection, full width for non-terminal handles, or

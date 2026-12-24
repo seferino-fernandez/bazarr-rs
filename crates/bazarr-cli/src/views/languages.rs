@@ -70,10 +70,10 @@ pub(crate) mod tests {
             concat!(
                 "[\n",
                 "  {\n",
+                "    \"name\": \"English\",\n",
                 "    \"code2\": \"en\",\n",
                 "    \"code3\": \"eng\",\n",
-                "    \"enabled\": true,\n",
-                "    \"name\": \"English\"\n",
+                "    \"enabled\": true\n",
                 "  }\n",
                 "]\n",
             )

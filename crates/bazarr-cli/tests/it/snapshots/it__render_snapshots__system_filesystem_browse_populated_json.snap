@@ -4,14 +4,14 @@ expression: "capture(&name, &run)"
 ---
 [
   {
-    "children": true,
     "name": "movies",
-    "path": "/media/movies/"
+    "path": "/media/movies/",
+    "children": true
   },
   {
-    "children": true,
     "name": "tv",
-    "path": "/media/tv/"
+    "path": "/media/tv/",
+    "children": true
   }
 ]
 ␄

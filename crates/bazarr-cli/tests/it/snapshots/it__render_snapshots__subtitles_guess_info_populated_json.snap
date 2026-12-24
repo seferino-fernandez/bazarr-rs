@@ -4,16 +4,16 @@ expression: "capture(&name, &run)"
 ---
 [
   {
-    "episode": 2,
     "filename": "Show.S01E02.en.srt",
+    "subtitle_language": "English",
     "season": 1,
-    "subtitle_language": "English"
+    "episode": 2
   },
   {
-    "episode": 0,
     "filename": "Movie.2016.es.srt",
+    "subtitle_language": "Spanish",
     "season": 0,
-    "subtitle_language": "Spanish"
+    "episode": 0
   }
 ]
 ␄

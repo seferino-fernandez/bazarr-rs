@@ -1,27 +1,23 @@
 //! Owned command results and their single output emitter.
-//!
-//! Every value is redacted before it is written: JSON from the redacted
-//! model, table and CSV cells from the redacted cells.
 
 use std::io::{self, Write};
 
 use bazarr_catalog::{Receipt, ReceiptIds};
 use bazarr_core::models::HistoryStats;
 use serde::Serialize;
-use serde::ser::SerializeMap;
 
 use crate::error::CliError;
 
 use super::{
-    ListView, OutputFormat, Presentation, Redactor, TableWidth, cell, write_csv, write_json,
-    write_line, write_table_or_empty,
+    ListView, OutputFormat, Presentation, TableWidth, cell, write_csv, write_json, write_line,
+    write_table_or_empty,
 };
 
 /// An owned response whose presentations are built only when requested.
 pub(crate) trait Render {
-    fn json(&self, out: &mut dyn Write, redactor: Redactor<'_>) -> io::Result<()>;
-    fn csv(&self, out: &mut dyn Write, redactor: Redactor<'_>) -> io::Result<()>;
-    fn table(&self, out: &mut dyn Write, presentation: Presentation<'_>) -> io::Result<()>;
+    fn json(&self, out: &mut dyn Write) -> io::Result<()>;
+    fn csv(&self, out: &mut dyn Write) -> io::Result<()>;
+    fn table(&self, out: &mut dyn Write, presentation: Presentation) -> io::Result<()>;
 }
 
 struct ListModel<J, M: ?Sized + 'static, const N: usize> {
@@ -31,29 +27,28 @@ struct ListModel<J, M: ?Sized + 'static, const N: usize> {
 }
 
 impl<J, M: ?Sized, const N: usize> ListModel<J, M, N> {
-    fn rows(&self, redactor: Redactor<'_>) -> io::Result<Vec<Vec<String>>> {
-        let rows: Vec<Vec<String>> = (self.view.rows)((self.items)(&self.model))
+    fn rows(&self) -> Vec<Vec<String>> {
+        (self.view.rows)((self.items)(&self.model))
             .into_iter()
             .map(Vec::from)
-            .collect();
-        redactor.redact_cells(&rows)
+            .collect()
     }
 }
 
 impl<J: Serialize, M: ?Sized, const N: usize> Render for ListModel<J, M, N> {
-    fn json(&self, mut out: &mut dyn Write, redactor: Redactor<'_>) -> io::Result<()> {
-        write_json(&mut out, &redactor.redact(&self.model)?)
+    fn json(&self, mut out: &mut dyn Write) -> io::Result<()> {
+        write_json(&mut out, &self.model)
     }
 
-    fn csv(&self, mut out: &mut dyn Write, redactor: Redactor<'_>) -> io::Result<()> {
-        write_csv(&mut out, &self.view.headers, &self.rows(redactor)?)
+    fn csv(&self, mut out: &mut dyn Write) -> io::Result<()> {
+        write_csv(&mut out, &self.view.headers, &self.rows())
     }
 
-    fn table(&self, mut out: &mut dyn Write, presentation: Presentation<'_>) -> io::Result<()> {
+    fn table(&self, mut out: &mut dyn Write, presentation: Presentation) -> io::Result<()> {
         write_table_or_empty(
             &mut out,
             &self.view.headers,
-            self.rows(presentation.redactor)?,
+            self.rows(),
             self.view.empty,
             presentation.width,
         )
@@ -67,18 +62,17 @@ struct DetailModel<J, const N: usize> {
 }
 
 impl<J: Serialize, const N: usize> Render for DetailModel<J, N> {
-    fn json(&self, mut out: &mut dyn Write, redactor: Redactor<'_>) -> io::Result<()> {
-        write_json(&mut out, &redactor.redact(&self.model)?)
+    fn json(&self, mut out: &mut dyn Write) -> io::Result<()> {
+        write_json(&mut out, &self.model)
     }
 
-    fn csv(&self, mut out: &mut dyn Write, redactor: Redactor<'_>) -> io::Result<()> {
+    fn csv(&self, mut out: &mut dyn Write) -> io::Result<()> {
         let (headers, row) = (self.csv)(&self.model);
-        write_csv(&mut out, &headers, &[redactor.redact_cells(&row)?])
+        write_csv(&mut out, &headers, &[row])
     }
 
-    fn table(&self, mut out: &mut dyn Write, presentation: Presentation<'_>) -> io::Result<()> {
-        let detail = (self.detail)(&self.model, presentation.color);
-        write_line(&mut out, &presentation.redactor.redact_cells(&detail)?)
+    fn table(&self, mut out: &mut dyn Write, presentation: Presentation) -> io::Result<()> {
+        write_line(&mut out, &(self.detail)(&self.model, presentation.color))
     }
 }
 
@@ -152,19 +146,14 @@ impl Outcome {
 /// Renders one outcome into the supplied writer, propagating every write error.
 pub(crate) fn emit(
     outcome: &Outcome,
-    presentation: Presentation<'_>,
+    presentation: Presentation,
     out: &mut impl Write,
 ) -> io::Result<()> {
-    let redactor = presentation.redactor;
     match outcome {
         Outcome::Receipt(receipt) => match presentation.format {
-            OutputFormat::Json => write_json(out, &ContractOrder::new(receipt, redactor)?),
-            OutputFormat::Csv => write_csv(
-                out,
-                &RECEIPT_HEADERS,
-                &[redactor.redact_cells(&receipt_row(receipt))?],
-            ),
-            OutputFormat::Table => write_line(out, &redactor.redact_cells(&receipt_card(receipt))?),
+            OutputFormat::Json => write_json(out, receipt),
+            OutputFormat::Csv => write_csv(out, &RECEIPT_HEADERS, &[receipt_row(receipt)]),
+            OutputFormat::Table => write_line(out, &receipt_card(receipt)),
         },
         Outcome::List { render, footer } => {
             emit_model(render.as_ref(), presentation, out)?;
@@ -177,39 +166,6 @@ pub(crate) fn emit(
         Outcome::HistoryStats(stats) => emit_stats(stats, presentation, out),
         Outcome::Webhook { detail, .. } => emit(detail, presentation, out),
         Outcome::Script(bytes) => out.write_all(bytes),
-    }
-}
-
-/// A redacted receipt, written with its keys in contract order rather than
-/// the sorted order redaction leaves them in.
-struct ContractOrder {
-    keys: Vec<&'static str>,
-    fields: serde_json::Map<String, serde_json::Value>,
-}
-
-impl ContractOrder {
-    fn new(receipt: &Receipt, redactor: Redactor<'_>) -> io::Result<Self> {
-        let serde_json::Value::Object(fields) = redactor.redact(receipt)?.into_value() else {
-            return Err(io::Error::other("a receipt serialises as an object"));
-        };
-        let keys = ["operation"]
-            .into_iter()
-            .chain(receipt.ids().key())
-            .chain(["count", "queued"])
-            .collect();
-        Ok(Self { keys, fields })
-    }
-}
-
-impl Serialize for ContractOrder {
-    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let mut map = serializer.serialize_map(Some(self.keys.len()))?;
-        for key in &self.keys {
-            if let Some(value) = self.fields.get(*key) {
-                map.serialize_entry(key, value)?;
-            }
-        }
-        map.end()
     }
 }
 
@@ -257,12 +213,12 @@ fn noun(ids: &ReceiptIds) -> Option<&'static str> {
 
 fn emit_model(
     model: &dyn Render,
-    presentation: Presentation<'_>,
+    presentation: Presentation,
     out: &mut impl Write,
 ) -> io::Result<()> {
     match presentation.format {
-        OutputFormat::Json => model.json(out, presentation.redactor),
-        OutputFormat::Csv => model.csv(out, presentation.redactor),
+        OutputFormat::Json => model.json(out),
+        OutputFormat::Csv => model.csv(out),
         OutputFormat::Table => model.table(out, presentation),
     }
 }
@@ -273,11 +229,11 @@ const STATS_HEADERS: [&str; 2] = ["Date", "Count"];
 /// straight from the typed points.
 fn emit_stats(
     stats: &HistoryStats,
-    presentation: Presentation<'_>,
+    presentation: Presentation,
     out: &mut impl Write,
 ) -> io::Result<()> {
     match presentation.format {
-        OutputFormat::Json => write_json(out, &presentation.redactor.redact(stats)?)?,
+        OutputFormat::Json => write_json(out, stats)?,
         OutputFormat::Csv => {
             let headers = ["Type", "Date", "Count"];
             let mut rows: Vec<Vec<String>> = Vec::new();

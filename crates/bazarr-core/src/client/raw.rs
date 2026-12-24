@@ -13,7 +13,7 @@ use std::fmt;
 ///
 /// The request goes through the same transport as the typed endpoint
 /// methods: it carries the API key, runs under the request timeout, and maps
-/// statuses, masks secrets in errors and emits tracing events the same way.
+/// statuses, masks the API key in errors and emits tracing events the same way.
 /// [`send`](Self::send) decodes the whole JSON body as `T`, without unwrapping
 /// Bazarr's `{"data": ...}` envelope; [`send_empty`](Self::send_empty)
 /// ignores the body.

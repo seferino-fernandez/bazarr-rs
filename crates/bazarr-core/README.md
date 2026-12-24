@@ -94,7 +94,7 @@ segments are appended under the base URL's path, so `["api", "system",
 `http://host/bazarr`. Add a query with `.query(..)` and a body with `.form(..)`
 or `.json(..)`, then finish with `.send::<T>()`, which decodes the whole JSON
 body, or `.send_empty()`. The request goes through the same transport, status
-mapping, error redaction and tracing as a typed call.
+mapping, API key masking in errors and tracing as a typed call.
 
 ```rust,no_run
 use bazarr_core::{BazarrClient, Method, SecretString};
@@ -170,7 +170,6 @@ Set the API key via `BAZARR_API_KEY`, `BAZARR_API_KEY_FILE`, or `api_key` in `co
   `Error`. Input types report `Error::InvalidInput` from their constructors.
   `Error::public_message` gives text safe to show a user or an agent, and
   `Error::outcome_unknown` tells whether a failed write may have taken effect.
-- `redact` masks credentials in values before they leave a trust boundary.
 
 ## License
 

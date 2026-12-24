@@ -77,7 +77,7 @@ impl From<Failure> for CliError {
 }
 
 /// The public message, followed for a rejected request by Bazarr's own
-/// text, which core has already capped and redacted.
+/// text, which core has already capped, with the API key masked.
 fn runtime_message(error: &Error) -> String {
     let message = error.public_message();
     if let Error::Api(api) = error

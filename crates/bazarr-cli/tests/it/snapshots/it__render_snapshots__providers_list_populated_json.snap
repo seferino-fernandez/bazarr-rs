@@ -5,13 +5,13 @@ expression: "capture(&name, &run)"
 [
   {
     "name": "opensubtitles",
-    "retry": "-",
-    "status": "Good"
+    "status": "Good",
+    "retry": "-"
   },
   {
     "name": "podnapisi",
-    "retry": "in 5 minutes",
-    "status": "Throttled"
+    "status": "Throttled",
+    "retry": "in 5 minutes"
   }
 ]
 ␄

@@ -7,7 +7,9 @@ use bazarr_core::testing::{Canned, InMemory, fixtures, request_of};
 use bazarr_core::{Method, models::EpisodeId, models::MediaRef, models::MovieId};
 
 use super::Coverage;
-use crate::test_support::ToolHarness;
+use crate::config::McpConfig;
+use crate::test_support::{SETTINGS, ToolHarness};
+use crate::tools::Settings;
 
 pub(super) const COVERAGE: Coverage = &[
     ("bazarr_list_media_tracks", list_media_tracks_for_an_episode),
@@ -23,6 +25,10 @@ pub(super) const COVERAGE: Coverage = &[
     (
         "bazarr_list_subtitles_cues",
         list_subtitles_cues_defaults_to_the_first_window,
+    ),
+    (
+        "bazarr_list_subtitles_cues",
+        list_subtitles_cues_default_window_fits_the_default_response_budget,
     ),
     (
         "bazarr_list_subtitles_cues",
@@ -151,6 +157,45 @@ async fn list_subtitles_cues_defaults_to_the_first_window() {
         .expect_request(request_of(async |c| c.subtitles().contents("/tv/ep.en.srt").await).await);
     assert_eq!(result.structured(), &whole_file_page(0, 7).await);
     assert_eq!(result.structured()["next_start"], json!(null));
+}
+
+/// A call without `length` must work on an ordinary file: here a feature
+/// film's, with 40 characters of text in every cue.
+#[tokio::test]
+async fn list_subtitles_cues_default_window_fits_the_default_response_budget() {
+    let harness = ToolHarness::with(Settings {
+        max_response_bytes: McpConfig::default().max_response_bytes,
+        ..SETTINGS
+    });
+    let time = json!({
+        "hours": 1, "minutes": 23, "seconds": 45, "total_seconds": 5025, "microseconds": 678_000
+    });
+    let cues: Vec<_> = (1001..=1300)
+        .map(|index| {
+            json!({
+                "index": index,
+                "content": "x".repeat(40),
+                "proprietary": "",
+                "start": time,
+                "end": time,
+            })
+        })
+        .collect();
+    harness.respond_json(
+        Method::GET,
+        "/api/subtitles/contents",
+        &json!({ "data": cues }),
+    );
+
+    let result = harness
+        .call(
+            "bazarr_list_subtitles_cues",
+            json!({"subtitle_path": "/movies/film.en.srt"}),
+        )
+        .await;
+
+    assert_eq!(result.structured()["count"], 100);
+    assert_eq!(result.structured()["next_start"], 100);
 }
 
 #[tokio::test]

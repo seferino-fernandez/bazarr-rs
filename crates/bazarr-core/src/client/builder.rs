@@ -107,7 +107,9 @@ impl BazarrClientBuilder {
     /// would be forwarded to the redirect target, so a 3xx response becomes
     /// [`Error::Redirected`]; it limits opening a connection to 10 seconds;
     /// and it ignores proxy settings when the base URL's host is `localhost`
-    /// or a loopback IP address.
+    /// or a loopback IP address. It loads the system's CA certificates only
+    /// when it may need them: for an `https` base URL, or when a proxy may
+    /// apply.
     ///
     /// # Errors
     ///

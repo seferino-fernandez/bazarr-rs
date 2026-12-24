@@ -640,7 +640,7 @@ operation! {
         policy: READ,
         queued: false,
         cli: [["subtitles", "cues", "list"] => ListCuesArgs],
-        mcp: "Read an external subtitle file's cues in windows of `length` cues (default 200, max 1000) starting at `start` (default 0). Pass `next_start` as the next `start` until it is `null`. If a window hits the `response_too_large` error, retry with a smaller `length`.",
+        mcp: "Read an external subtitle file's cues in windows of `length` cues (default 100, max 1000) starting at `start` (default 0). Pass `next_start` as the next `start` until it is `null`. If a window hits the `response_too_large` error, retry with a smaller `length`.",
     }
 }
 
@@ -654,7 +654,7 @@ pub struct SubtitleCuesParams {
     /// 0-based offset of the first cue to return (default 0).
     #[serde(default)]
     pub start: Option<u32>,
-    /// Maximum number of cues to return (default 200, max 1000).
+    /// Maximum number of cues to return (default 100, max 1000).
     #[serde(default)]
     pub length: Option<u32>,
     /// Reads every cue, ignoring `start` and `length`. Only the CLI sets it,
@@ -663,8 +663,10 @@ pub struct SubtitleCuesParams {
     pub(crate) whole_file: bool,
 }
 
-/// Default number of cues per `bazarr_list_subtitles_cues` window.
-const DEFAULT_CUE_WINDOW: u32 = 200;
+/// Default number of cues per `bazarr_list_subtitles_cues` window, small
+/// enough that an ordinary file's window fits the MCP server's default
+/// response budget.
+const DEFAULT_CUE_WINDOW: u32 = 100;
 
 /// Largest number of cues one `bazarr_list_subtitles_cues` window may hold.
 const MAX_CUE_WINDOW: u32 = 1000;
@@ -1051,8 +1053,8 @@ mod tests {
     use super::cue_window_length;
 
     #[test]
-    fn window_length_defaults_to_200_and_accepts_the_bounds() {
-        assert_eq!(cue_window_length(None).ok(), Some(200));
+    fn window_length_defaults_to_100_and_accepts_the_bounds() {
+        assert_eq!(cue_window_length(None).ok(), Some(100));
         assert_eq!(cue_window_length(Some(1)).ok(), Some(1));
         assert_eq!(cue_window_length(Some(1000)).ok(), Some(1000));
     }

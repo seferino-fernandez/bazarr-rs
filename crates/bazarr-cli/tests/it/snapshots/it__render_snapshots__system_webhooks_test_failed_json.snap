@@ -3,8 +3,8 @@ source: crates/bazarr-cli/tests/it/render_snapshots.rs
 expression: "capture(&name, &run)"
 ---
 {
-  "message": "Authentication failed - check username and password",
-  "success": false
+  "success": false,
+  "message": "Authentication failed - check username and password"
 }
 ␄
 bazarr: external webhook test failed

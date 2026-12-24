@@ -15,13 +15,13 @@ pub mod models;
 mod pagination;
 pub mod prelude;
 mod providers;
-pub mod redact;
 mod shared;
 mod subtitles;
 mod system;
 #[cfg(feature = "test-util")]
 pub mod testing;
 mod transport;
+mod window;
 mod wire;
 mod wire_enum;
 

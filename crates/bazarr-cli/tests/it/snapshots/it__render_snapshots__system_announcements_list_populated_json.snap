@@ -4,19 +4,19 @@ expression: "capture(&name, &run)"
 ---
 [
   {
+    "text": "Bazarr v1.6.2 is out.",
+    "link": "https://www.bazarr.media/",
     "dismissible": true,
     "enabled": true,
-    "hash": "79fa36b4da826cdfa5c6ac4645d7f30bee2a421202212f6386b2262b75ee843f",
-    "link": "https://www.bazarr.media/",
-    "text": "Bazarr v1.6.2 is out.",
-    "timestamp": "2 days ago"
+    "timestamp": "2 days ago",
+    "hash": "79fa36b4da826cdfa5c6ac4645d7f30bee2a421202212f6386b2262b75ee843f"
   },
   {
+    "text": "Python 3.8 support ends soon.",
     "dismissible": false,
     "enabled": true,
-    "hash": "b5b48c39cf396db0ebb565fbcfd36c7336058051698b0dbbbf1b1c9687fc8889",
-    "text": "Python 3.8 support ends soon.",
-    "timestamp": "a month ago"
+    "timestamp": "a month ago",
+    "hash": "b5b48c39cf396db0ebb565fbcfd36c7336058051698b0dbbbf1b1c9687fc8889"
   }
 ]
 ␄

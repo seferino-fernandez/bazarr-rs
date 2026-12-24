@@ -649,10 +649,8 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn tool_results_reaching_the_client_are_redacted() {
-        // The secret must be masked in everything the client receives, not
-        // just in the core client's view of the upstream response.
-        let secret = "s3cr3t-wire-apikey-7f2a";
+    async fn a_tool_result_carries_bazarrs_data_unchanged() {
+        let message = "Secret: indexing /media/tv/Secret/Season 01, password: swordfish";
         let upstream = InMemory::new();
         upstream.respond(
             Method::GET,
@@ -661,7 +659,7 @@ mod tests {
                 "data": [{
                     "timestamp": "2026-10-19T10:00:00",
                     "type": "INFO",
-                    "message": format!("GET http://host:6767/api/x?apikey={secret}&page=1"),
+                    "message": message,
                     "exception": null
                 }]
             })),
@@ -677,15 +675,10 @@ mod tests {
 
         let result = result_of(&response);
         assert_ne!(result["isError"], true, "tool call failed: {result}");
-        let serialized = result.to_string();
-        assert!(
-            !serialized.contains(secret),
-            "secret reached the client: {result}"
-        );
-        assert!(
-            serialized.contains("apikey=********"),
-            "expected a masked apikey in the result: {result}"
-        );
+        assert_eq!(result["structuredContent"]["items"][0]["message"], message);
+        let text: Value =
+            serde_json::from_str(result["content"][0]["text"].as_str().unwrap()).unwrap();
+        assert_eq!(text, result["structuredContent"]);
         assert_eq!(
             upstream.requests(),
             vec![request_of(async |c| c.logs().list().await).await]

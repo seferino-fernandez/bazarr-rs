@@ -5,6 +5,7 @@
 //! without a server.
 
 use crate::call::{Call, Decode};
+use crate::window;
 use crate::wire::Query;
 use crate::{
     models::GuessitInfo, models::MediaRef, models::MediaTarget, models::SubtitleCue,
@@ -167,6 +168,6 @@ pub(crate) fn subtitles_contents_window(
     length: usize,
 ) -> Call<SubtitleCueWindow> {
     subtitles_contents(subtitle_path).decode_as(Decode::Window(Box::new(move |body| {
-        super::cue_window::decode(body, start, length)
+        window::decode(body, start, length).map(|(cues, total)| SubtitleCueWindow { cues, total })
     })))
 }

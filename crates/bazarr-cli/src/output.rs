@@ -6,7 +6,6 @@ mod emit;
 pub(crate) mod format;
 mod json;
 pub(crate) mod list;
-mod redactor;
 mod table;
 
 #[cfg(test)]
@@ -17,5 +16,4 @@ pub(crate) use emit::{Outcome, Status, emit};
 pub(crate) use format::{bool_label, cell, paging_footer};
 pub(crate) use json::{write_json, write_line};
 pub(crate) use list::{ListView, page_footer};
-pub(crate) use redactor::{Presentation, Redactor};
-pub(crate) use table::{OutputFormat, TableWidth, write_table_or_empty};
+pub(crate) use table::{OutputFormat, Presentation, TableWidth, write_table_or_empty};

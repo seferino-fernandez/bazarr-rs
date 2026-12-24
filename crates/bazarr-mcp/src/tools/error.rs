@@ -2,8 +2,8 @@
 //!
 //! [`ToolError`] builds its text only from parts that are already safe to
 //! show: the core error's public message, Bazarr's own validation text
-//! (capped and redacted by the core client), and fixed next-step hints. It
-//! never holds serializer text, a cause chain or a URL.
+//! (capped and with the API key masked by the core client), and fixed
+//! next-step hints. It never holds serializer text or a cause chain.
 
 use std::fmt;
 
@@ -149,19 +149,6 @@ mod tests {
             text(error),
             "Bazarr rejected the request (HTTP 400): Filename not provided"
         );
-    }
-
-    #[tokio::test]
-    async fn a_secret_in_an_error_body_is_masked() {
-        let message = text(
-            ping_error(Canned::status(
-                StatusCode::BAD_REQUEST,
-                "bad request apikey=live-key-5e1f for /api",
-            ))
-            .await,
-        );
-        assert!(!message.contains("live-key-5e1f"), "key leaked: {message}");
-        assert!(message.contains("apikey=********"), "got: {message}");
     }
 
     #[tokio::test]

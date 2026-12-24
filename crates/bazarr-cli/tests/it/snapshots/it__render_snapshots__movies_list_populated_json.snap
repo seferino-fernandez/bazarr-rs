@@ -5,22 +5,22 @@ expression: "capture(&name, &run)"
 {
   "data": [
     {
+      "year": "2016",
       "imdbId": "tt2543164",
       "missing_subtitles": [],
       "monitored": true,
       "radarrId": 7,
       "subtitles": [
         {
+          "name": "English",
           "code2": "en",
           "code3": "eng",
+          "path": "/movies/arrival.en.srt",
           "forced": false,
-          "hi": false,
-          "name": "English",
-          "path": "/movies/arrival.en.srt"
+          "hi": false
         }
       ],
-      "title": "Arrival",
-      "year": "2016"
+      "title": "Arrival"
     }
   ],
   "total": 1

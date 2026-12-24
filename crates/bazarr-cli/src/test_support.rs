@@ -3,12 +3,11 @@
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use crate::output::{OutputFormat, Presentation, Redactor, TableWidth};
+use crate::output::{OutputFormat, Presentation, TableWidth};
 
-/// A fixed-width, colourless presentation with no client.
-pub(crate) fn plain(format: OutputFormat) -> Presentation<'static> {
+/// A fixed-width, colourless presentation.
+pub(crate) fn plain(format: OutputFormat) -> Presentation {
     Presentation {
-        redactor: Redactor::new(None),
         format,
         width: TableWidth::Fixed(120),
         color: false,

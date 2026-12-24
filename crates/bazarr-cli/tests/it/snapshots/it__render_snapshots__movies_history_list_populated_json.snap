@@ -9,19 +9,19 @@ expression: "capture(&name, &run)"
         "code": 4,
         "label": "Upload"
       },
-      "blacklisted": false,
+      "title": "Inception",
+      "radarrId": 7,
+      "monitored": true,
       "language": {
+        "name": "English",
         "code2": "en",
         "code3": "eng",
         "forced": false,
-        "hi": false,
-        "name": "English"
+        "hi": false
       },
-      "monitored": true,
-      "parsed_timestamp": "07/09/26 10:00:00",
       "provider": "manual",
-      "radarrId": 7,
-      "title": "Inception",
+      "parsed_timestamp": "07/09/26 10:00:00",
+      "blacklisted": false,
       "upgradable": false
     }
   ],

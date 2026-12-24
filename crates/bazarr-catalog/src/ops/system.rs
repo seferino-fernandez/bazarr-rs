@@ -4,8 +4,8 @@
 use bazarr_core::BazarrClient;
 use bazarr_core::models::{
     Announcement, Backup, Badges, DirectoryEntry, FileBrowserSource, JobAction, JobId, JobQueue,
-    JobStatus, Language, Ping, SystemHealthIssue, SystemJob, SystemLogEntry, SystemRelease,
-    SystemStatus, SystemTask, WebhookTestResult,
+    JobStatus, Language, Page, Paging, Ping, SystemHealthIssue, SystemJob, SystemLogEntry,
+    SystemRelease, SystemStatus, SystemTask, WebhookTestResult,
 };
 use serde::Deserialize;
 
@@ -200,17 +200,44 @@ operation! {
         about: "List recent log entries (newest first)",
         policy: READ,
         queued: false,
-        cli: [["system", "logs", "list"] => NoArgs],
+        cli: [["system", "logs", "list"] => ListLogsArgs],
         mcp: "List recent Bazarr application log entries, newest first (timestamp, level, message, optional exception trace)",
     }
 }
 
-impl Run for ListSystemLogs {
-    type Params = NoArgs;
-    type Output = Vec<SystemLogEntry>;
+/// Parameters for `bazarr_list_system_logs`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ListLogsParams {
+    /// The entries to return: every entry unless set.
+    pub paging: Paging,
+}
 
-    async fn call(client: &BazarrClient, _: NoArgs) -> Result<Vec<SystemLogEntry>> {
-        Ok(client.logs().list().await?)
+impl Run for ListSystemLogs {
+    type Params = ListLogsParams;
+    type Output = Page<SystemLogEntry>;
+
+    async fn call(client: &BazarrClient, params: ListLogsParams) -> Result<Page<SystemLogEntry>> {
+        // Bazarr has no server-side paging for this endpoint, so the whole log
+        // is fetched and only the entries asked for are decoded.
+        let Paging { start, length } = params.paging;
+        let start = start.map_or(0, |start| start as usize);
+        let length = length.map_or(usize::MAX, |length| length as usize);
+        Ok(client.logs().list_window(start, length).await?)
+    }
+}
+
+/// Arguments of `system logs list`.
+#[cfg(feature = "cli")]
+#[derive(Debug, clap::Args)]
+pub struct ListLogsArgs {}
+
+#[cfg(feature = "cli")]
+impl CliArgs<ListSystemLogs> for ListLogsArgs {
+    fn params(self) -> Result<ListLogsParams> {
+        // The CLI prints the whole log.
+        Ok(ListLogsParams {
+            paging: Paging::default(),
+        })
     }
 }
 
@@ -755,7 +782,7 @@ pub use tool::{
 #[cfg(feature = "mcp")]
 mod tool {
     use bazarr_core::models::{
-        Announcement, Backup, FileBrowserSource, JobId, JobStatus, Language, SystemJob,
+        Announcement, Backup, FileBrowserSource, JobId, JobStatus, Language, Page, SystemJob,
         SystemLogEntry, SystemRelease, SystemTask,
     };
     use schemars::JsonSchema;
@@ -763,17 +790,19 @@ mod tool {
 
     use super::{
         BrowseFilesystemParams, BrowseSystemFilesystem, ListJobsParams, ListLanguages,
-        ListLanguagesParams, ListSystemAnnouncements, ListSystemBackups, ListSystemHealthIssues,
-        ListSystemJobs, ListSystemLogs, ListSystemReleases, ListSystemTasks,
+        ListLanguagesParams, ListLogsParams, ListSystemAnnouncements, ListSystemBackups,
+        ListSystemHealthIssues, ListSystemJobs, ListSystemLogs, ListSystemReleases,
+        ListSystemTasks,
     };
     use crate::macros::sliced;
-    use crate::mcp::{Compact, Items, McpOperation, PageNumber, PageSize, Record, Window};
+    use crate::mcp::{
+        Compact, Items, ListArgs, McpOperation, PageNumber, PageSize, Record, Window,
+    };
     use crate::{NoArgs, Result};
 
     sliced!(whole ListSystemHealthIssues, NoArgs {});
     sliced!(compact ListSystemReleases, NoArgs {});
     sliced!(compact ListSystemTasks, NoArgs {});
-    sliced!(compact ListSystemLogs, NoArgs {});
     sliced!(compact ListSystemBackups, NoArgs {});
     sliced!(compact ListSystemAnnouncements, NoArgs {});
 
@@ -829,6 +858,23 @@ mod tool {
                 job_running: self.job_running,
                 next_run_in: self.next_run_in,
             }
+        }
+    }
+
+    impl McpOperation for ListSystemLogs {
+        type Args = ListArgs;
+        type Shape = ListArgs;
+        type Result = Items<Record<SystemLogEntry>>;
+
+        fn params(args: ListArgs) -> Result<(ListLogsParams, ListArgs)> {
+            let params = ListLogsParams {
+                paging: args.window().paging(),
+            };
+            Ok((params, args))
+        }
+
+        fn result(page: Page<SystemLogEntry>, args: ListArgs) -> Self::Result {
+            args.window().page(page).records(args.verbose)
         }
     }
 
