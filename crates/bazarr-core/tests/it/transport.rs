@@ -831,6 +831,32 @@ fn ca_certificates_are_loaded_only_when_a_request_may_use_tls() {
     }
 }
 
+/// Bazarr compresses its responses with gzip, and only for a client that says
+/// it accepts them.
+#[tokio::test]
+async fn a_gzip_response_is_asked_for_and_decoded() {
+    // `{"status": "OK"}`, compressed.
+    const BODY: &[u8] = &[
+        0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0xab, 0x56, 0x2a, 0x2e, 0x49,
+        0x2c, 0x29, 0x2d, 0x56, 0xb2, 0x52, 0x50, 0xf2, 0xf7, 0x56, 0xaa, 0x05, 0x00, 0x26, 0xeb,
+        0x17, 0xbc, 0x10, 0x00, 0x00, 0x00,
+    ];
+    let server = server_answering(
+        ResponseTemplate::new(200)
+            .insert_header("content-encoding", "gzip")
+            .set_body_raw(BODY, "application/json"),
+    )
+    .await;
+
+    let ping = client_for(&server.uri()).system().ping().await.unwrap();
+
+    assert_eq!(ping.status.as_deref(), Some("OK"));
+    assert_eq!(
+        only_request(&server).await.headers["accept-encoding"],
+        "gzip"
+    );
+}
+
 /// Returns the API error a ping gets from a server answering `response`.
 async fn api_error_for(response: ResponseTemplate) -> bazarr_core::ApiError {
     let server = server_answering(response).await;
