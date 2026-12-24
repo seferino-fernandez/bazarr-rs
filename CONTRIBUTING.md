@@ -10,8 +10,9 @@ The toolchain is pinned in `rust-toolchain.toml`; `rustup` installs it on the
 first build. The checks also need:
 
 - [`just`](https://github.com/casey/just) to run the recipes in `justfile`;
-- [`cargo-nextest`](https://nexte.st), [`cargo-deny`](https://github.com/EmbarkStudios/cargo-deny)
-  and [`cargo-shear`](https://github.com/Boshen/cargo-shear);
+- [`cargo-nextest`](https://nexte.st), [`cargo-hack`](https://github.com/taiki-e/cargo-hack),
+  [`cargo-deny`](https://github.com/EmbarkStudios/cargo-deny) and
+  [`cargo-shear`](https://github.com/Boshen/cargo-shear);
 - [`typos`](https://github.com/crate-ci/typos), [`tombi`](https://tombi-toml.github.io/tombi/)
   and [`ast-grep`](https://ast-grep.github.io);
 - optionally [`prek`](https://github.com/j178/prek) (`prek install`) to run the
@@ -23,14 +24,14 @@ Run `just` to list the recipes.
 
 `just verify` runs the same checks as CI: hygiene checks (typos, TOML format and
 lint, ast-grep rules), `cargo fmt --check`, Clippy with warnings denied, every
-test and doctest with default and all features, rustdoc with warnings denied,
-`cargo deny` and `cargo shear`. Run it locally and make it pass. `just fmt`
+test and doctest, rustdoc with warnings denied, `cargo deny` and `cargo shear`.
+Clippy also checks each crate alone with each of its features. Run it locally and make it pass. `just fmt`
 formats the Rust code and `tombi format` the TOML.
 
 No Bazarr server is needed. Most tests answer requests from an in-memory
 transport with JSON recorded from a real Bazarr, in
 `crates/bazarr-core/tests/fixtures/`, and a few use a local mock server
-(`wiremock`). CLI output, tool schemas and decoded models are covered by
+(`wiremock`). CLI output, the list of MCP tools and decoded models are covered by
 `insta` snapshots: review changed snapshots with `cargo insta review` and commit
 them with the change.
 
