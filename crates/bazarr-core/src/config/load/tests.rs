@@ -490,7 +490,8 @@ fn whitespace_only_secret_files_are_errors_naming_their_layer() {
         format!("the API key from BAZARR_API_KEY_FILE ({secret}) is blank")
     );
 
-    let overrides = file(&dir, &format!("api_key_file = \"{secret}\"\n"));
+    // Single quotes, because a Windows path holds backslashes.
+    let overrides = file(&dir, &format!("api_key_file = '{secret}'\n"));
     let file_error = Config::load_with_env(overrides, &MapEnv::new()).unwrap_err();
     assert_eq!(
         config_error(file_error).to_string(),
