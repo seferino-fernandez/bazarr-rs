@@ -99,7 +99,7 @@ fn ratio(value: f64) -> SyncRatio {
 }
 
 fn episodes(series_ids: &[u32], episode_ids: &[u32]) -> EpisodeSelector {
-    EpisodeSelector::new(
+    EpisodeSelector::from_parts(
         series_ids
             .iter()
             .map(|id| SeriesId::new(*id).unwrap())
@@ -484,21 +484,20 @@ pub(crate) fn request_table() -> Vec<Case> {
         ),
         row::<library::ListEpisodes>(
             "episodes_list by series",
-            capture(async |client| client.episodes().list(&episodes(&[1], &[])).await),
-            expect(Method::GET, "/api/episodes", &[("seriesid[]", "1")]),
-        ),
-        row::<library::ListEpisodes>(
-            "episodes_list by series and episodes",
-            capture(async |client| client.episodes().list(&episodes(&[1, 2], &[10, 11])).await),
+            capture(async |client| client.episodes().list(&episodes(&[1, 2], &[])).await),
             expect(
                 Method::GET,
                 "/api/episodes",
-                &[
-                    ("seriesid[]", "1"),
-                    ("seriesid[]", "2"),
-                    ("episodeid[]", "10"),
-                    ("episodeid[]", "11"),
-                ],
+                &[("seriesid[]", "1"), ("seriesid[]", "2")],
+            ),
+        ),
+        row::<library::ListEpisodes>(
+            "episodes_list by episodes",
+            capture(async |client| client.episodes().list(&episodes(&[], &[10, 11])).await),
+            expect(
+                Method::GET,
+                "/api/episodes",
+                &[("episodeid[]", "10"), ("episodeid[]", "11")],
             ),
         ),
         row::<library::ScanDisk>(

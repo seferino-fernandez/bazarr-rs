@@ -63,7 +63,7 @@ pub(crate) fn wire<T>(request: Call<T>) -> Wire {
 
 /// Builds an episode selector from raw series and episode ids.
 pub(crate) fn episodes(series_ids: &[u32], episode_ids: &[u32]) -> EpisodeSelector {
-    EpisodeSelector::new(
+    EpisodeSelector::from_parts(
         series_ids
             .iter()
             .copied()

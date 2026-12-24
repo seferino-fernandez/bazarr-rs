@@ -21,16 +21,12 @@ pub(super) const COVERAGE: Coverage = &[
         "bazarr_list_library",
         list_series_with_sort_no_profile_and_tags,
     ),
+    ("bazarr_list_episodes", list_episodes_by_episode_ids),
     (
         "bazarr_list_episodes",
-        list_episodes_by_series_and_episode_ids,
-    ),
-    (
-        "bazarr_list_episodes",
-        list_episodes_without_ids_is_rejected_before_any_request,
+        list_episodes_needs_one_kind_of_id_before_any_request,
     ),
     ("bazarr_list_episodes", list_episodes_by_series_ids_only),
-    ("bazarr_list_episodes", list_episodes_by_episode_ids_only),
     ("bazarr_list_library", list_movies_without_paging_or_filter),
     ("bazarr_list_library", list_movies_verbose_with_paging),
     ("bazarr_list_library", list_movies_with_an_id_filter),
@@ -182,25 +178,22 @@ async fn list_series_with_an_id_filter() {
 }
 
 #[tokio::test]
-async fn list_episodes_by_series_and_episode_ids() {
+async fn list_episodes_by_episode_ids() {
     let harness = ToolHarness::start();
     harness.respond_fixture(Method::GET, "/api/episodes", fixtures::EPISODES);
 
     let result = harness
-        .call(
-            "bazarr_list_episodes",
-            json!({"series_ids": [1], "episode_ids": [10, 11]}),
-        )
+        .call("bazarr_list_episodes", json!({"episode_ids": [10, 11]}))
         .await;
 
     harness.expect_request(
         request_of(async |c| {
             c.episodes()
                 .list(
-                    &EpisodeSelector::new(
-                        vec![SeriesId::new(1).unwrap()],
-                        vec![EpisodeId::new(10).unwrap(), EpisodeId::new(11).unwrap()],
-                    )
+                    &EpisodeSelector::episodes(vec![
+                        EpisodeId::new(10).unwrap(),
+                        EpisodeId::new(11).unwrap(),
+                    ])
                     .unwrap(),
                 )
                 .await
@@ -218,17 +211,25 @@ async fn list_episodes_by_series_and_episode_ids() {
 }
 
 #[tokio::test]
-async fn list_episodes_without_ids_is_rejected_before_any_request() {
-    let harness = ToolHarness::start();
-    harness.respond_fixture(Method::GET, "/api/episodes", fixtures::EMPTY_ENVELOPE);
+async fn list_episodes_needs_one_kind_of_id_before_any_request() {
+    for (arguments, error) in [
+        (
+            json!({}),
+            "invalid selector: specify at least one series id or episode id",
+        ),
+        (
+            json!({"series_ids": [1], "episode_ids": [10]}),
+            "invalid selector: specify series ids or episode ids, not both",
+        ),
+    ] {
+        let harness = ToolHarness::start();
+        harness.respond_fixture(Method::GET, "/api/episodes", fixtures::EMPTY_ENVELOPE);
 
-    let result = harness.call("bazarr_list_episodes", json!({})).await;
+        let result = harness.call("bazarr_list_episodes", arguments).await;
 
-    harness.expect_no_requests();
-    assert_eq!(
-        result.error_text(),
-        "invalid selector: specify at least one series id or episode id"
-    );
+        harness.expect_no_requests();
+        assert_eq!(result.error_text(), error);
+    }
 }
 
 #[tokio::test]
@@ -243,27 +244,7 @@ async fn list_episodes_by_series_ids_only() {
     harness.expect_request(
         request_of(async |c| {
             c.episodes()
-                .list(&EpisodeSelector::new(vec![SeriesId::new(1).unwrap()], vec![]).unwrap())
-                .await
-        })
-        .await,
-    );
-    assert!(!result.is_error());
-}
-
-#[tokio::test]
-async fn list_episodes_by_episode_ids_only() {
-    let harness = ToolHarness::start();
-    harness.respond_fixture(Method::GET, "/api/episodes", fixtures::EMPTY_ENVELOPE);
-
-    let result = harness
-        .call("bazarr_list_episodes", json!({"episode_ids": [10]}))
-        .await;
-
-    harness.expect_request(
-        request_of(async |c| {
-            c.episodes()
-                .list(&EpisodeSelector::new(vec![], vec![EpisodeId::new(10).unwrap()]).unwrap())
+                .list(&EpisodeSelector::series(vec![SeriesId::new(1).unwrap()]).unwrap())
                 .await
         })
         .await,

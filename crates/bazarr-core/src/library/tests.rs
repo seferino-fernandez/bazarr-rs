@@ -112,32 +112,35 @@ fn profile_filter_parses_an_id_or_none_and_rejects_anything_else() {
 }
 
 #[test]
-fn episode_selector_accepts_either_list() {
-    EpisodeSelector::new(vec![SeriesId::new(1).unwrap()], Vec::new()).unwrap();
-    EpisodeSelector::new(Vec::new(), vec![EpisodeId::new(10).unwrap()]).unwrap();
-    let both = EpisodeSelector::new(
-        vec![SeriesId::new(1).unwrap()],
-        vec![EpisodeId::new(10).unwrap()],
-    )
-    .unwrap();
-    assert_eq!(both.series_ids(), &const { [SeriesId::new(1).unwrap()] });
-    assert_eq!(both.episode_ids(), &const { [EpisodeId::new(10).unwrap()] });
+fn episode_selector_holds_one_kind_of_id() {
+    let series = vec![SeriesId::new(1).unwrap()];
+    let episodes = vec![EpisodeId::new(10).unwrap()];
+    assert_eq!(
+        EpisodeSelector::from_parts(series.clone(), Vec::new()).unwrap(),
+        EpisodeSelector::series(series.clone()).unwrap()
+    );
+    assert_eq!(
+        EpisodeSelector::from_parts(Vec::new(), episodes.clone()).unwrap(),
+        EpisodeSelector::episodes(episodes.clone()).unwrap()
+    );
+    let err = EpisodeSelector::from_parts(series, episodes).unwrap_err();
+    assert_eq!(
+        err.to_string(),
+        "invalid selector: specify series ids or episode ids, not both"
+    );
 }
 
 #[test]
-fn episode_selector_rejects_two_empty_lists() {
-    let err = EpisodeSelector::new(Vec::new(), Vec::new()).unwrap_err();
-    assert!(matches!(
-        err,
-        Error::InvalidInput {
-            field: "selector",
-            ..
-        }
-    ));
-    assert_eq!(
-        err.to_string(),
-        "invalid selector: specify at least one series id or episode id"
-    );
+fn episode_selector_rejects_an_empty_list() {
+    for err in [
+        EpisodeSelector::series(Vec::new()).unwrap_err(),
+        EpisodeSelector::episodes(Vec::new()).unwrap_err(),
+    ] {
+        assert_eq!(
+            err.to_string(),
+            "invalid selector: specify at least one series id or episode id"
+        );
+    }
 }
 
 #[test]

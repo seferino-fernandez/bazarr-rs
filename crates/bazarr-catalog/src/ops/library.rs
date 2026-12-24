@@ -427,8 +427,9 @@ operation! {
 
 /// Parameters for `bazarr_list_episodes`.
 ///
-/// At least one of `series_ids` / `episode_ids` must be non-empty; Bazarr
-/// returns 404 for an unfiltered query.
+/// Exactly one of `series_ids` / `episode_ids` must be non-empty: Bazarr
+/// returns 404 for an unfiltered query, and ignores the series ids when it
+/// gets both.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ListEpisodesParams {
     /// Sonarr series ids to list episodes for.
@@ -442,7 +443,7 @@ impl Run for ListEpisodes {
     type Output = Vec<Episode>;
 
     async fn call(client: &BazarrClient, params: ListEpisodesParams) -> Result<Vec<Episode>> {
-        let selector = EpisodeSelector::new(params.series_ids, params.episode_ids)?;
+        let selector = EpisodeSelector::from_parts(params.series_ids, params.episode_ids)?;
         Ok(client.episodes().list(&selector).await?)
     }
 }

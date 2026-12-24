@@ -110,7 +110,7 @@ fn browser(route: &str) -> FileBrowserSource {
 fn every_fixture_decodes_drops_unknown_fields_and_round_trips() {
     let episode = MediaRef::Episode(EpisodeId::new(10).unwrap());
     let movie = MediaRef::Movie(MovieId::new(7).unwrap());
-    let series = EpisodeSelector::new(vec![SeriesId::new(1).unwrap()], Vec::new()).unwrap();
+    let series = EpisodeSelector::series(vec![SeriesId::new(1).unwrap()]).unwrap();
     for fixture in fixtures::ALL {
         match fixture.name {
             "badges" => golden(fixture, &async |c, _| c.system().badges().await),

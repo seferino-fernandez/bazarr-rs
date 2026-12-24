@@ -64,7 +64,7 @@ impl Library<'_> {
 impl Episodes<'_> {
     /// Fetches episodes belonging to selected Sonarr series or episode identifiers.
     ///
-    /// Sends `GET /api/episodes`, repeating `seriesid[]` and `episodeid[]`, and
+    /// Sends `GET /api/episodes`, repeating `seriesid[]` or `episodeid[]`, and
     /// unwraps the `data` envelope. An [`EpisodeSelector`] always holds at
     /// least one identifier, which Bazarr requires.
     ///

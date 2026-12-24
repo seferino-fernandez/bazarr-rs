@@ -41,7 +41,7 @@ async fn episodes_list_prints_table() {
         bazarr.single_request(),
         request_of(async |c| {
             c.episodes()
-                .list(&EpisodeSelector::new(vec![SeriesId::new(1).unwrap()], vec![]).unwrap())
+                .list(&EpisodeSelector::series(vec![SeriesId::new(1).unwrap()]).unwrap())
                 .await
         })
         .await
@@ -49,24 +49,13 @@ async fn episodes_list_prints_table() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn episodes_list_repeats_series_and_episode_ids() {
+async fn episodes_list_repeats_series_ids() {
     let bazarr =
         MemoryBazarr::with_response(Method::GET, "/api/episodes", Canned::ok(fixtures::EPISODES));
     bazarr
         .run(
             "table",
-            &[
-                "episodes",
-                "list",
-                "--series-id",
-                "1",
-                "--episode-id",
-                "10",
-                "--series-id",
-                "2",
-                "--episode-id",
-                "11",
-            ],
+            &["episodes", "list", "--series-id", "1", "--series-id", "2"],
         )
         .await
         .success();
@@ -75,10 +64,10 @@ async fn episodes_list_repeats_series_and_episode_ids() {
         request_of(async |c| {
             c.episodes()
                 .list(
-                    &EpisodeSelector::new(
-                        vec![SeriesId::new(1).unwrap(), SeriesId::new(2).unwrap()],
-                        vec![EpisodeId::new(10).unwrap(), EpisodeId::new(11).unwrap()],
-                    )
+                    &EpisodeSelector::series(vec![
+                        SeriesId::new(1).unwrap(),
+                        SeriesId::new(2).unwrap(),
+                    ])
                     .unwrap(),
                 )
                 .await
@@ -102,7 +91,7 @@ async fn episodes_list_prints_empty_message() {
         bazarr.single_request(),
         request_of(async |c| {
             c.episodes()
-                .list(&EpisodeSelector::new(vec![], vec![EpisodeId::new(99).unwrap()]).unwrap())
+                .list(&EpisodeSelector::episodes(vec![EpisodeId::new(99).unwrap()]).unwrap())
                 .await
         })
         .await
@@ -127,7 +116,7 @@ async fn episodes_list_prints_json() {
         bazarr.single_request(),
         request_of(async |c| {
             c.episodes()
-                .list(&EpisodeSelector::new(vec![SeriesId::new(1).unwrap()], vec![]).unwrap())
+                .list(&EpisodeSelector::series(vec![SeriesId::new(1).unwrap()]).unwrap())
                 .await
         })
         .await

@@ -487,10 +487,11 @@ impl<S: LibrarySort> Default for LibraryQuery<S> {
 }
 
 /// Selects the episodes `GET /api/episodes` lists: those of the given series,
-/// and the given episodes.
+/// or the given episodes.
 ///
-/// At least one id must be given; Bazarr answers an unfiltered episode query
-/// with a 404 that reads like a bad id.
+/// It never holds both, since Bazarr then ignores the series ids. It holds at
+/// least one id, since Bazarr answers an unfiltered episode query with a 404
+/// that reads like a bad id.
 ///
 /// # Examples
 ///
@@ -498,51 +499,86 @@ impl<S: LibrarySort> Default for LibraryQuery<S> {
 /// use bazarr_core::Error;
 /// use bazarr_core::models::{EpisodeId, EpisodeSelector, SeriesId};
 ///
-/// let by_series = EpisodeSelector::new(vec![SeriesId::try_from(1)?], Vec::new())?;
-/// let by_episode = EpisodeSelector::new(Vec::new(), vec![EpisodeId::try_from(10)?])?;
+/// let by_series = EpisodeSelector::series(vec![SeriesId::try_from(1)?])?;
+/// let by_episode = EpisodeSelector::episodes(vec![EpisodeId::try_from(10)?])?;
 /// assert_ne!(by_series, by_episode);
 /// assert!(matches!(
-///     EpisodeSelector::new(Vec::new(), Vec::new()),
+///     EpisodeSelector::series(Vec::new()),
 ///     Err(Error::InvalidInput { field: "selector", .. }),
 /// ));
 /// # Ok::<(), Error>(())
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EpisodeSelector {
-    series_ids: Vec<SeriesId>,
-    episode_ids: Vec<EpisodeId>,
+pub struct EpisodeSelector(SelectedIds);
+
+/// Holds the ids of an [`EpisodeSelector`], never an empty list.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum SelectedIds {
+    Series(Vec<SeriesId>),
+    Episodes(Vec<EpisodeId>),
 }
 
 impl EpisodeSelector {
-    /// Selects the episodes of `series_ids` and the episodes `episode_ids`.
+    /// Selects every episode of the series `ids`.
     ///
     /// # Errors
     ///
-    /// Returns [`Error::InvalidInput`](crate::Error::InvalidInput) when both lists are empty.
-    pub fn new(series_ids: Vec<SeriesId>, episode_ids: Vec<EpisodeId>) -> crate::Result<Self> {
-        if series_ids.is_empty() && episode_ids.is_empty() {
-            Err(crate::Error::invalid_input(
+    /// Returns [`Error::InvalidInput`](crate::Error::InvalidInput) when `ids` is empty.
+    pub fn series(ids: Vec<SeriesId>) -> crate::Result<Self> {
+        Self::from_parts(ids, Vec::new())
+    }
+
+    /// Selects the episodes `ids`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::InvalidInput`](crate::Error::InvalidInput) when `ids` is empty.
+    pub fn episodes(ids: Vec<EpisodeId>) -> crate::Result<Self> {
+        Self::from_parts(Vec::new(), ids)
+    }
+
+    /// Selects by whichever of the two lists holds ids.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::InvalidInput`](crate::Error::InvalidInput) when both
+    /// lists are empty or both hold ids.
+    pub fn from_parts(
+        series_ids: Vec<SeriesId>,
+        episode_ids: Vec<EpisodeId>,
+    ) -> crate::Result<Self> {
+        match (series_ids.is_empty(), episode_ids.is_empty()) {
+            (false, true) => Ok(Self(SelectedIds::Series(series_ids))),
+            (true, false) => Ok(Self(SelectedIds::Episodes(episode_ids))),
+            (true, true) => Err(crate::Error::invalid_input(
                 "selector",
                 "specify at least one series id or episode id",
-            ))
-        } else {
-            Ok(Self {
-                series_ids,
-                episode_ids,
-            })
+            )),
+            (false, false) => Err(crate::Error::invalid_input(
+                "selector",
+                "specify series ids or episode ids, not both",
+            )),
         }
     }
 
-    /// Returns the selected series ids, sent as `seriesid[]`.
+    /// Returns the selected series ids, sent as `seriesid[]`, or none when
+    /// episodes are selected.
     #[must_use]
     pub fn series_ids(&self) -> &[SeriesId] {
-        &self.series_ids
+        match &self.0 {
+            SelectedIds::Series(ids) => ids,
+            SelectedIds::Episodes(_) => &[],
+        }
     }
 
-    /// Returns the selected episode ids, sent as `episodeid[]`.
+    /// Returns the selected episode ids, sent as `episodeid[]`, or none when
+    /// series are selected.
     #[must_use]
     pub fn episode_ids(&self) -> &[EpisodeId] {
-        &self.episode_ids
+        match &self.0 {
+            SelectedIds::Series(_) => &[],
+            SelectedIds::Episodes(ids) => ids,
+        }
     }
 }
 
