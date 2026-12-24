@@ -4633,7 +4633,7 @@ Options:
           [possible values: week, month, trimester, year]
 
       --action <ACTION>
-          Filter by action label (delete, download, manual, upgrade, upload, sync, translated)
+          Filter by action label (delete, download, manual, upgrade, upload, sync, translated). Without it, Bazarr counts only download, manual and upgrade
 
       --provider <PROVIDER>
           Filter by provider name
@@ -4743,7 +4743,7 @@ Global options:
 ==== bazarr subtitles sync
 Sync an external subtitle to the media's audio (ffsubsync).
 
-Bazarr queues the sync as a job; check `bazarr system jobs list` for the result. `--reference` is a video track like `a:0` or a subtitle file path (list tracks with `subtitles tracks list`). Unset options fall back to Bazarr's sync settings.
+Bazarr queues the sync as a job; check `bazarr system jobs list` for the result. `--reference` is a video track like `a:0` or a subtitle file path (list tracks with `subtitles tracks list`). `--gss` and `--no-fix-framerate` are off unless given, whatever Bazarr's settings say; other unset options fall back to Bazarr's sync settings.
 
 Asks for confirmation before sending; `--yes` skips it.
 
@@ -4779,13 +4779,13 @@ Options:
           Maximum offset in seconds to allow while syncing
 
       --gss
-          Use Golden-Section Search while syncing
+          Use Golden-Section Search while syncing (off unless given)
 
       --no-gss
           Do not use Golden-Section Search while syncing (sends `gss=False`)
 
       --no-fix-framerate
-          Skip Bazarr's framerate-fix step
+          Skip Bazarr's framerate-fix step (it runs unless this is given)
 
       --fix-framerate
           Run Bazarr's framerate-fix step (sends `no_fix_framerate=False`)

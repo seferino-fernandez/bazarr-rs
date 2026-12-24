@@ -24,12 +24,12 @@ operation! {
         name: "bazarr_sync_subtitles",
         title: "Sync subtitles",
         about: "Sync an external subtitle to the media's audio (ffsubsync)",
-        long_about: "Sync an external subtitle to the media's audio (ffsubsync).\n\nBazarr queues the sync as a job; check `bazarr system jobs list` for the result. `--reference` is a video track like `a:0` or a subtitle file path (list tracks with `subtitles tracks list`). Unset options fall back to Bazarr's sync settings.\n\nAsks for confirmation before sending; `--yes` skips it.",
+        long_about: "Sync an external subtitle to the media's audio (ffsubsync).\n\nBazarr queues the sync as a job; check `bazarr system jobs list` for the result. `--reference` is a video track like `a:0` or a subtitle file path (list tracks with `subtitles tracks list`). `--gss` and `--no-fix-framerate` are off unless given, whatever Bazarr's settings say; other unset options fall back to Bazarr's sync settings.\n\nAsks for confirmation before sending; `--yes` skips it.",
         policy: DESTRUCTIVE_EXTERNAL_ACTION,
         queued: true,
         cli: [["subtitles", "sync"] => SyncArgs],
         examples: ["bazarr subtitles sync --type episode --id 345 --language en --path /tv/Show/S01E01.en.srt", "bazarr subtitles sync --type movie --id 7 --language fr --path /movies/Film/Film.fr.srt --reference a:0", "bazarr -y subtitles sync --type episode --id 345 --language en --path /tv/Show/S01E01.en.srt --max-offset-seconds 120"],
-        mcp: "Sync an external subtitle to the media's audio (ffsubsync). Bazarr queues the sync as a job; success means it was queued, so check `bazarr_list_system_jobs` for the result. This REWRITES the subtitle file in place and cannot be undone. `path` comes from the item's `subtitles` list; `reference` is a video track like `a:0` or a subtitle path. Omitted options fall back to Bazarr's sync settings.",
+        mcp: "Sync an external subtitle to the media's audio (ffsubsync). Bazarr queues the sync as a job; success means it was queued, so check `bazarr_list_system_jobs` for the result. This REWRITES the subtitle file in place and cannot be undone. `path` comes from the item's `subtitles` list; `reference` is a video track like `a:0` or a subtitle path. Omitting `gss` or `no_fix_framerate` turns it off, whatever Bazarr's settings say; other omitted options fall back to Bazarr's sync settings.",
     }
 }
 
@@ -58,12 +58,12 @@ pub struct SyncSubtitleParams {
     /// Maximum offset in seconds to allow while syncing.
     #[serde(default)]
     pub max_offset_seconds: Option<u32>,
-    /// Golden-Section Search: `true` enables it, `false` disables it, omitted
-    /// leaves Bazarr's sync setting in effect.
+    /// Golden-Section Search: `true` enables it; `false` or omitted leaves it
+    /// off, whatever Bazarr's sync setting says.
     #[serde(default)]
     pub gss: Option<bool>,
-    /// Framerate-fix step: `true` skips it, `false` runs it, omitted leaves
-    /// Bazarr's sync setting in effect.
+    /// Framerate-fix step: `true` skips it; `false` or omitted runs it,
+    /// whatever Bazarr's sync setting says.
     #[serde(default)]
     pub no_fix_framerate: Option<bool>,
     /// Minimum sync quality score to accept, from 0.0 to 1.0. Omitted uses
@@ -168,7 +168,7 @@ pub struct SyncArgs {
 #[cfg(feature = "cli")]
 #[derive(clap::Args)]
 struct GssArgs {
-    /// Use Golden-Section Search while syncing.
+    /// Use Golden-Section Search while syncing (off unless given).
     #[arg(long, conflicts_with = "no_gss")]
     gss: bool,
     /// Do not use Golden-Section Search while syncing (sends `gss=False`).
@@ -180,7 +180,7 @@ struct GssArgs {
 #[cfg(feature = "cli")]
 #[derive(clap::Args)]
 struct FramerateArgs {
-    /// Skip Bazarr's framerate-fix step.
+    /// Skip Bazarr's framerate-fix step (it runs unless this is given).
     #[arg(long = "no-fix-framerate", conflicts_with = "fix_framerate")]
     no_fix_framerate: bool,
     /// Run Bazarr's framerate-fix step (sends `no_fix_framerate=False`).

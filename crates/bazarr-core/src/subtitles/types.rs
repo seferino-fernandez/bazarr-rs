@@ -127,8 +127,8 @@ impl TryFrom<f64> for SyncRatio {
 /// Configures optional behavior for the subtitle `sync` action.
 ///
 /// `flags` are always sent. Every [`Option`] field is sent only when set;
-/// [`Option::None`] leaves the value to Bazarr's sync settings. These options
-/// apply only to `sync`.
+/// [`Option::None`] leaves the value to Bazarr's sync settings, except where a
+/// field says otherwise. These options apply only to `sync`.
 #[derive(Debug, Clone, Default)]
 pub struct SubtitleSyncOptions {
     /// Tags the synchronized subtitle as forced and/or hearing-impaired.
@@ -139,11 +139,15 @@ pub struct SubtitleSyncOptions {
     pub reference: Option<String>,
     /// Limits the allowed synchronization offset in seconds.
     pub max_offset_seconds: Option<u32>,
-    /// Skips Bazarr's frame-rate correction step when `true`, or keeps it when
-    /// `false`.
+    /// Skips Bazarr's frame-rate correction step when `true`.
+    ///
+    /// Bazarr reads [`Option::None`] as `false` and corrects the frame rate,
+    /// whatever its own setting says.
     pub no_fix_framerate: Option<bool>,
-    /// Enables Golden-Section Search while synchronizing when `true`, or
-    /// disables it when `false`.
+    /// Enables Golden-Section Search while synchronizing when `true`.
+    ///
+    /// Bazarr reads [`Option::None`] as `false` and leaves the search off,
+    /// whatever its own setting says.
     pub gss: Option<bool>,
     /// Sets the sync quality check's minimum score, from `0.0` to `1.0`.
     pub quality_min_score: Option<SyncRatio>,

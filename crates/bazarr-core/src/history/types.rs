@@ -369,8 +369,10 @@ wire_enum! {
 /// Narrows the counts `GET /api/history/stats` returns.
 ///
 /// Each field is sent only when set; [`Default`] sends no filter, so Bazarr
-/// counts every action, provider, and language over its default `month`
-/// window.
+/// counts every provider and language over its default `month` window.
+///
+/// Without an `action`, Bazarr counts only [`HistoryAction::Download`],
+/// [`HistoryAction::Manual`], and [`HistoryAction::Upgrade`] events.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct HistoryStatsOptions {
     /// Selects the window, sent as `timeFrame`.

@@ -156,7 +156,7 @@ operation! {
         queued: false,
         cli: [["history", "stats"] => HistoryStatsArgs],
         examples: ["bazarr history stats", "bazarr history stats --time-frame week --action download", "bazarr -o json history stats --time-frame year --provider opensubtitlescom"],
-        mcp: "Aggregated day-by-day subtitle-history counts (series and movies) over a timeframe (Bazarr uses month when time_frame is omitted)",
+        mcp: "Aggregated day-by-day subtitle-history counts (series and movies) over a timeframe (Bazarr uses month when time_frame is omitted). Without `action`, only download, manual and upgrade events are counted",
     }
 }
 
@@ -170,7 +170,8 @@ pub struct HistoryStatsParams {
     #[serde(default)]
     pub time_frame: Option<HistoryTimeFrame>,
     /// Filter by action label (delete, download, manual, upgrade, upload, sync,
-    /// translated).
+    /// translated). Omit it and Bazarr counts only download, manual and
+    /// upgrade.
     #[serde(default)]
     pub action: Option<String>,
     /// Filter by provider name.
@@ -209,7 +210,8 @@ pub struct HistoryStatsArgs {
     #[arg(long = "time-frame", value_enum)]
     time_frame: Option<HistoryTimeFrame>,
     /// Filter by action label (delete, download, manual, upgrade, upload,
-    /// sync, translated).
+    /// sync, translated). Without it, Bazarr counts only download, manual and
+    /// upgrade.
     #[arg(long)]
     action: Option<String>,
     /// Filter by provider name.
