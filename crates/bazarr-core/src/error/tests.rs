@@ -165,30 +165,43 @@ fn rows() -> Vec<(Error, &'static str, bool, &'static str, bool, bool)> {
     ]
 }
 
-/// Names a variant, so a variant without a row fails to compile here.
-fn variant(error: &Error) -> &'static str {
-    match error {
-        Error::Http(_) => "Http",
-        Error::Timeout { .. } => "Timeout",
-        Error::Redirected { .. } => "Redirected",
-        Error::Authentication => "Authentication",
-        Error::Forbidden => "Forbidden",
-        Error::NotFound { .. } => "NotFound",
-        Error::Api(_) => "Api",
-        Error::RateLimited { .. } => "RateLimited",
-        Error::InvalidInput { .. } => "InvalidInput",
-        Error::Deserialization { .. } => "Deserialization",
-        Error::Config(_) => "Config",
-        Error::Io(_) => "Io",
-        Error::MissingApiKey => "MissingApiKey",
-    }
+/// Lists the variants once, for both the exhaustive match and the names the
+/// rows must cover: a new variant does not compile until it is listed, and
+/// then needs a row.
+macro_rules! variants {
+    ($($name:ident),+ $(,)?) => {
+        const VARIANTS: &[&str] = &[$(stringify!($name)),+];
+
+        /// Names the variant of `error`.
+        fn variant(error: &Error) -> &'static str {
+            match error {
+                $(Error::$name { .. } => stringify!($name),)+
+            }
+        }
+    };
+}
+
+variants! {
+    Http,
+    Timeout,
+    Redirected,
+    Authentication,
+    Forbidden,
+    NotFound,
+    Api,
+    RateLimited,
+    InvalidInput,
+    Deserialization,
+    Config,
+    Io,
+    MissingApiKey,
 }
 
 #[test]
 fn every_variant_has_one_row() {
-    let names: std::collections::BTreeSet<_> = rows().iter().map(|row| variant(&row.0)).collect();
-    assert_eq!(names.len(), 13, "{names:?}");
-    assert_eq!(rows().len(), 13);
+    let rows = rows();
+    let covered: Vec<_> = rows.iter().map(|row| variant(&row.0)).collect();
+    assert_eq!(covered, VARIANTS);
 }
 
 #[test]
