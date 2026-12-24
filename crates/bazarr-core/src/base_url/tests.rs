@@ -89,15 +89,25 @@ fn a_segment_with_a_slash_or_space_is_percent_encoded() {
 }
 
 #[test]
-fn a_dot_or_dot_dot_segment_is_rejected() {
+fn a_segment_that_would_change_the_path_is_rejected() {
     let base = BaseUrl::parse("http://h/bazarr").unwrap();
-    for segment in [".", ".."] {
+    // The URL parser drops tabs and line breaks, which would leave `..`.
+    for segment in [".", "..", ".\t.", ".\n.", "\r..", "se\tries"] {
         let error = base.endpoint(&["api", segment]).unwrap_err();
         assert!(
             matches!(error, Error::InvalidInput { field: "path", .. }),
             "{segment:?}: {error:?}"
         );
     }
+}
+
+#[test]
+fn an_encoded_dot_dot_segment_stays_literal() {
+    let base = BaseUrl::parse("http://h/bazarr").unwrap();
+    assert_eq!(
+        base.endpoint(&["api", "%2e%2e"]).unwrap().as_str(),
+        "http://h/bazarr/api/%252e%252e"
+    );
 }
 
 #[test]

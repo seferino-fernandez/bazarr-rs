@@ -66,7 +66,8 @@ impl BazarrClient {
     /// Segments are appended under the base URL's path, such as
     /// `["api", "system", "status"]` for `/api/system/status`. Each segment is
     /// percent-encoded, so a `/` inside one stays part of that segment. A `.`
-    /// or `..` segment is rejected when the request is sent.
+    /// or `..` segment, or one with a tab or line break, is rejected when the
+    /// request is sent.
     pub fn request<'a>(
         &'a self,
         method: Method,
@@ -135,7 +136,7 @@ impl Request<'_> {
     /// # Errors
     ///
     /// Returns [`Error::InvalidInput`] when an argument could not be encoded
-    /// or a segment is `.` or `..`, [`Error::Redirected`] for a 3xx response,
+    /// or a segment is rejected, [`Error::Redirected`] for a 3xx response,
     /// the status errors of the typed methods ([`Error::Authentication`],
     /// [`Error::Forbidden`], [`Error::RateLimited`], [`Error::Api`]), the
     /// transport errors ([`Error::Http`], [`Error::Timeout`]), and

@@ -62,15 +62,16 @@ impl BaseUrl {
     /// base's path prefix with each segment percent-encoded.
     ///
     /// A `.` or `..` segment is rejected because it would address a path
-    /// outside the endpoint.
+    /// outside the endpoint. So is a tab or line break, which the URL parser
+    /// drops, turning `.\t.` into `..`.
     pub(crate) fn endpoint(&self, segments: &[&str]) -> crate::Result<Url> {
         if segments
             .iter()
-            .any(|segment| matches!(*segment, "." | ".."))
+            .any(|segment| matches!(*segment, "." | "..") || segment.contains(['\t', '\n', '\r']))
         {
             return Err(Error::invalid_input(
                 "path",
-                "a path segment must not be `.` or `..`",
+                "a path segment must not be `.` or `..`, or contain a tab or line break",
             ));
         }
         let mut url = self.0.clone();
