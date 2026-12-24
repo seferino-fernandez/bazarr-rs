@@ -12,6 +12,7 @@ use bazarr_core::models::{
     ProviderSubtitle, SeriesId, SeriesSort, SortOrder, SubtitleFlags, SubtitleUpload,
 };
 use bazarr_core::{BaseUrl, BazarrClient, Config, Error, Method, SecretString};
+use std::process::Output;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -690,8 +691,8 @@ async fn truncated_body_is_a_transport_error() {
     assert!(err.outcome_unknown(), "the request reached the server");
 }
 
-/// Names the variable that makes [`proxy_child`] run, holding its base URL.
-const PROXY_CHILD_BASE_URL: &str = "BAZARR_CORE_TEST_PROXY_CHILD_BASE_URL";
+/// Names the variable that makes a child test run, holding its base URL.
+const CHILD_BASE_URL: &str = "BAZARR_CORE_TEST_CHILD_BASE_URL";
 
 /// Sends one request from a fresh process, so the proxy variables the parent
 /// test sets are read when the client is built. Does nothing unless a proxy
@@ -699,24 +700,25 @@ const PROXY_CHILD_BASE_URL: &str = "BAZARR_CORE_TEST_PROXY_CHILD_BASE_URL";
 #[tokio::test]
 #[ignore = "run by the proxy tests in a child process"]
 async fn proxy_child() {
-    let Ok(base_url) = std::env::var(PROXY_CHILD_BASE_URL) else {
+    let Ok(base_url) = std::env::var(CHILD_BASE_URL) else {
         return;
     };
     client_for(&base_url).providers().status().await.unwrap();
 }
 
+/// Runs the ignored test `name` against `base_url` in a fresh process with
+/// only `env` set.
+fn child_output(name: &str, base_url: &str, env: &[(&str, &str)]) -> Output {
+    let mut child = command(std::env::current_exe().unwrap());
+    child.args([name, "--exact", "--ignored", "--nocapture"]);
+    child.envs(env.iter().copied());
+    child.env(CHILD_BASE_URL, base_url);
+    child.output().unwrap()
+}
+
 /// Runs [`proxy_child`] against `base_url` with only `env` as proxy settings.
 fn run_proxy_child(base_url: &str, env: &[(&str, &str)]) {
-    let mut child = command(std::env::current_exe().unwrap());
-    child.args([
-        "transport::proxy_child",
-        "--exact",
-        "--ignored",
-        "--nocapture",
-    ]);
-    child.envs(env.iter().copied());
-    child.env(PROXY_CHILD_BASE_URL, base_url);
-    let output = child.output().unwrap();
+    let output = child_output("transport::proxy_child", base_url, env);
     assert!(
         output.status.success(),
         "proxy child failed:\n{}\n{}",
@@ -763,6 +765,70 @@ async fn non_loopback_base_url_goes_through_environment_proxy() {
     let request = only_request(&proxy).await;
     assert_eq!(request.url.host_str(), Some("bazarr.invalid"));
     assert_eq!(request.url.path(), "/api/providers");
+}
+
+/// Builds a client in a fresh process, so the certificate and proxy variables
+/// the parent test sets are read. Does nothing unless the certificate test
+/// started it.
+#[cfg(target_os = "linux")]
+#[test]
+#[ignore = "run by the certificate test in a child process"]
+fn build_child() {
+    let Ok(base_url) = std::env::var(CHILD_BASE_URL) else {
+        return;
+    };
+    let _client = client_for(&base_url);
+}
+
+/// Without CA certificates a client that loads them cannot be built, which
+/// shows which clients load them. Only Linux reads `SSL_CERT_FILE`.
+#[cfg(target_os = "linux")]
+#[test]
+fn ca_certificates_are_loaded_only_when_a_request_may_use_tls() {
+    const PROXY: &str = "https://proxy.invalid:3128";
+    const REMOTE: &str = "http://bazarr.invalid:6767";
+
+    let loads_certificates = |base_url: &str, proxy: Option<(&str, &str)>| {
+        let mut env = vec![("SSL_CERT_FILE", "/nonexistent/ca.pem")];
+        env.extend(proxy);
+        let output = child_output("transport::build_child", base_url, &env);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(
+            stderr.contains("cause: Builder"),
+            !output.status.success(),
+            "{base_url} with {proxy:?}: {stderr}"
+        );
+        !output.status.success()
+    };
+
+    for (base_url, proxy) in [
+        ("http://localhost:6767", None),
+        ("http://127.0.0.1:6767", None),
+        // A proxy is ignored for a loopback address.
+        ("http://127.0.0.1:6767", Some(("HTTP_PROXY", PROXY))),
+        (REMOTE, None),
+        (REMOTE, Some(("HTTP_PROXY", ""))),
+        // Not consulted for an `http` URL.
+        (REMOTE, Some(("HTTPS_PROXY", PROXY))),
+    ] {
+        assert!(
+            !loads_certificates(base_url, proxy),
+            "{base_url} with {proxy:?} needs no certificates"
+        );
+    }
+    for (base_url, proxy) in [
+        ("https://localhost:6767", None),
+        ("https://bazarr.invalid", None),
+        (REMOTE, Some(("HTTP_PROXY", PROXY))),
+        (REMOTE, Some(("http_proxy", PROXY))),
+        (REMOTE, Some(("ALL_PROXY", PROXY))),
+        (REMOTE, Some(("all_proxy", PROXY))),
+    ] {
+        assert!(
+            loads_certificates(base_url, proxy),
+            "{base_url} with {proxy:?} needs certificates"
+        );
+    }
 }
 
 /// Returns the API error a ping gets from a server answering `response`.

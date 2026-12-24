@@ -85,9 +85,10 @@ allow writes. [MCP server](#mcp-server) covers other clients.
 From a checkout, build with `just build`, test with `just test`, and run the CLI
 with `cargo run -p bazarr-cli -- status`.
 
-On a system with no CA certificates, such as a minimal container, requests fail
-with `Bazarr request failed: the request could not be built`, even to an
-`http://` server. Set `SSL_CERT_FILE` to the path of a CA bundle to fix it.
+On a system with no CA certificates, such as a minimal container, requests to an
+`https://` server or through a proxy fail with `Bazarr request failed: the
+request could not be built`. Set `SSL_CERT_FILE` to the path of a CA bundle to
+fix it.
 
 ## Crates
 

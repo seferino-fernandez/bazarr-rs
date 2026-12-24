@@ -85,6 +85,11 @@ impl BaseUrl {
         Ok(url)
     }
 
+    /// Reports whether the scheme is `https`.
+    pub(crate) fn is_https(&self) -> bool {
+        self.0.scheme() == "https"
+    }
+
     /// Reports whether the host is `localhost` or a loopback IP address.
     pub(crate) fn is_loopback(&self) -> bool {
         let Some(host) = self.0.host_str() else {

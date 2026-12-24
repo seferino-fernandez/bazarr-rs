@@ -153,6 +153,12 @@ impl HttpTransport {
         if base_url.is_loopback() {
             builder = builder.no_proxy();
         }
+        // Loading the system's CA certificates is most of the cost of building
+        // a client. Trusting none is safe here because no connection uses TLS:
+        // redirects, which could lead to an `https` URL, are not followed.
+        if !may_use_tls(&base_url) {
+            builder = builder.tls_certs_only([]);
+        }
         Ok(Self {
             http: builder.build().map_err(http_error)?,
             base_url,
@@ -206,6 +212,24 @@ impl HttpTransport {
             }
         }
     }
+}
+
+/// Reports whether a request to `base_url` may open a TLS connection, either
+/// to the server or to a proxy in front of it.
+fn may_use_tls(base_url: &BaseUrl) -> bool {
+    base_url.is_https() || (!base_url.is_loopback() && http_proxy_may_be_set())
+}
+
+/// Reports whether reqwest may find a proxy for an `http` URL.
+///
+/// It reads these variables everywhere. On macOS and Windows it also reads the
+/// system's proxy settings, which this does not look up, so a proxy is always
+/// possible there.
+fn http_proxy_may_be_set() -> bool {
+    cfg!(any(target_os = "macos", windows))
+        || ["HTTP_PROXY", "http_proxy", "ALL_PROXY", "all_proxy"]
+            .iter()
+            .any(|name| std::env::var_os(name).is_some_and(|value| !value.is_empty()))
 }
 
 impl Transport for HttpTransport {
