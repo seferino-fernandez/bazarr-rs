@@ -311,6 +311,25 @@ fn api_error_masks_the_api_key_and_keeps_the_other_text() {
 }
 
 #[test]
+fn api_error_reads_the_text_of_a_json_string_body() {
+    // Bazarr answers most refusals with a bare JSON string and a newline.
+    let error = ApiError::from_body(404, b"\"Episode \\\"Pilot\\\" not found\"\n", None);
+    assert_eq!(error.message(), "Episode \"Pilot\" not found");
+}
+
+#[test]
+fn api_error_drops_a_key_the_cap_cuts_in_two() {
+    let key = SecretString::from("k3y/+vabcdef");
+    for written in ["k3y/+vabcdef", "k3y%2F%2Bvabcdef"] {
+        for kept in 1..written.len() {
+            let text = "x".repeat(MAX_ERROR_BODY_BYTES - kept);
+            let error = ApiError::from_body(500, format!("{text}{written}").as_bytes(), Some(&key));
+            assert_eq!(error.message(), format!("{text}…"), "{kept} of {written}");
+        }
+    }
+}
+
+#[test]
 fn api_error_stays_capped_when_masking_lengthens_the_text() {
     let body = "k".repeat(8192);
     let error = ApiError::from_body(500, body.as_bytes(), Some(&SecretString::from("k")));

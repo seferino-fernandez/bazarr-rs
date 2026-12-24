@@ -9,10 +9,11 @@ const MASKED_KEY: &str = "********";
 
 /// Describes a non-success response from Bazarr.
 ///
-/// The message is the first non-empty `message`, `detail`, or
-/// `error.message` field of a JSON body, or else the body text. It is capped at
-/// 8192 bytes, ending with an ellipsis (`U+2026`) when cut, and has the
-/// client's API key masked. Only this crate can build one.
+/// The message is the text of a JSON string body, the first non-empty
+/// `message`, `detail`, or `error.message` field of a JSON object, or else the
+/// body text. It is capped at 8192 bytes, ending with an ellipsis (`U+2026`)
+/// when cut, and has the client's API key masked. Only this crate can build
+/// one.
 ///
 /// # Examples
 ///
@@ -37,7 +38,7 @@ impl ApiError {
         let cut = capped.len() < body.len();
         let text = String::from_utf8_lossy(capped);
         let message = json_message(&text).unwrap_or_else(|| text.into_owned());
-        let mut message = mask_api_key(message, api_key);
+        let mut message = mask_api_key(message, api_key, cut);
         if cut || message.len() > MAX_ERROR_BODY_BYTES {
             message.truncate(message.floor_char_boundary(MAX_ERROR_BODY_BYTES));
             message.push('…');
@@ -58,10 +59,13 @@ impl ApiError {
     }
 }
 
-/// Returns the first non-empty `message`, `detail`, or `error.message` string
-/// of a JSON body.
+/// Returns the text of a JSON string body, or the first non-empty `message`,
+/// `detail`, or `error.message` string of a JSON object.
 fn json_message(body: &str) -> Option<String> {
     let parsed = serde_json::from_str::<serde_json::Value>(body).ok()?;
+    if let serde_json::Value::String(text) = parsed {
+        return Some(text);
+    }
     [
         parsed.get("message"),
         parsed.get("detail"),
@@ -74,16 +78,31 @@ fn json_message(body: &str) -> Option<String> {
     .map(str::to_owned)
 }
 
-/// Masks every occurrence of the API key and of its percent-encoded form.
-fn mask_api_key(text: String, api_key: Option<&SecretString>) -> String {
+/// Masks every occurrence of the API key and of its percent-encoded form. When
+/// `cut`, also drops the start of either form that the cut left at the end.
+fn mask_api_key(text: String, api_key: Option<&SecretString>, cut: bool) -> String {
     let Some(key) = api_key
         .map(ExposeSecret::expose_secret)
         .filter(|key| !key.is_empty())
     else {
         return text;
     };
-    text.replace(key, MASKED_KEY)
-        .replace(&percent_encode(key), MASKED_KEY)
+    let encoded = percent_encode(key);
+    let mut masked = text.replace(key, MASKED_KEY).replace(&encoded, MASKED_KEY);
+    if cut {
+        let partial = partial_suffix(&masked, key).max(partial_suffix(&masked, &encoded));
+        masked.truncate(masked.len().saturating_sub(partial));
+    }
+    masked
+}
+
+/// Returns the length of the longest proper prefix of `key` that ends `text`.
+fn partial_suffix(text: &str, key: &str) -> usize {
+    key.char_indices()
+        .rev()
+        .map(|(end, _)| end)
+        .find(|end| key.get(..*end).is_some_and(|start| text.ends_with(start)))
+        .unwrap_or(0)
 }
 
 /// Percent-encodes every byte outside the URL unreserved set, as a query
