@@ -25,8 +25,7 @@ Run `just` to list the recipes.
 lint, ast-grep rules), `cargo fmt --check`, Clippy with warnings denied, every
 test and doctest with default and all features, rustdoc with warnings denied,
 `cargo deny` and `cargo shear`. Run it locally and make it pass. `just fmt`
-formats the Rust code and `tombi format` the TOML. On pull requests CI also runs
-`cargo mutants` on the changed lines.
+formats the Rust code and `tombi format` the TOML.
 
 No Bazarr server is needed. Most tests answer requests from an in-memory
 transport with JSON recorded from a real Bazarr, in
