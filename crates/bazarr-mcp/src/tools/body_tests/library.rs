@@ -38,8 +38,8 @@ pub(super) const COVERAGE: Coverage = &[
         "bazarr_list_library",
         list_movies_with_profile_id_and_no_profile_is_rejected_before_any_request,
     ),
-    ("bazarr_list_tags", list_series_tags_wraps_the_tag_names),
-    ("bazarr_list_tags", list_movie_tags_wraps_the_tag_names),
+    ("bazarr_list_tags", list_series_tags_wraps_the_tags),
+    ("bazarr_list_tags", list_movie_tags_wraps_the_tags),
     ("bazarr_list_wanted", list_episodes_wanted_without_paging),
     ("bazarr_list_wanted", list_episodes_wanted_with_paging),
     ("bazarr_list_wanted", list_movies_wanted_without_paging),
@@ -645,7 +645,7 @@ async fn list_movies_with_profile_id_and_no_profile_is_rejected_before_any_reque
 }
 
 #[tokio::test]
-async fn list_series_tags_wraps_the_tag_names() {
+async fn list_series_tags_wraps_the_tags() {
     let harness = ToolHarness::start();
     harness.respond_fixture(Method::GET, "/api/series/tags", fixtures::TAGS);
 
@@ -657,7 +657,7 @@ async fn list_series_tags_wraps_the_tag_names() {
     assert_eq!(
         result.structured(),
         &json!({
-            "items": ["4k", "anime"],
+            "items": [{"tag": "4k"}, {"tag": "anime"}],
             "count": 2,
             "page": 1,
             "page_size": 25,
@@ -667,7 +667,7 @@ async fn list_series_tags_wraps_the_tag_names() {
 }
 
 #[tokio::test]
-async fn list_movie_tags_wraps_the_tag_names() {
+async fn list_movie_tags_wraps_the_tags() {
     let harness = ToolHarness::start();
     harness.respond_fixture(Method::GET, "/api/movies/tags", fixtures::TAGS);
 
@@ -679,7 +679,7 @@ async fn list_movie_tags_wraps_the_tag_names() {
     assert_eq!(
         result.structured(),
         &json!({
-            "items": ["4k", "anime"],
+            "items": [{"tag": "4k"}, {"tag": "anime"}],
             "count": 2,
             "page": 1,
             "page_size": 25,

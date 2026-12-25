@@ -4,7 +4,7 @@ use std::borrow::Cow;
 use std::io::{self, Write};
 
 use bazarr_catalog::{Receipt, ReceiptIds};
-use bazarr_core::models::{HistoryStats, Page, Paging};
+use bazarr_core::models::{AsSent, HistoryStats, Page, Paging};
 use serde::Serialize;
 
 use crate::error::CliError;
@@ -96,7 +96,7 @@ pub(crate) enum Outcome {
         footer: Option<String>,
     },
     Detail(Box<dyn Render>),
-    HistoryStats(HistoryStats),
+    HistoryStats(AsSent<HistoryStats>),
     Webhook {
         detail: Box<Outcome>,
         success: bool,
@@ -268,7 +268,7 @@ const STATS_HEADERS: [&str; 2] = ["Date", "Count"];
 /// Statistics hold only dates and counts, so their table and CSV cells come
 /// straight from the typed points.
 fn emit_stats(
-    stats: &HistoryStats,
+    stats: &AsSent<HistoryStats>,
     presentation: Presentation,
     out: &mut impl Write,
 ) -> io::Result<()> {

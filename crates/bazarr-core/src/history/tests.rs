@@ -21,7 +21,7 @@ fn history_time_frame_display_matches_every_wire_value() {
 }
 
 #[test]
-fn history_action_serializes_every_code_as_code_and_label() {
+fn history_action_keeps_every_code_and_labels_it() {
     for (code, label) in [
         (0, "Delete"),
         (1, "Download"),
@@ -34,10 +34,8 @@ fn history_action_serializes_every_code_as_code_and_label() {
         (-1, "Unknown"),
     ] {
         let action: HistoryAction = serde_json::from_value(json!(code)).unwrap();
-        assert_eq!(
-            serde_json::to_value(action).unwrap(),
-            json!({ "code": code, "label": label })
-        );
+        assert_eq!(action.label(), label);
+        assert_eq!(serde_json::to_value(action).unwrap(), json!(code));
     }
     assert_eq!(HistoryAction::from_code(99), HistoryAction::Other(99));
 }

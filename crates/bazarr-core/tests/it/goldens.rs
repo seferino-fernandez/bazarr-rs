@@ -1,12 +1,12 @@
-//! Model goldens: what the client keeps of every recorded response.
+//! Goldens: every recorded response comes back as Bazarr sent it.
 //!
-//! Bazarr's spec declares no response schemas, so each recorded fixture is
-//! the source of truth for its shape. Every fixture is decoded through the
-//! client call that reads its route, and the re-serialised model is
-//! snapshotted. The same body with an unknown key added to every object must
-//! decode to the same model, and the re-serialised model must decode back to
-//! an equal value.
+//! Bazarr's spec declares no response schemas, so each fixture is the source
+//! of truth for its shape. Every fixture is decoded through the client call
+//! that reads its route, once as it is and once with an unknown key added to
+//! every object. Serializing the records must give the same JSON, and their
+//! typed fields are snapshotted.
 
+use std::collections::BTreeSet;
 use std::fmt::Debug;
 
 use bazarr_core::models::{
@@ -17,7 +17,6 @@ use bazarr_core::testing::fixtures::{self, Fixture};
 use bazarr_core::testing::{Canned, InMemory};
 use bazarr_core::{BazarrClient, Result};
 use serde::Serialize;
-use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 /// Answers `route` with `body` and decodes it through `call`.
@@ -49,39 +48,37 @@ fn with_future_field(value: &mut Value) {
     }
 }
 
-/// Checks one fixture on every route it answers and snapshots the model.
+/// Returns the records of a body or of an output, without their envelope.
+fn records(json: &Value) -> &Value {
+    json.get("data").unwrap_or(json)
+}
+
+/// Checks one fixture on every route it answers and snapshots its typed fields.
 fn golden<T>(fixture: &Fixture, call: &impl AsyncFn(&BazarrClient, &'static str) -> Result<T>)
 where
-    T: Serialize + DeserializeOwned + PartialEq + Debug,
+    T: Serialize + Debug,
 {
     let name = fixture.name;
-    let mut future: Value = serde_json::from_str(fixture.body).unwrap();
+    let sent: Value = serde_json::from_str(fixture.body).unwrap();
+    let mut future = sent.clone();
     with_future_field(&mut future);
-    let future = future.to_string();
 
-    let (first, others) = fixture.routes.split_first().unwrap();
-    let model = decode(fixture, first, fixture.body, call);
-    for route in others {
-        assert_eq!(
-            decode(fixture, route, fixture.body, call),
-            model,
-            "{name} on {route}"
-        );
-    }
+    let mut typed = BTreeSet::new();
     for route in fixture.routes {
-        assert_eq!(
-            decode(fixture, route, &future, call),
-            model,
-            "{name} with an unknown field on {route}"
-        );
+        for body in [&sent, &future] {
+            let output = decode(fixture, route, &body.to_string(), call);
+            let written = serde_json::to_value(&output).unwrap();
+            // Compared as text, so the order of the keys counts too.
+            assert_eq!(
+                records(&written).to_string(),
+                records(body).to_string(),
+                "{name} on {route}"
+            );
+            typed.insert(format!("{output:#?}"));
+        }
     }
-
-    let written = serde_json::to_value(&model).unwrap();
-    let again: T = serde_json::from_value(written.clone())
-        .unwrap_or_else(|err| panic!("{name} does not decode its own output: {err}"));
-    assert_eq!(again, model, "{name} round trip");
-
-    insta::assert_json_snapshot!(name, written);
+    assert_eq!(typed.len(), 1, "{name} decodes the same every time");
+    insta::assert_snapshot!(name, typed.first().unwrap());
 }
 
 /// Picks the library a tags route lists.
@@ -107,7 +104,7 @@ fn browser(route: &str) -> FileBrowserSource {
     clippy::too_many_lines,
     reason = "one flat arm per fixture reads better than splitting the table"
 )]
-fn every_fixture_decodes_drops_unknown_fields_and_round_trips() {
+fn every_fixture_decodes_and_serializes_as_bazarr_sent_it() {
     let episode = MediaRef::Episode(EpisodeId::new(10).unwrap());
     let movie = MediaRef::Movie(MovieId::new(7).unwrap());
     let series = EpisodeSelector::series(vec![SeriesId::new(1).unwrap()]).unwrap();

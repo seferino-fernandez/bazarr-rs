@@ -54,7 +54,7 @@ fn assert_episode_history(page: &Value, total: &Value) {
     assert_eq!(page["media_type"], "episode");
     assert_eq!(&page["total_records"], total);
     let row = &page["items"][0];
-    assert_eq!(row["action"], json!({"code": 1, "label": "Download"}));
+    assert_eq!(row["action"], json!(1));
     assert_eq!(row["sonarrEpisodeId"], 42);
     assert_eq!(row["seriesTitle"], "Breaking Bad");
     assert_eq!(row["subs_id"], "abc");
@@ -66,7 +66,7 @@ fn assert_movie_history(page: &Value, total: &Value) {
     assert_eq!(page["media_type"], "movie");
     assert_eq!(&page["total_records"], total);
     let row = &page["items"][0];
-    assert_eq!(row["action"], json!({"code": 4, "label": "Upload"}));
+    assert_eq!(row["action"], json!(4));
     assert_eq!(row["radarrId"], 7);
     assert_eq!(row["title"], "Inception");
 }

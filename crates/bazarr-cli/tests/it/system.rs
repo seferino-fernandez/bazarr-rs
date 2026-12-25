@@ -788,10 +788,7 @@ async fn system_announcements_list_prints_json() {
         .run("json", &["system", "announcements", "list"])
         .await
         .json();
-    let mut expected = fixture_json(fixtures::SYSTEM_ANNOUNCEMENTS)["data"].clone();
-    // An announcement's `date` is not part of the model, so it is not printed.
-    expected[0].as_object_mut().unwrap().remove("date");
-    assert_eq!(parsed, expected);
+    assert_eq!(parsed, fixture_json(fixtures::SYSTEM_ANNOUNCEMENTS)["data"]);
     assert_eq!(
         bazarr.single_request(),
         request_of(async |c| { c.announcements().list().await }).await

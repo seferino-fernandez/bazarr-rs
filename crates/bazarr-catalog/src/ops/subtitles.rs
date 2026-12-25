@@ -5,7 +5,7 @@ use std::path::Path;
 
 use bazarr_core::BazarrClient;
 use bazarr_core::models::{
-    EpisodeId, GuessitInfo, MediaId, MediaKind, MediaRef, MediaTarget, MovieId, SeriesId,
+    AsSent, EpisodeId, GuessitInfo, MediaId, MediaKind, MediaRef, MediaTarget, MovieId, SeriesId,
     SubtitleDeleteOptions, SubtitleFlags, SubtitleMod, SubtitleModOptions, SubtitleSyncOptions,
     SubtitleTracks, SubtitleTranslateOptions, SubtitleUpload, SyncRatio, TranslateSource,
 };
@@ -569,13 +569,13 @@ impl TracksParams {
 
 impl Run for ListMediaTracks {
     type Params = TracksParams;
-    type Output = SubtitleTracks;
+    type Output = AsSent<SubtitleTracks>;
 
     fn check(params: &TracksParams) -> Result<()> {
         params.media().map(drop)
     }
 
-    async fn call(client: &BazarrClient, params: TracksParams) -> Result<SubtitleTracks> {
+    async fn call(client: &BazarrClient, params: TracksParams) -> Result<AsSent<SubtitleTracks>> {
         let media = params.media()?;
         Ok(client
             .subtitles()
@@ -636,9 +636,12 @@ pub struct GuessitParams {
 
 impl Run for GuessSubtitlesInfo {
     type Params = GuessitParams;
-    type Output = Vec<GuessitInfo>;
+    type Output = Vec<AsSent<GuessitInfo>>;
 
-    async fn call(client: &BazarrClient, params: GuessitParams) -> Result<Vec<GuessitInfo>> {
+    async fn call(
+        client: &BazarrClient,
+        params: GuessitParams,
+    ) -> Result<Vec<AsSent<GuessitInfo>>> {
         Ok(client.subtitles().info(&params.filenames).await?)
     }
 }
@@ -1151,7 +1154,7 @@ pub use tool::GuessInfoToolArgs;
 /// The guess tool's arguments.
 #[cfg(feature = "mcp")]
 mod tool {
-    use bazarr_core::models::GuessitInfo;
+    use bazarr_core::models::{AsSent, GuessitInfo};
     use schemars::JsonSchema;
     use serde::Deserialize;
 
@@ -1176,7 +1179,7 @@ mod tool {
     impl McpOperation for GuessSubtitlesInfo {
         type Args = GuessInfoToolArgs;
         type Shape = Window;
-        type Result = Items<GuessitInfo>;
+        type Result = Items<AsSent<GuessitInfo>>;
 
         fn params(args: GuessInfoToolArgs) -> Result<(GuessitParams, Window)> {
             let params = GuessitParams {
@@ -1185,7 +1188,7 @@ mod tool {
             Ok((params, Window::new(args.page, args.page_size)))
         }
 
-        fn result(guesses: Vec<GuessitInfo>, window: Window) -> Items<GuessitInfo> {
+        fn result(guesses: Vec<AsSent<GuessitInfo>>, window: Window) -> Items<AsSent<GuessitInfo>> {
             window.slice(guesses)
         }
     }

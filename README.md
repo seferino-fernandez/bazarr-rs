@@ -171,6 +171,9 @@ sends it through one private path that owns authentication, status handling
 and decoding. Redirects are never followed, so
 the API key never reaches another origin.
 
+Each record comes back as `AsSent<T>`: read its typed fields directly, or
+serialize it to get the JSON Bazarr sent, unknown fields included.
+
 The client is hand-written: an exact-request table and JSON fixtures cover
 every endpoint, and a small wiremock suite covers the real transport.
 

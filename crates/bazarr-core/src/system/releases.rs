@@ -1,5 +1,6 @@
 use crate::Result;
 use crate::client::System;
+use crate::models::AsSent;
 use serde::Deserialize;
 use serde::Serialize;
 
@@ -41,7 +42,7 @@ impl System<'_> {
     ///
     /// This method is cancel safe. Dropping the future aborts the in-flight HTTP request with no
     /// server-side effect.
-    pub async fn releases(self) -> Result<Vec<SystemRelease>> {
+    pub async fn releases(self) -> Result<Vec<AsSent<SystemRelease>>> {
         self.client.send(build::system_releases()).await
     }
 }
@@ -53,10 +54,10 @@ impl System<'_> {
 /// without a server.
 pub(crate) mod build {
     use crate::call::Call;
-    use crate::models::SystemRelease;
+    use crate::models::{AsSent, SystemRelease};
     use reqwest::Method;
 
-    pub(crate) fn system_releases() -> Call<Vec<SystemRelease>> {
+    pub(crate) fn system_releases() -> Call<Vec<AsSent<SystemRelease>>> {
         Call::envelope(Method::GET, &["api", "system", "releases"])
     }
 }

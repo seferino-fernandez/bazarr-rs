@@ -1,17 +1,35 @@
 ---
 source: crates/bazarr-core/tests/it/goldens.rs
-expression: written
+expression: typed.first().unwrap()
 ---
 [
-  {
-    "is_progress": true,
-    "is_signalr": false,
-    "job_id": 5,
-    "job_name": "Sync Subtitles",
-    "last_run_time": "2026-07-12 09:00:00",
-    "progress_max": 10,
-    "progress_message": "3 of 10",
-    "progress_value": 3,
-    "status": "running"
-  }
+    SystemJob {
+        job_id: JobId(
+            5,
+        ),
+        job_name: Some(
+            "Sync Subtitles",
+        ),
+        status: Some(
+            Running,
+        ),
+        last_run_time: Some(
+            "2026-07-12 09:00:00",
+        ),
+        is_progress: Some(
+            true,
+        ),
+        is_signalr: Some(
+            false,
+        ),
+        progress_value: Some(
+            3,
+        ),
+        progress_max: Some(
+            10,
+        ),
+        progress_message: Some(
+            "3 of 10",
+        ),
+    },
 ]

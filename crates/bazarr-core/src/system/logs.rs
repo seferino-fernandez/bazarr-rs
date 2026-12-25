@@ -1,5 +1,6 @@
 use crate::Result;
 use crate::client::Logs;
+use crate::models::AsSent;
 use crate::pagination::{Page, Paging};
 use serde::Deserialize;
 use serde::Serialize;
@@ -42,7 +43,7 @@ impl Logs<'_> {
     ///
     /// This method is cancel safe. Dropping the future aborts the in-flight HTTP request with no
     /// server-side effect.
-    pub async fn list(self) -> Result<Vec<SystemLogEntry>> {
+    pub async fn list(self) -> Result<Vec<AsSent<SystemLogEntry>>> {
         self.client.send(build::system_logs()).await
     }
 
@@ -66,7 +67,7 @@ impl Logs<'_> {
     ///
     /// This method is cancel safe. Dropping the future aborts the in-flight HTTP request with no
     /// server-side effect.
-    pub async fn list_window(self, paging: Paging) -> Result<Page<SystemLogEntry>> {
+    pub async fn list_window(self, paging: Paging) -> Result<Page<AsSent<SystemLogEntry>>> {
         self.client.send(build::system_logs_window(paging)).await
     }
 
@@ -99,14 +100,14 @@ impl Logs<'_> {
 /// without a server.
 pub(crate) mod build {
     use crate::call::{Call, Decode};
-    use crate::models::{Page, Paging, SystemLogEntry};
+    use crate::models::{AsSent, Page, Paging, SystemLogEntry};
     use reqwest::Method;
 
-    pub(crate) fn system_logs() -> Call<Vec<SystemLogEntry>> {
+    pub(crate) fn system_logs() -> Call<Vec<AsSent<SystemLogEntry>>> {
         Call::envelope(Method::GET, &["api", "system", "logs"])
     }
 
-    pub(crate) fn system_logs_window(paging: Paging) -> Call<Page<SystemLogEntry>> {
+    pub(crate) fn system_logs_window(paging: Paging) -> Call<Page<AsSent<SystemLogEntry>>> {
         system_logs().decode_as(Decode::cut_page(paging))
     }
 

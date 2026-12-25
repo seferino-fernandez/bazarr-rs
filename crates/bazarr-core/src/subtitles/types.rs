@@ -1,5 +1,5 @@
 use crate::Error;
-use crate::models::SubtitleFlags;
+use crate::models::{AsSent, SubtitleFlags};
 use serde::Deserialize;
 use serde::Serialize;
 use std::str::FromStr;
@@ -421,7 +421,7 @@ pub struct SubtitleCue {
 #[derive(Debug, Clone, Default)]
 pub struct SubtitleCueWindow {
     /// Contains the cues in the window, in file order.
-    pub cues: Vec<SubtitleCue>,
+    pub cues: Vec<AsSent<SubtitleCue>>,
     /// Reports how many cues the whole file holds.
     pub total: usize,
 }

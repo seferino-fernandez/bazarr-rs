@@ -1,22 +1,53 @@
 ---
 source: crates/bazarr-core/tests/it/goldens.rs
-expression: written
+expression: typed.first().unwrap()
 ---
-{
-  "data": [
-    {
-      "created_at_timestamp": "2026-01-02 03:04:05.678901",
-      "episodeFileCount": 62,
-      "episodeMissingCount": 3,
-      "monitored": true,
-      "profileId": 4,
-      "sonarrSeriesId": 1,
-      "tags": [
-        "favorite"
-      ],
-      "title": "Breaking Bad",
-      "year": "2008"
-    }
-  ],
-  "total": 2
+Page {
+    data: [
+        Series {
+            alternative_titles: None,
+            audio_language: None,
+            created_at_timestamp: Some(
+                "2026-01-02 03:04:05.678901",
+            ),
+            ended: None,
+            episode_file_count: Some(
+                62,
+            ),
+            episode_missing_count: Some(
+                3,
+            ),
+            fanart: None,
+            poster: None,
+            overview: None,
+            path: None,
+            imdb_id: None,
+            last_aired: None,
+            monitored: Some(
+                true,
+            ),
+            profile_id: Some(
+                ProfileId(
+                    4,
+                ),
+            ),
+            series_type: None,
+            sonarr_series_id: SeriesId(
+                1,
+            ),
+            tags: Some(
+                [
+                    "favorite",
+                ],
+            ),
+            title: Some(
+                "Breaking Bad",
+            ),
+            tvdb_id: None,
+            year: Some(
+                "2008",
+            ),
+        },
+    ],
+    total: 2,
 }

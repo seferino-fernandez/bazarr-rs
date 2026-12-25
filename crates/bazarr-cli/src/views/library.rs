@@ -5,7 +5,7 @@ use bazarr_catalog::ops::library::{
     self, ClearProfileParams, LibraryKindParams, LibraryPage, ListLibraryParams,
     SearchLibraryParams,
 };
-use bazarr_core::models::{LibraryKind, LibrarySearchResult};
+use bazarr_core::models::{AsSent, LibraryKind, LibrarySearchResult, Tag};
 
 use super::profiles::clear_profile_description;
 use super::{View, movie, receipt_views, series};
@@ -15,14 +15,14 @@ use crate::output::{self, ListView};
 /// Column headers, shared by table and CSV output.
 const HEADERS: [&str; 4] = ["Type", "Id", "Title", "Year"];
 
-const VIEW: ListView<[LibrarySearchResult], 4> = ListView {
+const VIEW: ListView<[AsSent<LibrarySearchResult>], 4> = ListView {
     headers: HEADERS,
     rows,
     empty: "No matching series or movies.",
 };
 
 impl View for library::SearchLibrary {
-    fn outcome(output: Vec<LibrarySearchResult>, _params: &SearchLibraryParams) -> Outcome {
+    fn outcome(output: Vec<AsSent<LibrarySearchResult>>, _params: &SearchLibraryParams) -> Outcome {
         Outcome::list(&VIEW, output, |items| items)
     }
 }
@@ -85,7 +85,7 @@ fn is_filtered(params: &ListLibraryParams) -> bool {
 }
 
 impl View for library::ListTags {
-    fn outcome(output: Vec<String>, params: &LibraryKindParams) -> Outcome {
+    fn outcome(output: Vec<AsSent<Tag>>, params: &LibraryKindParams) -> Outcome {
         let view = match params.media_type {
             LibraryKind::Series => &series::TAGS_VIEW,
             LibraryKind::Movie => &movie::TAGS_VIEW,
@@ -94,7 +94,7 @@ impl View for library::ListTags {
     }
 }
 
-fn rows(results: &[LibrarySearchResult]) -> Vec<[String; 4]> {
+fn rows(results: &[AsSent<LibrarySearchResult>]) -> Vec<[String; 4]> {
     results
         .iter()
         .map(|r| {
@@ -111,9 +111,10 @@ fn rows(results: &[LibrarySearchResult]) -> Vec<[String; 4]> {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use crate::test_support::sent;
 
-    fn results() -> Vec<LibrarySearchResult> {
-        vec![
+    fn results() -> Vec<AsSent<LibrarySearchResult>> {
+        sent(&[
             LibrarySearchResult {
                 title: Some("Breaking Bad".to_string()),
                 year: Some("2008".to_string()),
@@ -135,7 +136,7 @@ pub(crate) mod tests {
                 radarr_id: None,
                 poster: None,
             },
-        ]
+        ])
     }
 
     #[test]

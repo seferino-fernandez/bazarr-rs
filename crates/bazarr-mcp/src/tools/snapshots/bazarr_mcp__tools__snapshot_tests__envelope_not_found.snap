@@ -3,12 +3,12 @@ source: crates/bazarr-mcp/src/tools/snapshot_tests.rs
 expression: result.raw()
 ---
 {
+  "resultType": "complete",
   "content": [
     {
-      "text": "Bazarr rejected the request (HTTP 404): Not Found",
-      "type": "text"
+      "type": "text",
+      "text": "Bazarr rejected the request (HTTP 404): Not Found"
     }
   ],
-  "isError": true,
-  "resultType": "complete"
+  "isError": true
 }

@@ -1,29 +1,64 @@
 ---
 source: crates/bazarr-core/tests/it/goldens.rs
-expression: written
+expression: typed.first().unwrap()
 ---
-{
-  "data": [
-    {
-      "action": {
-        "code": 4,
-        "label": "Upload"
-      },
-      "blacklisted": false,
-      "language": {
-        "code2": "en",
-        "code3": "eng",
-        "forced": false,
-        "hi": false,
-        "name": "English"
-      },
-      "monitored": true,
-      "parsed_timestamp": "07/09/26 10:00:00",
-      "provider": "manual",
-      "radarrId": 7,
-      "title": "Inception",
-      "upgradable": false
-    }
-  ],
-  "total": 3
+Page {
+    data: [
+        MovieHistoryEntry {
+            action: Some(
+                Upload,
+            ),
+            title: Some(
+                "Inception",
+            ),
+            radarr_id: Some(
+                MovieId(
+                    7,
+                ),
+            ),
+            monitored: Some(
+                true,
+            ),
+            language: Some(
+                SubtitleLanguage {
+                    name: Some(
+                        "English",
+                    ),
+                    code2: Some(
+                        "en",
+                    ),
+                    code3: Some(
+                        "eng",
+                    ),
+                    forced: Some(
+                        false,
+                    ),
+                    hi: Some(
+                        false,
+                    ),
+                },
+            ),
+            provider: Some(
+                "manual",
+            ),
+            score: None,
+            subs_id: None,
+            subtitles_path: None,
+            description: None,
+            timestamp: None,
+            parsed_timestamp: Some(
+                "07/09/26 10:00:00",
+            ),
+            blacklisted: Some(
+                false,
+            ),
+            upgradable: Some(
+                false,
+            ),
+            tags: None,
+            matches: None,
+            dont_matches: None,
+        },
+    ],
+    total: 3,
 }

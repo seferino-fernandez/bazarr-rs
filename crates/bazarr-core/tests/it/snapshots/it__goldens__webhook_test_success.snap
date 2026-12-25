@@ -1,8 +1,12 @@
 ---
 source: crates/bazarr-core/tests/it/goldens.rs
-expression: written
+expression: typed.first().unwrap()
 ---
-{
-  "message": "External webhook connection successful",
-  "success": true
+WebhookTestResult {
+    success: Some(
+        true,
+    ),
+    message: Some(
+        "External webhook connection successful",
+    ),
 }

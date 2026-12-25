@@ -1,7 +1,9 @@
 use super::build;
 use crate::Result;
 use crate::client::History;
-use crate::models::{EpisodeHistoryEntry, HistoryStats, HistoryStatsOptions, MovieHistoryEntry};
+use crate::models::{
+    AsSent, EpisodeHistoryEntry, HistoryStats, HistoryStatsOptions, MovieHistoryEntry,
+};
 use crate::models::{EpisodeId, MovieId};
 use crate::pagination::Page;
 use crate::pagination::Paging;
@@ -30,7 +32,7 @@ impl History<'_> {
         self,
         paging: Paging,
         episode_id: Option<EpisodeId>,
-    ) -> Result<Page<EpisodeHistoryEntry>> {
+    ) -> Result<Page<AsSent<EpisodeHistoryEntry>>> {
         self.client
             .send(build::episodes_history(paging, episode_id))
             .await
@@ -59,7 +61,7 @@ impl History<'_> {
         self,
         paging: Paging,
         radarr_id: Option<MovieId>,
-    ) -> Result<Page<MovieHistoryEntry>> {
+    ) -> Result<Page<AsSent<MovieHistoryEntry>>> {
         self.client
             .send(build::movies_history(paging, radarr_id))
             .await
@@ -85,7 +87,7 @@ impl History<'_> {
     ///
     /// This method is cancel safe. Dropping the future aborts the in-flight HTTP request with no
     /// server-side effect.
-    pub async fn stats(self, options: &HistoryStatsOptions) -> Result<HistoryStats> {
+    pub async fn stats(self, options: &HistoryStatsOptions) -> Result<AsSent<HistoryStats>> {
         self.client.send(build::history_stats(options)).await
     }
 }

@@ -2,8 +2,8 @@
 
 use bazarr_core::BazarrClient;
 use bazarr_core::models::{
-    BlacklistAddOptions, BlacklistSelector, EpisodeBlacklistEntry, MediaId, MediaKind, MediaTarget,
-    MovieBlacklistEntry, Paging, ProviderSubtitle, SeriesId,
+    AsSent, BlacklistAddOptions, BlacklistSelector, EpisodeBlacklistEntry, MediaId, MediaKind,
+    MediaTarget, MovieBlacklistEntry, Paging, ProviderSubtitle, SeriesId,
 };
 use serde::{Deserialize, Serialize};
 #[cfg(feature = "cli")]
@@ -43,9 +43,9 @@ operation! {
 #[serde(untagged)]
 pub enum BlacklistItems {
     /// The episode blacklist.
-    Episode(Vec<EpisodeBlacklistEntry>),
+    Episode(Vec<AsSent<EpisodeBlacklistEntry>>),
     /// The movie blacklist.
-    Movie(Vec<MovieBlacklistEntry>),
+    Movie(Vec<AsSent<MovieBlacklistEntry>>),
 }
 
 impl Run for ListBlacklist {
@@ -310,7 +310,7 @@ pub use tool::{BlacklistPage, EpisodeBlacklistView, ListBlacklistToolArgs, Movie
 #[cfg(feature = "mcp")]
 mod tool {
     use bazarr_core::models::{
-        EpisodeBlacklistEntry, MediaKind, MovieBlacklistEntry, MovieId, Paging, SeriesId,
+        AsSent, EpisodeBlacklistEntry, MediaKind, MovieBlacklistEntry, MovieId, Paging, SeriesId,
         SubtitleLanguage,
     };
     use schemars::JsonSchema;
@@ -345,13 +345,13 @@ mod tool {
         Episode {
             /// The page.
             #[serde(flatten)]
-            page: Items<Record<EpisodeBlacklistEntry>>,
+            page: Items<Record<AsSent<EpisodeBlacklistEntry>>>,
         },
         /// The movie blacklist.
         Movie {
             /// The page.
             #[serde(flatten)]
-            page: Items<Record<MovieBlacklistEntry>>,
+            page: Items<Record<AsSent<MovieBlacklistEntry>>>,
         },
     }
 
@@ -391,6 +391,7 @@ mod tool {
     pub struct EpisodeBlacklistView {
         /// Sonarr series id.
         #[serde(rename = "sonarrSeriesId")]
+        #[schemars(with = "Option<i64>")]
         pub sonarr_series_id: Option<SeriesId>,
         /// Series title.
         #[serde(rename = "seriesTitle")]
@@ -429,6 +430,7 @@ mod tool {
     pub struct MovieBlacklistView {
         /// Radarr movie id.
         #[serde(rename = "radarrId")]
+        #[schemars(with = "Option<i64>")]
         pub radarr_id: Option<MovieId>,
         /// Movie title.
         pub title: Option<String>,

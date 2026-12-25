@@ -6,10 +6,7 @@ use std::str::FromStr;
 
 /// Names a Bazarr subtitle-history action.
 ///
-/// Bazarr sends the action as a bare integer code. It serializes as
-/// `{ "code": N, "label": "Download" }`, so every serialized output carries
-/// both the code and its label, and it deserializes from either form, so a
-/// serialized history row decodes back to the same value.
+/// Bazarr sends the action as an integer code, and it serializes as that code.
 /// Labels follow Bazarr's frontend; an unrecognized code becomes
 /// [`HistoryAction::Other`], which keeps the code and labels as `Unknown`. The
 /// stats filter sends [`HistoryAction::code`].
@@ -25,14 +22,8 @@ use std::str::FromStr;
 /// assert_eq!("Download".parse::<HistoryAction>()?, HistoryAction::Download);
 /// assert_eq!(HistoryAction::Download.code(), 1);
 /// assert_eq!(HistoryAction::from_code(42), HistoryAction::Other(42));
-/// assert_eq!(
-///     serde_json::to_value(HistoryAction::from_code(42))?,
-///     serde_json::json!({ "code": 42, "label": "Unknown" }),
-/// );
-/// assert_eq!(
-///     serde_json::from_value::<HistoryAction>(serde_json::json!({ "code": 1, "label": "Download" }))?,
-///     HistoryAction::Download,
-/// );
+/// assert_eq!(serde_json::from_str::<HistoryAction>("1")?, HistoryAction::Download);
+/// assert_eq!(serde_json::to_string(&HistoryAction::Download)?, "1");
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -151,30 +142,12 @@ impl FromStr for HistoryAction {
     }
 }
 
-// Its doc comment is the `HistoryAction` description in JSON schemas.
-#[derive(Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-#[cfg_attr(feature = "schema", schemars(rename = "HistoryAction"))]
-/// Pairs a Bazarr subtitle-history action code with its label, such as
-/// `{ "code": 1, "label": "Download" }`. An unrecognized code gets the label
-/// `Unknown`.
-struct HistoryActionObject {
-    /// Preserves the raw Bazarr action code.
-    code: i32,
-    /// Names the action, using `Unknown` for an unrecognized [`Self::code`].
-    label: &'static str,
-}
-
 impl Serialize for HistoryAction {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: serde::Serializer,
     {
-        HistoryActionObject {
-            code: self.code(),
-            label: self.label(),
-        }
-        .serialize(serializer)
+        self.code().serialize(serializer)
     }
 }
 
@@ -183,35 +156,25 @@ impl<'de> Deserialize<'de> for HistoryAction {
     where
         D: serde::Deserializer<'de>,
     {
-        // Bazarr sends the bare code; the object form is this type's own
-        // serialized output.
-        #[derive(Deserialize)]
-        #[serde(
-            untagged,
-            expecting = "an integer action code or a { code, label } object"
-        )]
-        enum Wire {
-            Code(i32),
-            Object { code: i32 },
-        }
-        Wire::deserialize(deserializer).map(|wire| match wire {
-            Wire::Code(code) | Wire::Object { code } => Self::from_code(code),
-        })
+        i32::deserialize(deserializer).map(Self::from_code)
     }
 }
 
 #[cfg(feature = "schema")]
 impl schemars::JsonSchema for HistoryAction {
     fn schema_name() -> std::borrow::Cow<'static, str> {
-        HistoryActionObject::schema_name()
+        "HistoryAction".into()
     }
 
-    fn schema_id() -> std::borrow::Cow<'static, str> {
-        HistoryActionObject::schema_id()
-    }
-
-    fn json_schema(generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
-        HistoryActionObject::json_schema(generator)
+    fn json_schema(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
+        let codes: Vec<String> = (0..)
+            .zip(Self::LABELS)
+            .map(|(code, label)| format!("{code} {label}"))
+            .collect();
+        schemars::json_schema!({
+            "type": "integer",
+            "description": format!("Bazarr's action code: {}.", codes.join(", ")),
+        })
     }
 }
 
@@ -236,11 +199,11 @@ pub struct EpisodeHistoryEntry {
     pub episode_number: Option<String>,
     /// Identifies the corresponding Sonarr series.
     #[serde(rename = "sonarrSeriesId", default, with = "crate::id::zero_as_none")]
-    #[cfg_attr(feature = "schema", schemars(with = "Option<SeriesId>"))]
+    #[cfg_attr(feature = "schema", schemars(with = "Option<i64>"))]
     pub sonarr_series_id: Option<SeriesId>,
     /// Identifies the corresponding Sonarr episode.
     #[serde(rename = "sonarrEpisodeId", default, with = "crate::id::zero_as_none")]
-    #[cfg_attr(feature = "schema", schemars(with = "Option<EpisodeId>"))]
+    #[cfg_attr(feature = "schema", schemars(with = "Option<i64>"))]
     pub sonarr_episode_id: Option<EpisodeId>,
     /// Indicates whether Bazarr monitors the episode.
     pub monitored: Option<bool>,
@@ -284,7 +247,7 @@ pub struct MovieHistoryEntry {
     pub title: Option<String>,
     /// Identifies the corresponding Radarr movie.
     #[serde(rename = "radarrId", default, with = "crate::id::zero_as_none")]
-    #[cfg_attr(feature = "schema", schemars(with = "Option<MovieId>"))]
+    #[cfg_attr(feature = "schema", schemars(with = "Option<i64>"))]
     pub radarr_id: Option<MovieId>,
     /// Indicates whether Bazarr monitors the movie.
     pub monitored: Option<bool>,

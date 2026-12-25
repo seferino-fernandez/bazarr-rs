@@ -4,21 +4,13 @@ expression: "capture(&name, &run)"
 ---
 [
   {
-    "episode": 2,
-    "missing_subtitles": [
-      {
-        "name": "French",
-        "code2": "fr",
-        "code3": "fra",
-        "forced": false,
-        "hi": true
-      }
-    ],
-    "monitored": true,
-    "sceneName": "breaking.bad.s01e02",
-    "season": 1,
     "sonarrEpisodeId": 10,
     "sonarrSeriesId": 1,
+    "season": 1,
+    "episode": 2,
+    "title": "Cat's in the Bag...",
+    "monitored": true,
+    "sceneName": "breaking.bad.s01e02",
     "subtitles": [
       {
         "name": "English",
@@ -33,12 +25,21 @@ expression: "capture(&name, &run)"
         "name": "Spanish",
         "code2": "es",
         "code3": "spa",
+        "path": null,
         "forced": false,
         "hi": false,
         "embedded_track_id": 3
       }
     ],
-    "title": "Cat's in the Bag..."
+    "missing_subtitles": [
+      {
+        "name": "French",
+        "code2": "fr",
+        "code3": "fra",
+        "forced": false,
+        "hi": true
+      }
+    ]
   }
 ]
 ␄

@@ -1,43 +1,106 @@
 ---
 source: crates/bazarr-core/tests/it/goldens.rs
-expression: written
+expression: typed.first().unwrap()
 ---
 [
-  {
-    "episode": 2,
-    "missing_subtitles": [
-      {
-        "code2": "fr",
-        "code3": "fra",
-        "forced": false,
-        "hi": true,
-        "name": "French"
-      }
-    ],
-    "monitored": true,
-    "sceneName": "breaking.bad.s01e02",
-    "season": 1,
-    "sonarrEpisodeId": 10,
-    "sonarrSeriesId": 1,
-    "subtitles": [
-      {
-        "code2": "en",
-        "code3": "eng",
-        "file_size": 1234,
-        "forced": false,
-        "hi": false,
-        "name": "English",
-        "path": "/tv/ep.en.srt"
-      },
-      {
-        "code2": "es",
-        "code3": "spa",
-        "embedded_track_id": 3,
-        "forced": false,
-        "hi": false,
-        "name": "Spanish"
-      }
-    ],
-    "title": "Cat's in the Bag..."
-  }
+    Episode {
+        audio_language: None,
+        episode: Some(
+            2,
+        ),
+        missing_subtitles: Some(
+            [
+                SubtitleLanguage {
+                    name: Some(
+                        "French",
+                    ),
+                    code2: Some(
+                        "fr",
+                    ),
+                    code3: Some(
+                        "fra",
+                    ),
+                    forced: Some(
+                        false,
+                    ),
+                    hi: Some(
+                        true,
+                    ),
+                },
+            ],
+        ),
+        monitored: Some(
+            true,
+        ),
+        path: None,
+        scene_name: Some(
+            "breaking.bad.s01e02",
+        ),
+        season: Some(
+            1,
+        ),
+        sonarr_episode_id: EpisodeId(
+            10,
+        ),
+        sonarr_series_id: Some(
+            SeriesId(
+                1,
+            ),
+        ),
+        subtitles: Some(
+            [
+                Subtitle {
+                    id: None,
+                    name: Some(
+                        "English",
+                    ),
+                    code2: Some(
+                        "en",
+                    ),
+                    code3: Some(
+                        "eng",
+                    ),
+                    path: Some(
+                        "/tv/ep.en.srt",
+                    ),
+                    forced: Some(
+                        false,
+                    ),
+                    hi: Some(
+                        false,
+                    ),
+                    file_size: Some(
+                        1234,
+                    ),
+                    embedded_track_id: None,
+                },
+                Subtitle {
+                    id: None,
+                    name: Some(
+                        "Spanish",
+                    ),
+                    code2: Some(
+                        "es",
+                    ),
+                    code3: Some(
+                        "spa",
+                    ),
+                    path: None,
+                    forced: Some(
+                        false,
+                    ),
+                    hi: Some(
+                        false,
+                    ),
+                    file_size: None,
+                    embedded_track_id: Some(
+                        3,
+                    ),
+                },
+            ],
+        ),
+        title: Some(
+            "Cat's in the Bag...",
+        ),
+    },
 ]

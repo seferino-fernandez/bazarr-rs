@@ -12,7 +12,7 @@ use std::fmt;
 use std::future::Future;
 
 use bazarr_core::BazarrClient;
-use bazarr_core::models::{Page, Paging};
+use bazarr_core::models::{AsSent, Page, Paging};
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::de::{self, DeserializeOwned, Deserializer, Unexpected};
 use serde::{Deserialize, Serialize, Serializer};
@@ -330,6 +330,14 @@ pub trait Compact: Serialize {
 
     /// Converts this record into its compact view.
     fn compact(self) -> Self::View;
+}
+
+impl<T: Compact> Compact for AsSent<T> {
+    type View = T::View;
+
+    fn compact(self) -> T::View {
+        self.into_inner().compact()
+    }
 }
 
 /// A record as its compact view, or whole.

@@ -1,8 +1,12 @@
 ---
 source: crates/bazarr-core/tests/it/goldens.rs
-expression: written
+expression: typed.first().unwrap()
 ---
 [
-  "4k",
-  "anime"
+    Tag {
+        tag: "4k",
+    },
+    Tag {
+        tag: "anime",
+    },
 ]

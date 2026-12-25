@@ -1,5 +1,6 @@
 use crate::Result;
 use crate::client::Announcements;
+use crate::models::AsSent;
 use serde::Deserialize;
 use serde::Serialize;
 
@@ -47,7 +48,7 @@ impl Announcements<'_> {
     ///
     /// This method is cancel safe. Dropping the future aborts the in-flight HTTP request with no
     /// server-side effect.
-    pub async fn list(self) -> Result<Vec<Announcement>> {
+    pub async fn list(self) -> Result<Vec<AsSent<Announcement>>> {
         self.client.send(build::system_announcements()).await
     }
 
@@ -85,11 +86,11 @@ impl Announcements<'_> {
 /// without a server.
 pub(crate) mod build {
     use crate::call::Call;
-    use crate::models::Announcement;
+    use crate::models::{Announcement, AsSent};
     use crate::wire::Query;
     use reqwest::Method;
 
-    pub(crate) fn system_announcements() -> Call<Vec<Announcement>> {
+    pub(crate) fn system_announcements() -> Call<Vec<AsSent<Announcement>>> {
         Call::envelope(Method::GET, &["api", "system", "announcements"])
     }
 
@@ -129,8 +130,8 @@ mod tests {
         assert_eq!(announcements[1].timestamp.as_deref(), Some("a month ago"));
 
         assert_eq!(
-            decode(&build::system_announcements(), "empty_envelope"),
-            Vec::<Announcement>::new()
+            decode(&build::system_announcements(), "empty_envelope").len(),
+            0
         );
     }
 }

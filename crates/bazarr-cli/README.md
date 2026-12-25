@@ -87,6 +87,11 @@ bazarr --output json status | jq '.bazarr_version'
 bazarr --output csv status > status.csv
 ```
 
+JSON holds each record exactly as Bazarr sent it: the same fields in the same
+order, with empty (`null`) and unknown ones included. Tables and CSV show the most
+useful columns. A history row's `action` is a number in JSON and its name, such as
+`Download`, in a table or CSV.
+
 Bazarr's text is printed as Bazarr sent it, escape codes included, so a title
 that holds terminal codes can recolour or clear your terminal.
 

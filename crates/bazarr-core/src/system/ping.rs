@@ -1,5 +1,6 @@
 use crate::Result;
 use crate::client::System;
+use crate::models::AsSent;
 use serde::Deserialize;
 use serde::Serialize;
 
@@ -34,7 +35,7 @@ impl System<'_> {
     ///
     /// This method is cancel safe. Dropping the future aborts the in-flight HTTP request with no
     /// server-side effect.
-    pub async fn ping(self) -> Result<Ping> {
+    pub async fn ping(self) -> Result<AsSent<Ping>> {
         self.client.send(build::system_ping()).await
     }
 }
@@ -46,10 +47,10 @@ impl System<'_> {
 /// without a server.
 pub(crate) mod build {
     use crate::call::Call;
-    use crate::models::Ping;
+    use crate::models::{AsSent, Ping};
     use reqwest::Method;
 
-    pub(crate) fn system_ping() -> Call<Ping> {
+    pub(crate) fn system_ping() -> Call<AsSent<Ping>> {
         Call::bare(Method::GET, &["api", "system", "ping"])
     }
 }

@@ -5,10 +5,7 @@ expression: "capture(&name, &run)"
 {
   "data": [
     {
-      "action": {
-        "code": 1,
-        "label": "Download"
-      },
+      "action": 1,
       "seriesTitle": "Breaking Bad",
       "episodeTitle": "Pilot",
       "episode_number": "1x01",

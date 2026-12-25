@@ -277,15 +277,12 @@ fn decodes_series_page_and_its_total() {
 }
 
 #[test]
-fn decodes_tag_names_in_server_order() {
-    assert_eq!(
-        decode(&build::library_tags(LibraryKind::Series), "tags"),
-        ["4k", "anime"]
-    );
-    assert_eq!(
-        decode(&build::library_tags(LibraryKind::Movie), "tags"),
-        ["4k", "anime"]
-    );
+fn decodes_tags_in_server_order() {
+    for kind in [LibraryKind::Series, LibraryKind::Movie] {
+        let tags = decode(&build::library_tags(kind), "tags");
+        let names: Vec<&str> = tags.iter().map(|tag| tag.tag.as_str()).collect();
+        assert_eq!(names, ["4k", "anime"]);
+    }
 }
 
 #[test]

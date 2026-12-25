@@ -181,6 +181,19 @@ fn paged_tools() -> BTreeSet<String> {
         .collect()
 }
 
+/// Returns whether `tool` can return whole records on request.
+fn takes_verbose(tool: &str) -> bool {
+    tools_over(&InMemory::new())
+        .all_tools
+        .iter()
+        .any(|advertised| {
+            advertised.name == tool
+                && advertised.input_schema["properties"]
+                    .get("verbose")
+                    .is_some()
+        })
+}
+
 /// The schema `tool` advertises for its output.
 fn output_schema(tool: &str) -> Value {
     let tools = tools_over(&InMemory::new());
@@ -223,16 +236,7 @@ async fn every_list_result_validates_against_its_output_schema_compact_and_verbo
         );
         let compact_arguments: Value = serde_json::from_str(arguments).unwrap();
         let mut verbose_arguments = compact_arguments.clone();
-        let takes_verbose = tools_over(&InMemory::new())
-            .all_tools
-            .iter()
-            .any(|advertised| {
-                advertised.name == *tool
-                    && advertised.input_schema["properties"]
-                        .get("verbose")
-                        .is_some()
-            });
-        if takes_verbose {
+        if takes_verbose(tool) {
             verbose_arguments["verbose"] = json!(true);
         }
         for sent in [compact_arguments, verbose_arguments] {
@@ -250,6 +254,53 @@ async fn every_list_result_validates_against_its_output_schema_compact_and_verbo
                 "{tool} {sent} does not match its output schema: {errors:#?}"
             );
         }
+    }
+}
+
+/// Returns `record` with an unknown field, and with each of its fields in turn
+/// set to `null`, and to zero if it is an id.
+fn variants(record: &Value) -> Vec<Value> {
+    let with = |field: &str, value: Value| {
+        let mut changed = record.clone();
+        changed[field] = value;
+        changed
+    };
+    let mut variants = vec![with("futureField", json!({"new": null}))];
+    for field in record.as_object().unwrap().keys() {
+        variants.push(with(field, Value::Null));
+        if field.ends_with("Id") {
+            variants.push(with(field, json!(0)));
+        }
+    }
+    variants
+}
+
+#[tokio::test]
+async fn a_whole_record_is_the_json_bazarr_sent_and_matches_the_output_schema() {
+    for (tool, arguments, route, fixture_name) in LIST_CALLS {
+        let validator = jsonschema::validator_for(&output_schema(tool)).unwrap();
+        let mut arguments: Value = serde_json::from_str(arguments).unwrap();
+        if takes_verbose(tool) {
+            arguments["verbose"] = json!(true);
+        }
+        let mut body: Value = serde_json::from_str(fixture(fixture_name)).unwrap();
+        let pointer = if body.is_array() { "/0" } else { "/data/0" };
+        let harness = ToolHarness::start();
+        let mut kept = 0;
+        for record in variants(body.pointer(pointer).unwrap()) {
+            *body.pointer_mut(pointer).unwrap() = record.clone();
+            harness.respond_json(Method::GET, route, &body);
+            let result = harness.call(tool, arguments.clone()).await;
+            if result.is_error() {
+                // Bazarr always sends a record's own id, so the client needs it.
+                continue;
+            }
+            kept += 1;
+            let result = result.structured();
+            assert_eq!(result["items"][0], record, "{tool}");
+            assert!(validator.is_valid(result), "{tool}: {record}");
+        }
+        assert!(kept > 0, "{tool}: some variants decode");
     }
 }
 

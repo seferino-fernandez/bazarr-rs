@@ -1,18 +1,40 @@
 ---
 source: crates/bazarr-core/tests/it/goldens.rs
-expression: written
+expression: typed.first().unwrap()
 ---
 [
-  {
-    "poster": "/images/series/MediaCover/12/poster-250.jpg",
-    "sonarrSeriesId": 12,
-    "title": "Breaking Bad",
-    "year": "2008"
-  },
-  {
-    "poster": "/images/movies/MediaCover/7/poster-500.jpg",
-    "radarrId": 7,
-    "title": "El Camino: A Breaking Bad Movie",
-    "year": "2019"
-  }
+    LibrarySearchResult {
+        title: Some(
+            "Breaking Bad",
+        ),
+        year: Some(
+            "2008",
+        ),
+        sonarr_series_id: Some(
+            SeriesId(
+                12,
+            ),
+        ),
+        radarr_id: None,
+        poster: Some(
+            "/images/series/MediaCover/12/poster-250.jpg",
+        ),
+    },
+    LibrarySearchResult {
+        title: Some(
+            "El Camino: A Breaking Bad Movie",
+        ),
+        year: Some(
+            "2019",
+        ),
+        sonarr_series_id: None,
+        radarr_id: Some(
+            MovieId(
+                7,
+            ),
+        ),
+        poster: Some(
+            "/images/movies/MediaCover/7/poster-500.jpg",
+        ),
+    },
 ]

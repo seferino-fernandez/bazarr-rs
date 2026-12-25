@@ -3,9 +3,9 @@
 
 use bazarr_core::BazarrClient;
 use bazarr_core::models::{
-    Announcement, Backup, Badges, DirectoryEntry, FileBrowserSource, JobAction, JobId, JobQueue,
-    JobStatus, Language, Page, Paging, Ping, SystemHealthIssue, SystemJob, SystemLogEntry,
-    SystemRelease, SystemStatus, SystemTask, WebhookTestResult,
+    Announcement, AsSent, Backup, Badges, DirectoryEntry, FileBrowserSource, JobAction, JobId,
+    JobQueue, JobStatus, Language, Page, Paging, Ping, SystemHealthIssue, SystemJob,
+    SystemLogEntry, SystemRelease, SystemStatus, SystemTask, WebhookTestResult,
 };
 use serde::Deserialize;
 
@@ -33,9 +33,9 @@ operation! {
 
 impl Run for GetSystemStatus {
     type Params = NoArgs;
-    type Output = SystemStatus;
+    type Output = AsSent<SystemStatus>;
 
-    async fn call(client: &BazarrClient, _: NoArgs) -> Result<SystemStatus> {
+    async fn call(client: &BazarrClient, _: NoArgs) -> Result<AsSent<SystemStatus>> {
         Ok(client.system().status().await?)
     }
 }
@@ -54,9 +54,9 @@ operation! {
 
 impl Run for ListSystemHealthIssues {
     type Params = NoArgs;
-    type Output = Vec<SystemHealthIssue>;
+    type Output = Vec<AsSent<SystemHealthIssue>>;
 
-    async fn call(client: &BazarrClient, _: NoArgs) -> Result<Vec<SystemHealthIssue>> {
+    async fn call(client: &BazarrClient, _: NoArgs) -> Result<Vec<AsSent<SystemHealthIssue>>> {
         Ok(client.system().health().await?)
     }
 }
@@ -75,9 +75,9 @@ operation! {
 
 impl Run for PingSystem {
     type Params = NoArgs;
-    type Output = Ping;
+    type Output = AsSent<Ping>;
 
-    async fn call(client: &BazarrClient, _: NoArgs) -> Result<Ping> {
+    async fn call(client: &BazarrClient, _: NoArgs) -> Result<AsSent<Ping>> {
         Ok(client.system().ping().await?)
     }
 }
@@ -96,9 +96,9 @@ operation! {
 
 impl Run for ListSystemReleases {
     type Params = NoArgs;
-    type Output = Vec<SystemRelease>;
+    type Output = Vec<AsSent<SystemRelease>>;
 
-    async fn call(client: &BazarrClient, _: NoArgs) -> Result<Vec<SystemRelease>> {
+    async fn call(client: &BazarrClient, _: NoArgs) -> Result<Vec<AsSent<SystemRelease>>> {
         Ok(client.system().releases().await?)
     }
 }
@@ -117,9 +117,9 @@ operation! {
 
 impl Run for GetSystemBadges {
     type Params = NoArgs;
-    type Output = Badges;
+    type Output = AsSent<Badges>;
 
-    async fn call(client: &BazarrClient, _: NoArgs) -> Result<Badges> {
+    async fn call(client: &BazarrClient, _: NoArgs) -> Result<AsSent<Badges>> {
         Ok(client.system().badges().await?)
     }
 }
@@ -138,9 +138,9 @@ operation! {
 
 impl Run for ListSystemTasks {
     type Params = NoArgs;
-    type Output = Vec<SystemTask>;
+    type Output = Vec<AsSent<SystemTask>>;
 
-    async fn call(client: &BazarrClient, _: NoArgs) -> Result<Vec<SystemTask>> {
+    async fn call(client: &BazarrClient, _: NoArgs) -> Result<Vec<AsSent<SystemTask>>> {
         Ok(client.tasks().list().await?)
     }
 }
@@ -216,9 +216,12 @@ pub struct ListLogsParams {
 
 impl Run for ListSystemLogs {
     type Params = ListLogsParams;
-    type Output = Page<SystemLogEntry>;
+    type Output = Page<AsSent<SystemLogEntry>>;
 
-    async fn call(client: &BazarrClient, params: ListLogsParams) -> Result<Page<SystemLogEntry>> {
+    async fn call(
+        client: &BazarrClient,
+        params: ListLogsParams,
+    ) -> Result<Page<AsSent<SystemLogEntry>>> {
         // Bazarr has no server-side paging for this endpoint, so the whole log
         // is fetched and only the entries asked for are decoded.
         Ok(client.logs().list_window(params.paging).await?)
@@ -288,9 +291,9 @@ pub struct ListJobsParams {
 
 impl Run for ListSystemJobs {
     type Params = ListJobsParams;
-    type Output = Vec<SystemJob>;
+    type Output = Vec<AsSent<SystemJob>>;
 
-    async fn call(client: &BazarrClient, params: ListJobsParams) -> Result<Vec<SystemJob>> {
+    async fn call(client: &BazarrClient, params: ListJobsParams) -> Result<Vec<AsSent<SystemJob>>> {
         Ok(client.jobs().list(params.id, params.status).await?)
     }
 }
@@ -487,9 +490,9 @@ operation! {
 
 impl Run for ListSystemBackups {
     type Params = NoArgs;
-    type Output = Vec<Backup>;
+    type Output = Vec<AsSent<Backup>>;
 
-    async fn call(client: &BazarrClient, _: NoArgs) -> Result<Vec<Backup>> {
+    async fn call(client: &BazarrClient, _: NoArgs) -> Result<Vec<AsSent<Backup>>> {
         Ok(client.backups().list().await?)
     }
 }
@@ -583,9 +586,9 @@ operation! {
 
 impl Run for ListSystemAnnouncements {
     type Params = NoArgs;
-    type Output = Vec<Announcement>;
+    type Output = Vec<AsSent<Announcement>>;
 
-    async fn call(client: &BazarrClient, _: NoArgs) -> Result<Vec<Announcement>> {
+    async fn call(client: &BazarrClient, _: NoArgs) -> Result<Vec<AsSent<Announcement>>> {
         Ok(client.announcements().list().await?)
     }
 }
@@ -654,9 +657,9 @@ operation! {
 
 impl Run for TestSystemWebhook {
     type Params = NoArgs;
-    type Output = WebhookTestResult;
+    type Output = AsSent<WebhookTestResult>;
 
-    async fn call(client: &BazarrClient, _: NoArgs) -> Result<WebhookTestResult> {
+    async fn call(client: &BazarrClient, _: NoArgs) -> Result<AsSent<WebhookTestResult>> {
         Ok(client.webhooks().test().await?)
     }
 }
@@ -687,12 +690,12 @@ pub struct BrowseFilesystemParams {
 
 impl Run for BrowseSystemFilesystem {
     type Params = BrowseFilesystemParams;
-    type Output = Vec<DirectoryEntry>;
+    type Output = Vec<AsSent<DirectoryEntry>>;
 
     async fn call(
         client: &BazarrClient,
         params: BrowseFilesystemParams,
-    ) -> Result<Vec<DirectoryEntry>> {
+    ) -> Result<Vec<AsSent<DirectoryEntry>>> {
         let entries = client
             .filesystem()
             .browse(params.source, params.path.as_deref())
@@ -744,9 +747,12 @@ pub struct ListLanguagesParams {
 
 impl Run for ListLanguages {
     type Params = ListLanguagesParams;
-    type Output = Vec<Language>;
+    type Output = Vec<AsSent<Language>>;
 
-    async fn call(client: &BazarrClient, params: ListLanguagesParams) -> Result<Vec<Language>> {
+    async fn call(
+        client: &BazarrClient,
+        params: ListLanguagesParams,
+    ) -> Result<Vec<AsSent<Language>>> {
         let languages = if params.history {
             client.languages().in_history().await?
         } else {
@@ -785,8 +791,8 @@ pub use tool::{
 #[cfg(feature = "mcp")]
 mod tool {
     use bazarr_core::models::{
-        Announcement, Backup, FileBrowserSource, JobId, JobStatus, Language, Page, SystemJob,
-        SystemLogEntry, SystemRelease, SystemTask,
+        Announcement, AsSent, Backup, FileBrowserSource, JobId, JobStatus, Language, Page,
+        SystemJob, SystemLogEntry, SystemRelease, SystemTask,
     };
     use schemars::JsonSchema;
     use serde::{Deserialize, Serialize};
@@ -867,7 +873,7 @@ mod tool {
     impl McpOperation for ListSystemLogs {
         type Args = ListArgs;
         type Shape = ListArgs;
-        type Result = Items<Record<SystemLogEntry>>;
+        type Result = Items<Record<AsSent<SystemLogEntry>>>;
 
         fn params(args: ListArgs) -> Result<(ListLogsParams, ListArgs)> {
             let params = ListLogsParams {
@@ -876,7 +882,7 @@ mod tool {
             Ok((params, args))
         }
 
-        fn result(page: Page<SystemLogEntry>, args: ListArgs) -> Self::Result {
+        fn result(page: Page<AsSent<SystemLogEntry>>, args: ListArgs) -> Self::Result {
             args.window().page(page).records(args.verbose)
         }
     }
@@ -982,7 +988,7 @@ mod tool {
     impl McpOperation for ListSystemJobs {
         type Args = ListJobsToolArgs;
         type Shape = (Window, bool);
-        type Result = Items<Record<SystemJob>>;
+        type Result = Items<Record<AsSent<SystemJob>>>;
 
         fn params(args: ListJobsToolArgs) -> Result<(ListJobsParams, (Window, bool))> {
             let window = Window::new(args.page, args.page_size);
@@ -993,7 +999,7 @@ mod tool {
             Ok((params, (window, args.verbose)))
         }
 
-        fn result(jobs: Vec<SystemJob>, (window, verbose): (Window, bool)) -> Self::Result {
+        fn result(jobs: Vec<AsSent<SystemJob>>, (window, verbose): (Window, bool)) -> Self::Result {
             window.slice(jobs).records(verbose)
         }
     }
@@ -1051,7 +1057,7 @@ mod tool {
     impl McpOperation for BrowseSystemFilesystem {
         type Args = BrowseFilesystemToolArgs;
         type Shape = Window;
-        type Result = Items<bazarr_core::models::DirectoryEntry>;
+        type Result = Items<AsSent<bazarr_core::models::DirectoryEntry>>;
 
         fn params(args: BrowseFilesystemToolArgs) -> Result<(BrowseFilesystemParams, Window)> {
             let window = Window::new(args.page, args.page_size);
@@ -1063,7 +1069,7 @@ mod tool {
         }
 
         fn result(
-            entries: Vec<bazarr_core::models::DirectoryEntry>,
+            entries: Vec<AsSent<bazarr_core::models::DirectoryEntry>>,
             window: Window,
         ) -> Self::Result {
             window.slice(entries)
@@ -1093,7 +1099,7 @@ mod tool {
     impl McpOperation for ListLanguages {
         type Args = ListLanguagesToolArgs;
         type Shape = (Window, bool);
-        type Result = Items<Record<Language>>;
+        type Result = Items<Record<AsSent<Language>>>;
 
         fn params(args: ListLanguagesToolArgs) -> Result<(ListLanguagesParams, (Window, bool))> {
             let window = Window::new(args.page, args.page_size);
@@ -1103,7 +1109,10 @@ mod tool {
             Ok((params, (window, args.verbose)))
         }
 
-        fn result(languages: Vec<Language>, (window, verbose): (Window, bool)) -> Self::Result {
+        fn result(
+            languages: Vec<AsSent<Language>>,
+            (window, verbose): (Window, bool),
+        ) -> Self::Result {
             window.slice(languages).records(verbose)
         }
     }

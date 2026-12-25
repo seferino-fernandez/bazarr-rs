@@ -2,7 +2,9 @@
 //! list`.
 
 use bazarr_catalog::ops::history::{self, HistoryPage, HistoryStatsParams, ListHistoryParams};
-use bazarr_core::models::{EpisodeHistoryEntry, HistoryAction, HistoryStats, MovieHistoryEntry};
+use bazarr_core::models::{
+    AsSent, EpisodeHistoryEntry, HistoryAction, HistoryStats, MovieHistoryEntry,
+};
 
 use super::View;
 use crate::output::Outcome;
@@ -30,19 +32,19 @@ const MOVIE_HEADERS: [&str; 8] = [
     "Blacklisted",
 ];
 
-const EPISODE_VIEW: ListView<[EpisodeHistoryEntry], 9> = ListView {
+const EPISODE_VIEW: ListView<[AsSent<EpisodeHistoryEntry>], 9> = ListView {
     headers: EPISODE_HEADERS,
     rows: episode_rows,
     empty: "No episode history.",
 };
-const MOVIE_VIEW: ListView<[MovieHistoryEntry], 8> = ListView {
+const MOVIE_VIEW: ListView<[AsSent<MovieHistoryEntry>], 8> = ListView {
     headers: MOVIE_HEADERS,
     rows: movie_rows,
     empty: "No movie history.",
 };
 
 impl View for history::GetHistoryStats {
-    fn outcome(output: HistoryStats, _params: &HistoryStatsParams) -> Outcome {
+    fn outcome(output: AsSent<HistoryStats>, _params: &HistoryStatsParams) -> Outcome {
         Outcome::HistoryStats(output)
     }
 }
@@ -63,7 +65,7 @@ impl View for history::ListHistory {
     }
 }
 
-fn episode_rows(items: &[EpisodeHistoryEntry]) -> Vec<[String; 9]> {
+fn episode_rows(items: &[AsSent<EpisodeHistoryEntry>]) -> Vec<[String; 9]> {
     items
         .iter()
         .map(|e| {
@@ -89,7 +91,7 @@ fn episode_rows(items: &[EpisodeHistoryEntry]) -> Vec<[String; 9]> {
         .collect()
 }
 
-fn movie_rows(items: &[MovieHistoryEntry]) -> Vec<[String; 8]> {
+fn movie_rows(items: &[AsSent<MovieHistoryEntry>]) -> Vec<[String; 8]> {
     items
         .iter()
         .map(|m| {
@@ -112,7 +114,7 @@ pub(crate) mod tests {
     use bazarr_core::models::{HistoryAction, SubtitleLanguage};
 
     use super::*;
-    use crate::test_support::bare;
+    use crate::test_support::{bare, sent};
     use serde_json::json;
 
     fn en() -> SubtitleLanguage {
@@ -122,8 +124,8 @@ pub(crate) mod tests {
         }
     }
 
-    fn episodes() -> Vec<EpisodeHistoryEntry> {
-        vec![
+    fn episodes() -> Vec<AsSent<EpisodeHistoryEntry>> {
+        sent(&[
             EpisodeHistoryEntry {
                 action: Some(HistoryAction::Download),
                 parsed_timestamp: Some("2026-10-19 10:00:00".to_string()),
@@ -142,11 +144,11 @@ pub(crate) mod tests {
                 blacklisted: Some(true),
                 ..bare::<EpisodeHistoryEntry>(json!({ "sonarrSeriesId": 1, "sonarrEpisodeId": 1 }))
             },
-        ]
+        ])
     }
 
-    fn movies() -> Vec<MovieHistoryEntry> {
-        vec![
+    fn movies() -> Vec<AsSent<MovieHistoryEntry>> {
+        sent(&[
             MovieHistoryEntry {
                 action: Some(HistoryAction::Download),
                 timestamp: Some("2 days ago".to_string()),
@@ -161,7 +163,7 @@ pub(crate) mod tests {
                 action: Some(HistoryAction::Delete),
                 ..bare::<MovieHistoryEntry>(json!({ "radarrId": 1 }))
             },
-        ]
+        ])
     }
 
     #[test]

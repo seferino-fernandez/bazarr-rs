@@ -2,7 +2,7 @@ use super::build;
 use crate::Result;
 use crate::client::Subtitles;
 use crate::models::{
-    GuessitInfo, SubtitleCue, SubtitleCueWindow, SubtitleDeleteOptions, SubtitleModOptions,
+    AsSent, GuessitInfo, SubtitleCue, SubtitleCueWindow, SubtitleDeleteOptions, SubtitleModOptions,
     SubtitleSyncOptions, SubtitleTracks, SubtitleTranslateOptions, SubtitleUpload, TranslateSource,
 };
 use crate::models::{MediaRef, MediaTarget, SubtitleFlags};
@@ -256,7 +256,7 @@ impl Subtitles<'_> {
         self,
         subtitles_path: &str,
         media: Option<MediaRef>,
-    ) -> Result<SubtitleTracks> {
+    ) -> Result<AsSent<SubtitleTracks>> {
         self.client
             .send(build::subtitles_tracks(subtitles_path, media))
             .await
@@ -282,7 +282,7 @@ impl Subtitles<'_> {
     pub async fn info(
         self,
         filenames: impl IntoIterator<Item: AsRef<str>>,
-    ) -> Result<Vec<GuessitInfo>> {
+    ) -> Result<Vec<AsSent<GuessitInfo>>> {
         self.client.send(build::subtitles_info(filenames)).await
     }
 
@@ -303,7 +303,7 @@ impl Subtitles<'_> {
     ///
     /// This method is cancel safe. Dropping the future aborts the in-flight HTTP request with no
     /// server-side effect.
-    pub async fn contents(self, subtitle_path: &str) -> Result<Vec<SubtitleCue>> {
+    pub async fn contents(self, subtitle_path: &str) -> Result<Vec<AsSent<SubtitleCue>>> {
         self.client
             .send(build::subtitles_contents(subtitle_path))
             .await

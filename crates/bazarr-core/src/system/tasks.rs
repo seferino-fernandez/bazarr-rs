@@ -1,5 +1,6 @@
 use crate::Result;
 use crate::client::Tasks;
+use crate::models::AsSent;
 use serde::Deserialize;
 use serde::Serialize;
 
@@ -41,7 +42,7 @@ impl Tasks<'_> {
     ///
     /// This method is cancel safe. Dropping the future aborts the in-flight HTTP request with no
     /// server-side effect.
-    pub async fn list(self) -> Result<Vec<SystemTask>> {
+    pub async fn list(self) -> Result<Vec<AsSent<SystemTask>>> {
         self.client.send(build::system_tasks()).await
     }
 
@@ -76,11 +77,11 @@ impl Tasks<'_> {
 /// without a server.
 pub(crate) mod build {
     use crate::call::Call;
-    use crate::models::SystemTask;
+    use crate::models::{AsSent, SystemTask};
     use crate::wire::Query;
     use reqwest::Method;
 
-    pub(crate) fn system_tasks() -> Call<Vec<SystemTask>> {
+    pub(crate) fn system_tasks() -> Call<Vec<AsSent<SystemTask>>> {
         Call::envelope(Method::GET, &["api", "system", "tasks"])
     }
 

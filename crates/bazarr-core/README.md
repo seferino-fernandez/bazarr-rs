@@ -19,6 +19,9 @@ Protocol server.
   An unknown key in the file is an error. `Config::load_with_extension` also
   accepts the tables a caller names and hands them over from the same file
   read. The API key is a `secrecy::SecretString`.
+- Typed records that keep the JSON Bazarr sent: `AsSent<T>` dereferences to the
+  model `T` and serializes to that JSON, with the nulls, zero ids and unknown
+  fields the model does not hold.
 - Typed error model (`Error`) covering transport failures, unreadable or
   undecodable response bodies, API errors, and rate limiting (HTTP 429).
 - Hand-written endpoint methods on resource handles covering system

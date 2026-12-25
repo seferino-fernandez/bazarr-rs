@@ -6,6 +6,7 @@ expression: "capture(&name, &run)"
   {
     "profileId": 1,
     "name": "English",
+    "cutoff": null,
     "items": [
       {
         "id": 1,
@@ -17,7 +18,9 @@ expression: "capture(&name, &run)"
       }
     ],
     "mustContain": [],
-    "mustNotContain": []
+    "mustNotContain": [],
+    "originalFormat": null,
+    "tag": null
   }
 ]
 ␄

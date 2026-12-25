@@ -1,13 +1,27 @@
 ---
 source: crates/bazarr-core/tests/it/goldens.rs
-expression: written
+expression: typed.first().unwrap()
 ---
-{
-  "announcements": 0,
-  "episodes": 3,
-  "movies": 1,
-  "providers": 0,
-  "radarr_signalr": "DOWN",
-  "sonarr_signalr": "LIVE",
-  "status": 2
+Badges {
+    episodes: Some(
+        3,
+    ),
+    movies: Some(
+        1,
+    ),
+    providers: Some(
+        0,
+    ),
+    status: Some(
+        2,
+    ),
+    sonarr_signalr: Some(
+        "LIVE",
+    ),
+    radarr_signalr: Some(
+        "DOWN",
+    ),
+    announcements: Some(
+        0,
+    ),
 }

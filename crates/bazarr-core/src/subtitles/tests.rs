@@ -309,10 +309,6 @@ fn decodes_subtitle_cues_with_nested_times() {
     assert_eq!(cues[0].end.as_ref().unwrap().microseconds, Some(500_000));
 }
 
-fn cues_json(cues: &[SubtitleCue]) -> serde_json::Value {
-    serde_json::to_value(cues).unwrap()
-}
-
 #[test]
 fn cue_window_keeps_the_same_cues_as_slicing_the_whole_file() {
     let all = decode(
@@ -334,13 +330,9 @@ fn cue_window_keeps_the_same_cues_as_slicing_the_whole_file() {
             &build::subtitles_contents_window("/tv/ep.en.srt", start, length),
             "subtitles_contents_many",
         );
-        let expected: Vec<SubtitleCue> = all.iter().skip(start).take(length).cloned().collect();
+        let expected: Vec<_> = all.iter().skip(start).take(length).cloned().collect();
         assert_eq!(window.total, 7, "start {start}, length {length}");
-        assert_eq!(
-            cues_json(&window.cues),
-            cues_json(&expected),
-            "start {start}, length {length}"
-        );
+        assert_eq!(window.cues, expected, "start {start}, length {length}");
     }
 }
 

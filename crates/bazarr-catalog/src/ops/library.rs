@@ -7,9 +7,9 @@
 
 use bazarr_core::BazarrClient;
 use bazarr_core::models::{
-    Episode, EpisodeId, EpisodeSelector, LanguageProfile, LibraryKind, LibraryQuery, LibraryRef,
-    LibrarySearchResult, LibrarySort, MediaKind, Movie, MovieId, MovieSort, Page, Paging,
-    ProfileFilter, ProfileId, Series, SeriesId, SeriesSort, SortOrder, TargetedAction,
+    AsSent, Episode, EpisodeId, EpisodeSelector, LanguageProfile, LibraryKind, LibraryQuery,
+    LibraryRef, LibrarySearchResult, LibrarySort, MediaKind, Movie, MovieId, MovieSort, Page,
+    Paging, ProfileFilter, ProfileId, Series, SeriesId, SeriesSort, SortOrder, Tag, TargetedAction,
     WantedEpisode, WantedMovie,
 };
 use serde::{Deserialize, Serialize};
@@ -378,13 +378,13 @@ pub enum LibraryPage {
     Series {
         /// The page.
         #[serde(flatten)]
-        page: Page<Series>,
+        page: Page<AsSent<Series>>,
     },
     /// A page of movies.
     Movie {
         /// The page.
         #[serde(flatten)]
-        page: Page<Movie>,
+        page: Page<AsSent<Movie>>,
     },
 }
 
@@ -481,9 +481,12 @@ pub struct ListEpisodesParams {
 
 impl Run for ListEpisodes {
     type Params = ListEpisodesParams;
-    type Output = Vec<Episode>;
+    type Output = Vec<AsSent<Episode>>;
 
-    async fn call(client: &BazarrClient, params: ListEpisodesParams) -> Result<Vec<Episode>> {
+    async fn call(
+        client: &BazarrClient,
+        params: ListEpisodesParams,
+    ) -> Result<Vec<AsSent<Episode>>> {
         Ok(client.episodes().list(&params.selector).await?)
     }
 }
@@ -528,9 +531,9 @@ operation! {
 
 impl Run for ListTags {
     type Params = LibraryKindParams;
-    type Output = Vec<String>;
+    type Output = Vec<AsSent<Tag>>;
 
-    async fn call(client: &BazarrClient, params: LibraryKindParams) -> Result<Vec<String>> {
+    async fn call(client: &BazarrClient, params: LibraryKindParams) -> Result<Vec<AsSent<Tag>>> {
         Ok(client.library().tags(params.media_type).await?)
     }
 }
@@ -574,12 +577,12 @@ pub struct SearchLibraryParams {
 
 impl Run for SearchLibrary {
     type Params = SearchLibraryParams;
-    type Output = Vec<LibrarySearchResult>;
+    type Output = Vec<AsSent<LibrarySearchResult>>;
 
     async fn call(
         client: &BazarrClient,
         params: SearchLibraryParams,
-    ) -> Result<Vec<LibrarySearchResult>> {
+    ) -> Result<Vec<AsSent<LibrarySearchResult>>> {
         Ok(client.system().search(&params.query).await?)
     }
 }
@@ -614,9 +617,9 @@ operation! {
 
 impl Run for ListLanguageProfiles {
     type Params = NoArgs;
-    type Output = Vec<LanguageProfile>;
+    type Output = Vec<AsSent<LanguageProfile>>;
 
-    async fn call(client: &BazarrClient, _: NoArgs) -> Result<Vec<LanguageProfile>> {
+    async fn call(client: &BazarrClient, _: NoArgs) -> Result<Vec<AsSent<LanguageProfile>>> {
         Ok(client.languages().profiles().await?)
     }
 }
@@ -926,13 +929,13 @@ pub enum WantedPage {
     Episode {
         /// The page.
         #[serde(flatten)]
-        page: Page<WantedEpisode>,
+        page: Page<AsSent<WantedEpisode>>,
     },
     /// Wanted movies.
     Movie {
         /// The page.
         #[serde(flatten)]
-        page: Page<WantedMovie>,
+        page: Page<AsSent<WantedMovie>>,
     },
 }
 
@@ -1048,9 +1051,9 @@ pub use tool::{
 #[cfg(feature = "mcp")]
 mod tool {
     use bazarr_core::models::{
-        Episode, EpisodeId, EpisodeSelector, LanguageProfile, LibraryKind, LibrarySearchResult,
-        MediaKind, Movie, MovieId, ProfileId, Series, SeriesId, SortOrder, SubtitleLanguage,
-        WantedEpisode, WantedMovie,
+        AsSent, Episode, EpisodeId, EpisodeSelector, LanguageProfile, LibraryKind,
+        LibrarySearchResult, MediaKind, Movie, MovieId, ProfileId, Series, SeriesId, SortOrder,
+        SubtitleLanguage, Tag, WantedEpisode, WantedMovie,
     };
     use schemars::JsonSchema;
     use serde::{Deserialize, Serialize};
@@ -1127,13 +1130,13 @@ mod tool {
         Series {
             /// The page.
             #[serde(flatten)]
-            page: Items<Record<Series>>,
+            page: Items<Record<AsSent<Series>>>,
         },
         /// A page of movies.
         Movie {
             /// The page.
             #[serde(flatten)]
-            page: Items<Record<Movie>>,
+            page: Items<Record<AsSent<Movie>>>,
         },
     }
 
@@ -1189,6 +1192,7 @@ mod tool {
         pub monitored: Option<bool>,
         /// Language profile id.
         #[serde(rename = "profileId")]
+        #[schemars(with = "Option<i64>")]
         pub profile_id: Option<ProfileId>,
         /// Episodes missing subtitles.
         #[serde(rename = "episodeMissingCount")]
@@ -1225,6 +1229,7 @@ mod tool {
         pub monitored: Option<bool>,
         /// Language profile id.
         #[serde(rename = "profileId")]
+        #[schemars(with = "Option<i64>")]
         pub profile_id: Option<ProfileId>,
         /// Subtitle languages the movie misses.
         pub missing_subtitles: Option<Vec<SubtitleLanguage>>,
@@ -1271,7 +1276,7 @@ mod tool {
     impl McpOperation for ListEpisodes {
         type Args = ListEpisodesToolArgs;
         type Shape = (Window, bool);
-        type Result = Items<Record<Episode>>;
+        type Result = Items<Record<AsSent<Episode>>>;
 
         fn params(args: ListEpisodesToolArgs) -> Result<(ListEpisodesParams, (Window, bool))> {
             let window = Window::new(args.page, args.page_size);
@@ -1282,7 +1287,10 @@ mod tool {
             Ok((ListEpisodesParams { selector }, (window, args.verbose)))
         }
 
-        fn result(episodes: Vec<Episode>, (window, verbose): (Window, bool)) -> Self::Result {
+        fn result(
+            episodes: Vec<AsSent<Episode>>,
+            (window, verbose): (Window, bool),
+        ) -> Self::Result {
             window.slice(episodes).records(verbose)
         }
     }
@@ -1296,6 +1304,7 @@ mod tool {
         pub sonarr_episode_id: EpisodeId,
         /// Sonarr series id.
         #[serde(rename = "sonarrSeriesId")]
+        #[schemars(with = "Option<i64>")]
         pub sonarr_series_id: Option<SeriesId>,
         /// Season number.
         pub season: Option<i32>,
@@ -1342,7 +1351,7 @@ mod tool {
     impl McpOperation for ListTags {
         type Args = ListTagsToolArgs;
         type Shape = Window;
-        type Result = Items<String>;
+        type Result = Items<AsSent<Tag>>;
 
         fn params(args: ListTagsToolArgs) -> Result<(LibraryKindParams, Window)> {
             let params = LibraryKindParams {
@@ -1351,7 +1360,7 @@ mod tool {
             Ok((params, Window::new(args.page, args.page_size)))
         }
 
-        fn result(tags: Vec<String>, window: Window) -> Items<String> {
+        fn result(tags: Vec<AsSent<Tag>>, window: Window) -> Items<AsSent<Tag>> {
             window.slice(tags)
         }
     }
@@ -1377,7 +1386,7 @@ mod tool {
     impl McpOperation for SearchLibrary {
         type Args = SearchLibraryToolArgs;
         type Shape = (Window, bool);
-        type Result = Items<Record<LibrarySearchResult>>;
+        type Result = Items<Record<AsSent<LibrarySearchResult>>>;
 
         fn params(args: SearchLibraryToolArgs) -> Result<(SearchLibraryParams, (Window, bool))> {
             let window = Window::new(args.page, args.page_size);
@@ -1386,7 +1395,7 @@ mod tool {
         }
 
         fn result(
-            results: Vec<LibrarySearchResult>,
+            results: Vec<AsSent<LibrarySearchResult>>,
             (window, verbose): (Window, bool),
         ) -> Self::Result {
             window.slice(results).records(verbose)
@@ -1403,9 +1412,11 @@ mod tool {
         pub year: Option<String>,
         /// Sonarr series id, for a series.
         #[serde(rename = "sonarrSeriesId")]
+        #[schemars(with = "Option<i64>")]
         pub sonarr_series_id: Option<SeriesId>,
         /// Radarr movie id, for a movie.
         #[serde(rename = "radarrId")]
+        #[schemars(with = "Option<i64>")]
         pub radarr_id: Option<MovieId>,
     }
 
@@ -1479,13 +1490,13 @@ mod tool {
         Episode {
             /// The page.
             #[serde(flatten)]
-            page: Items<Record<WantedEpisode>>,
+            page: Items<Record<AsSent<WantedEpisode>>>,
         },
         /// Wanted movies.
         Movie {
             /// The page.
             #[serde(flatten)]
-            page: Items<Record<WantedMovie>>,
+            page: Items<Record<AsSent<WantedMovie>>>,
         },
     }
 
@@ -1526,6 +1537,7 @@ mod tool {
         pub sonarr_episode_id: EpisodeId,
         /// Sonarr series id.
         #[serde(rename = "sonarrSeriesId")]
+        #[schemars(with = "Option<i64>")]
         pub sonarr_series_id: Option<SeriesId>,
         /// Series title.
         #[serde(rename = "seriesTitle")]

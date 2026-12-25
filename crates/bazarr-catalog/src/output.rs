@@ -1,6 +1,6 @@
 //! The output shape of the subtitle cue window.
 
-use bazarr_core::models::{SubtitleCue, SubtitleCueWindow};
+use bazarr_core::models::{AsSent, SubtitleCue, SubtitleCueWindow};
 use serde::Serialize;
 
 /// One window of a subtitle file's cues.
@@ -8,7 +8,7 @@ use serde::Serialize;
 #[cfg_attr(feature = "mcp", derive(schemars::JsonSchema))]
 pub struct SubtitleCuesPage {
     /// Cues in this window, in file order.
-    pub cues: Vec<SubtitleCue>,
+    pub cues: Vec<AsSent<SubtitleCue>>,
     /// 0-based offset of the first cue in this window.
     pub start: usize,
     /// Number of cues in this window.
@@ -30,15 +30,16 @@ impl SubtitleCuesPage {
     ///
     /// ```
     /// use bazarr_catalog::SubtitleCuesPage;
-    /// use bazarr_core::models::{SubtitleCue, SubtitleCueWindow};
+    /// use bazarr_core::models::SubtitleCueWindow;
     ///
     /// let window = SubtitleCueWindow {
-    ///     cues: vec![SubtitleCue::default(), SubtitleCue::default()],
+    ///     cues: serde_json::from_str(r#"[{"index":1},{"index":2}]"#)?,
     ///     total: 5,
     /// };
     /// let page = SubtitleCuesPage::new(window, 0);
     /// assert_eq!(page.count, 2);
     /// assert_eq!(page.next_start, Some(2));
+    /// # Ok::<(), serde_json::Error>(())
     /// ```
     pub fn new(window: SubtitleCueWindow, start: usize) -> Self {
         let SubtitleCueWindow { cues, total } = window;
@@ -56,7 +57,8 @@ impl SubtitleCuesPage {
 
 #[cfg(test)]
 mod tests {
-    use bazarr_core::models::{SubtitleCue, SubtitleCueWindow};
+    use bazarr_core::models::SubtitleCueWindow;
+    use serde_json::json;
 
     use super::SubtitleCuesPage;
 
@@ -64,10 +66,7 @@ mod tests {
     fn window(first: i64, last: i64, total: usize) -> SubtitleCueWindow {
         SubtitleCueWindow {
             cues: (first..=last)
-                .map(|index| SubtitleCue {
-                    index: Some(index),
-                    ..SubtitleCue::default()
-                })
+                .map(|index| serde_json::from_value(json!({ "index": index })).unwrap())
                 .collect(),
             total,
         }

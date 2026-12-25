@@ -7,12 +7,12 @@ use serde::Serialize;
 use std::fmt;
 use std::str::FromStr;
 
-/// Deserializes one entry of the `GET /api/series/tags` and
-/// `GET /api/movies/tags` payloads, `{"tag": "..."}`.
-#[derive(Debug, Deserialize)]
-pub(crate) struct Tag {
+/// Describes one tag in use on series or on movies.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct Tag {
     /// Names the tag.
-    pub(crate) tag: String,
+    pub tag: String,
 }
 
 // Shared nested models. Bazarr marshals mixed field casing within one object
@@ -106,7 +106,7 @@ pub struct Series {
     pub monitored: Option<bool>,
     /// Identifies the [`LanguageProfile`] assigned to the series.
     #[serde(rename = "profileId", default, with = "crate::id::zero_as_none")]
-    #[cfg_attr(feature = "schema", schemars(with = "Option<ProfileId>"))]
+    #[cfg_attr(feature = "schema", schemars(with = "Option<i64>"))]
     pub profile_id: Option<ProfileId>,
     /// Classifies the series as `standard`, `anime`, or `daily`.
     #[serde(rename = "seriesType")]
@@ -151,7 +151,7 @@ pub struct Episode {
     pub sonarr_episode_id: EpisodeId,
     /// Identifies the corresponding Sonarr series.
     #[serde(rename = "sonarrSeriesId", default, with = "crate::id::zero_as_none")]
-    #[cfg_attr(feature = "schema", schemars(with = "Option<SeriesId>"))]
+    #[cfg_attr(feature = "schema", schemars(with = "Option<i64>"))]
     pub sonarr_series_id: Option<SeriesId>,
     /// Lists [`Subtitle`] tracks already present for the episode.
     pub subtitles: Option<Vec<Subtitle>>,
@@ -192,7 +192,7 @@ pub struct Movie {
     pub monitored: Option<bool>,
     /// Identifies the [`LanguageProfile`] assigned to the movie.
     #[serde(rename = "profileId", default, with = "crate::id::zero_as_none")]
-    #[cfg_attr(feature = "schema", schemars(with = "Option<ProfileId>"))]
+    #[cfg_attr(feature = "schema", schemars(with = "Option<i64>"))]
     pub profile_id: Option<ProfileId>,
     /// Identifies the corresponding Radarr movie.
     #[serde(rename = "radarrId")]
@@ -609,7 +609,7 @@ pub struct WantedEpisode {
     pub sonarr_episode_id: EpisodeId,
     /// Identifies the corresponding Sonarr series.
     #[serde(rename = "sonarrSeriesId", default, with = "crate::id::zero_as_none")]
-    #[cfg_attr(feature = "schema", schemars(with = "Option<SeriesId>"))]
+    #[cfg_attr(feature = "schema", schemars(with = "Option<i64>"))]
     pub sonarr_series_id: Option<SeriesId>,
     /// Lists tags applied to the parent series.
     pub tags: Option<Vec<String>>,
@@ -721,6 +721,7 @@ pub struct LanguageProfile {
         default,
         deserialize_with = "deserialize_optional_flexible_bool"
     )]
+    #[cfg_attr(feature = "schema", schemars(with = "serde_json::Value"))]
     pub original_format: Option<bool>,
     /// Restricts the profile to series or movies with a matching tag.
     pub tag: Option<String>,

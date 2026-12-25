@@ -313,7 +313,7 @@ async fn episodes_history_list_prints_empty_message() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn episodes_history_list_prints_json_with_action_code_and_label() {
+async fn episodes_history_list_prints_json_with_the_action_code() {
     let bazarr = MemoryBazarr::with_response(
         Method::GET,
         "/api/episodes/history",
@@ -324,10 +324,7 @@ async fn episodes_history_list_prints_json_with_action_code_and_label() {
         .await
         .json();
     assert_eq!(parsed["total"], 137);
-    assert_eq!(
-        parsed["data"][0]["action"],
-        json!({"code": 1, "label": "Download"})
-    );
+    assert_eq!(parsed["data"][0]["action"], 1);
     assert_eq!(parsed["data"][0]["sonarrEpisodeId"], 42);
     assert_eq!(parsed["data"][0]["subs_id"], "abc");
     assert_eq!(parsed["data"][0]["subtitles_path"], "/tv/bb/s01e01.en.srt");
@@ -407,7 +404,7 @@ async fn movies_history_list_prints_empty_message() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn movies_history_list_prints_json_with_action_code_and_label() {
+async fn movies_history_list_prints_json_with_the_action_code() {
     let bazarr = MemoryBazarr::with_response(
         Method::GET,
         "/api/movies/history",
@@ -418,10 +415,7 @@ async fn movies_history_list_prints_json_with_action_code_and_label() {
         .await
         .json();
     assert_eq!(parsed["total"], 3);
-    assert_eq!(
-        parsed["data"][0]["action"],
-        json!({"code": 4, "label": "Upload"})
-    );
+    assert_eq!(parsed["data"][0]["action"], 4);
     assert_eq!(parsed["data"][0]["radarrId"], 7);
     assert_eq!(parsed["data"][0]["language"]["code2"], "en");
     assert_eq!(

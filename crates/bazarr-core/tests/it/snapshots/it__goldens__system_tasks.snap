@@ -1,14 +1,24 @@
 ---
 source: crates/bazarr-core/tests/it/goldens.rs
-expression: written
+expression: typed.first().unwrap()
 ---
 [
-  {
-    "interval": "every 1 hour",
-    "job_id": "update_series",
-    "job_running": false,
-    "name": "Update Series list from Sonarr",
-    "next_run_in": "in 42 minutes",
-    "next_run_time": "17:00"
-  }
+    SystemTask {
+        interval: Some(
+            "every 1 hour",
+        ),
+        job_id: "update_series",
+        job_running: Some(
+            false,
+        ),
+        name: Some(
+            "Update Series list from Sonarr",
+        ),
+        next_run_in: Some(
+            "in 42 minutes",
+        ),
+        next_run_time: Some(
+            "17:00",
+        ),
+    },
 ]

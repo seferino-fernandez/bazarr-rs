@@ -7,12 +7,12 @@
 use crate::call::Call;
 use crate::wire::Query;
 use crate::{
-    models::MediaRef, models::MediaTarget, models::ProviderGrabOptions,
+    models::AsSent, models::MediaRef, models::MediaTarget, models::ProviderGrabOptions,
     models::ProviderSearchResult, models::ProviderStatus, models::ProviderSubtitle,
 };
 use reqwest::Method;
 
-pub(crate) fn providers_search(media: MediaRef) -> Call<Vec<ProviderSearchResult>> {
+pub(crate) fn providers_search(media: MediaRef) -> Call<Vec<AsSent<ProviderSearchResult>>> {
     let mut q = Query::new();
     let path = match media {
         MediaRef::Episode(episode_id) => {
@@ -43,11 +43,11 @@ pub(crate) fn providers_grab(
     Call::empty(Method::POST, target.providers_path()).query(q)
 }
 
-pub(crate) fn providers_status() -> Call<Vec<ProviderStatus>> {
+pub(crate) fn providers_status() -> Call<Vec<AsSent<ProviderStatus>>> {
     Call::envelope(Method::GET, &["api", "providers"])
 }
 
-pub(crate) fn providers_in_history() -> Call<Vec<ProviderStatus>> {
+pub(crate) fn providers_in_history() -> Call<Vec<AsSent<ProviderStatus>>> {
     let mut q = Query::new();
     q.lower_bool("history", true);
     Call::envelope(Method::GET, &["api", "providers"]).query(q)

@@ -1,12 +1,14 @@
-use bazarr_core::models::{SystemHealthIssue, SystemRelease, SystemStatus};
+use bazarr_core::models::{AsSent, SystemHealthIssue, SystemRelease, SystemStatus};
+
+use crate::test_support::sent;
 
 use super::info::{
     health_rows, release_rows, render_badges_detail, render_status_detail, signalr_label,
     status_csv,
 };
 
-fn issues() -> Vec<SystemHealthIssue> {
-    vec![
+fn issues() -> Vec<AsSent<SystemHealthIssue>> {
+    sent(&[
         SystemHealthIssue {
             object: Some("/tv/Show".to_string()),
             issue: Some("not accessible".to_string()),
@@ -15,17 +17,17 @@ fn issues() -> Vec<SystemHealthIssue> {
             object: Some(String::new()),
             issue: Some(String::new()),
         },
-    ]
+    ])
 }
 
-fn releases() -> Vec<SystemRelease> {
-    vec![SystemRelease {
+fn releases() -> Vec<AsSent<SystemRelease>> {
+    sent(&[SystemRelease {
         body: Some(Vec::new()),
         name: Some("v1.6.0".to_string()),
         date: Some(String::new()),
         prerelease: Some(true),
         current: Some(false),
-    }]
+    }])
 }
 
 fn sample() -> SystemStatus {
@@ -121,10 +123,10 @@ fn csv_output_preserved_headers_raw_epoch_and_unknown() {
 
 #[test]
 fn health_rows_map_object_and_issue() {
-    let issues = vec![SystemHealthIssue {
+    let issues: Vec<AsSent<SystemHealthIssue>> = sent(&[SystemHealthIssue {
         object: Some("/tv/Show".to_string()),
         issue: Some("not accessible".to_string()),
-    }];
+    }]);
     let rows = health_rows(&issues);
     assert_eq!(
         rows,
@@ -134,13 +136,13 @@ fn health_rows_map_object_and_issue() {
 
 #[test]
 fn release_rows_render_flags_as_yes_no() {
-    let releases = vec![SystemRelease {
+    let releases: Vec<AsSent<SystemRelease>> = sent(&[SystemRelease {
         body: Some(vec!["note".to_string()]),
         name: Some("v1.6.0".to_string()),
         date: Some("2026-01-15".to_string()),
         prerelease: Some(false),
         current: Some(true),
-    }];
+    }]);
     let rows = release_rows(&releases);
     assert_eq!(
         rows,

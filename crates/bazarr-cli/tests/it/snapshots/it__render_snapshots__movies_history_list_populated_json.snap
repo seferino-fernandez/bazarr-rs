@@ -5,10 +5,7 @@ expression: "capture(&name, &run)"
 {
   "data": [
     {
-      "action": {
-        "code": 4,
-        "label": "Upload"
-      },
+      "action": 4,
       "title": "Inception",
       "radarrId": 7,
       "monitored": true,

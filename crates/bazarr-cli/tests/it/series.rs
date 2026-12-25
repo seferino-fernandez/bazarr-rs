@@ -272,11 +272,11 @@ async fn series_tags_list_prints_tag_table() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn series_tags_list_prints_json_names() {
+async fn series_tags_list_prints_json() {
     let bazarr =
         MemoryBazarr::with_response(Method::GET, "/api/series/tags", Canned::ok(fixtures::TAGS));
     let parsed = bazarr.run("json", &["series", "tags", "list"]).await.json();
-    assert_eq!(parsed, json!(["4k", "anime"]));
+    assert_eq!(parsed, json!([{"tag": "4k"}, {"tag": "anime"}]));
     assert_eq!(
         bazarr.single_request(),
         request_of(async |c| { c.library().tags(LibraryKind::Series).await }).await

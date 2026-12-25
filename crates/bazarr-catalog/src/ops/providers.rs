@@ -2,7 +2,7 @@
 
 use bazarr_core::BazarrClient;
 use bazarr_core::models::{
-    MediaId, MediaKind, MediaRef, MediaTarget, ProviderGrabOptions, ProviderSearchResult,
+    AsSent, MediaId, MediaKind, MediaRef, MediaTarget, ProviderGrabOptions, ProviderSearchResult,
     ProviderStatus, ProviderSubtitle, SeriesId, SubtitleFlags,
 };
 use serde::Deserialize;
@@ -39,12 +39,12 @@ pub struct SearchSubtitleParams {
 
 impl Run for SearchSubtitles {
     type Params = SearchSubtitleParams;
-    type Output = Vec<ProviderSearchResult>;
+    type Output = Vec<AsSent<ProviderSearchResult>>;
 
     async fn call(
         client: &BazarrClient,
         params: SearchSubtitleParams,
-    ) -> Result<Vec<ProviderSearchResult>> {
+    ) -> Result<Vec<AsSent<ProviderSearchResult>>> {
         let media = MediaRef::from((params.media_type, params.id));
         Ok(client.providers().search(media).await?)
     }
@@ -250,12 +250,12 @@ pub struct ListProvidersParams {
 
 impl Run for ListProviders {
     type Params = ListProvidersParams;
-    type Output = Vec<ProviderStatus>;
+    type Output = Vec<AsSent<ProviderStatus>>;
 
     async fn call(
         client: &BazarrClient,
         params: ListProvidersParams,
-    ) -> Result<Vec<ProviderStatus>> {
+    ) -> Result<Vec<AsSent<ProviderStatus>>> {
         let providers = if params.history {
             client.providers().in_history().await?
         } else {
@@ -314,7 +314,7 @@ pub use tool::{ListProvidersToolArgs, ProviderResultView, SearchSubtitlesToolArg
 /// result.
 #[cfg(feature = "mcp")]
 mod tool {
-    use bazarr_core::models::{MediaId, MediaKind, ProviderSearchResult, ProviderStatus};
+    use bazarr_core::models::{AsSent, MediaId, MediaKind, ProviderSearchResult, ProviderStatus};
     use schemars::JsonSchema;
     use serde::{Deserialize, Serialize};
 
@@ -344,7 +344,7 @@ mod tool {
     impl McpOperation for SearchSubtitles {
         type Args = SearchSubtitlesToolArgs;
         type Shape = (Window, bool);
-        type Result = Items<Record<ProviderSearchResult>>;
+        type Result = Items<Record<AsSent<ProviderSearchResult>>>;
 
         fn params(args: SearchSubtitlesToolArgs) -> Result<(SearchSubtitleParams, (Window, bool))> {
             let window = Window::new(args.page, args.page_size);
@@ -356,7 +356,7 @@ mod tool {
         }
 
         fn result(
-            results: Vec<ProviderSearchResult>,
+            results: Vec<AsSent<ProviderSearchResult>>,
             (window, verbose): (Window, bool),
         ) -> Self::Result {
             window.slice(results).records(verbose)
@@ -423,7 +423,7 @@ mod tool {
     impl McpOperation for ListProviders {
         type Args = ListProvidersToolArgs;
         type Shape = Window;
-        type Result = Items<ProviderStatus>;
+        type Result = Items<AsSent<ProviderStatus>>;
 
         fn params(args: ListProvidersToolArgs) -> Result<(ListProvidersParams, Window)> {
             let params = ListProvidersParams {
@@ -432,7 +432,10 @@ mod tool {
             Ok((params, Window::new(args.page, args.page_size)))
         }
 
-        fn result(providers: Vec<ProviderStatus>, window: Window) -> Items<ProviderStatus> {
+        fn result(
+            providers: Vec<AsSent<ProviderStatus>>,
+            window: Window,
+        ) -> Items<AsSent<ProviderStatus>> {
             window.slice(providers)
         }
     }

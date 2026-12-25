@@ -8,11 +8,11 @@ use crate::call::{Call, Decode};
 use crate::window;
 use crate::wire::Query;
 use crate::{
-    models::GuessitInfo, models::MediaRef, models::MediaTarget, models::SubtitleCue,
-    models::SubtitleCueWindow, models::SubtitleDeleteOptions, models::SubtitleFlags,
-    models::SubtitleModOptions, models::SubtitleSyncOptions, models::SubtitleTracks,
-    models::SubtitleTranslateOptions, models::SubtitleUpload, models::SyncRatio,
-    models::TranslateSource,
+    models::AsSent, models::GuessitInfo, models::MediaRef, models::MediaTarget,
+    models::SubtitleCue, models::SubtitleCueWindow, models::SubtitleDeleteOptions,
+    models::SubtitleFlags, models::SubtitleModOptions, models::SubtitleSyncOptions,
+    models::SubtitleTracks, models::SubtitleTranslateOptions, models::SubtitleUpload,
+    models::SyncRatio, models::TranslateSource,
 };
 use reqwest::Method;
 
@@ -133,7 +133,7 @@ pub(crate) fn subtitles_mod(target: MediaRef, options: &SubtitleModOptions) -> C
 pub(crate) fn subtitles_tracks(
     subtitles_path: &str,
     media: Option<MediaRef>,
-) -> Call<SubtitleTracks> {
+) -> Call<AsSent<SubtitleTracks>> {
     let mut q = Query::new();
     q.str("subtitlesPath", subtitles_path);
     match media {
@@ -150,13 +150,13 @@ pub(crate) fn subtitles_tracks(
 
 pub(crate) fn subtitles_info(
     filenames: impl IntoIterator<Item: AsRef<str>>,
-) -> Call<Vec<GuessitInfo>> {
+) -> Call<Vec<AsSent<GuessitInfo>>> {
     let mut q = Query::new();
     q.str_list("filenames[]", filenames);
     Call::envelope(Method::GET, &["api", "subtitles", "info"]).query(q)
 }
 
-pub(crate) fn subtitles_contents(subtitle_path: &str) -> Call<Vec<SubtitleCue>> {
+pub(crate) fn subtitles_contents(subtitle_path: &str) -> Call<Vec<AsSent<SubtitleCue>>> {
     let mut q = Query::new();
     q.str("subtitlePath", subtitle_path);
     Call::envelope(Method::GET, &["api", "subtitles", "contents"]).query(q)

@@ -2,7 +2,7 @@
 
 use bazarr_core::BazarrClient;
 use bazarr_core::models::{
-    EpisodeHistoryEntry, EpisodeId, HistoryAction, HistoryStats, HistoryStatsOptions,
+    AsSent, EpisodeHistoryEntry, EpisodeId, HistoryAction, HistoryStats, HistoryStatsOptions,
     HistoryTimeFrame, MediaKind, MovieHistoryEntry, MovieId, Page, Paging,
 };
 use serde::de::Error as _;
@@ -23,7 +23,7 @@ operation! {
         policy: READ,
         queued: false,
         cli: [["episodes", "history", "list"] => EpisodeHistoryArgs, ["movies", "history", "list"] => MovieHistoryArgs],
-        mcp: "List episode or movie subtitle-event history, newest first (optional `episode_id` (episodes) or `movie_id` (movies) filter). Each row's `action` is `{ \"code\": N, \"label\": \"Download\" }`; `timestamp` is relative and `parsed_timestamp` absolute; `score` is a percentage string.",
+        mcp: "List episode or movie subtitle-event history, newest first (optional `episode_id` (episodes) or `movie_id` (movies) filter). Each row's `action` is a code: 0 delete, 1 download, 2 manual, 3 upgrade, 4 upload, 5 sync, 6 translated; `timestamp` is relative and `parsed_timestamp` absolute; `score` is a percentage string.",
     }
 }
 
@@ -48,13 +48,13 @@ pub enum HistoryPage {
     Episode {
         /// The page.
         #[serde(flatten)]
-        page: Page<EpisodeHistoryEntry>,
+        page: Page<AsSent<EpisodeHistoryEntry>>,
     },
     /// Movie history.
     Movie {
         /// The page.
         #[serde(flatten)]
-        page: Page<MovieHistoryEntry>,
+        page: Page<AsSent<MovieHistoryEntry>>,
     },
 }
 
@@ -186,8 +186,7 @@ pub struct HistoryStatsParams {
     pub language: Option<String>,
 }
 
-/// Reads an action by its label, not by the code and label object history
-/// rows carry.
+/// Reads an action by its label, not by the code history rows carry.
 fn action_label<'de, D: Deserializer<'de>>(
     deserializer: D,
 ) -> std::result::Result<Option<HistoryAction>, D::Error> {
@@ -202,9 +201,12 @@ fn action_label<'de, D: Deserializer<'de>>(
 
 impl Run for GetHistoryStats {
     type Params = HistoryStatsParams;
-    type Output = HistoryStats;
+    type Output = AsSent<HistoryStats>;
 
-    async fn call(client: &BazarrClient, params: HistoryStatsParams) -> Result<HistoryStats> {
+    async fn call(
+        client: &BazarrClient,
+        params: HistoryStatsParams,
+    ) -> Result<AsSent<HistoryStats>> {
         let options = HistoryStatsOptions {
             time_frame: params.time_frame,
             action: params.action,
@@ -254,8 +256,8 @@ pub use tool::{EpisodeHistoryView, HistoryItems, ListHistoryToolArgs, MovieHisto
 #[cfg(feature = "mcp")]
 mod tool {
     use bazarr_core::models::{
-        EpisodeHistoryEntry, EpisodeId, HistoryAction, MediaKind, MovieHistoryEntry, MovieId,
-        SeriesId, SubtitleLanguage,
+        AsSent, EpisodeHistoryEntry, EpisodeId, HistoryAction, MediaKind, MovieHistoryEntry,
+        MovieId, SeriesId, SubtitleLanguage,
     };
     use schemars::JsonSchema;
     use serde::{Deserialize, Serialize};
@@ -295,13 +297,13 @@ mod tool {
         Episode {
             /// The page.
             #[serde(flatten)]
-            page: Items<Record<EpisodeHistoryEntry>>,
+            page: Items<Record<AsSent<EpisodeHistoryEntry>>>,
         },
         /// Movie history.
         Movie {
             /// The page.
             #[serde(flatten)]
-            page: Items<Record<MovieHistoryEntry>>,
+            page: Items<Record<AsSent<MovieHistoryEntry>>>,
         },
     }
 
@@ -342,9 +344,11 @@ mod tool {
         pub action: Option<HistoryAction>,
         /// Sonarr series id.
         #[serde(rename = "sonarrSeriesId")]
+        #[schemars(with = "Option<i64>")]
         pub sonarr_series_id: Option<SeriesId>,
         /// Sonarr episode id.
         #[serde(rename = "sonarrEpisodeId")]
+        #[schemars(with = "Option<i64>")]
         pub sonarr_episode_id: Option<EpisodeId>,
         /// Series title.
         #[serde(rename = "seriesTitle")]
@@ -394,6 +398,7 @@ mod tool {
         pub action: Option<HistoryAction>,
         /// Radarr movie id.
         #[serde(rename = "radarrId")]
+        #[schemars(with = "Option<i64>")]
         pub radarr_id: Option<MovieId>,
         /// Movie title.
         pub title: Option<String>,

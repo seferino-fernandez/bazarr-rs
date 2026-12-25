@@ -1,6 +1,6 @@
 use crate::Result;
 use crate::client::System;
-use crate::models::{MovieId, SeriesId};
+use crate::models::{AsSent, MovieId, SeriesId};
 use crate::wire_enum::wire_enum;
 use serde::Deserialize;
 use serde::Serialize;
@@ -40,11 +40,11 @@ pub struct LibrarySearchResult {
     pub year: Option<String>,
     /// Identifies the Sonarr series when the result is a series.
     #[serde(rename = "sonarrSeriesId", default, with = "crate::id::zero_as_none")]
-    #[cfg_attr(feature = "schema", schemars(with = "Option<SeriesId>"))]
+    #[cfg_attr(feature = "schema", schemars(with = "Option<i64>"))]
     pub sonarr_series_id: Option<SeriesId>,
     /// Identifies the Radarr movie when the result is a movie.
     #[serde(rename = "radarrId", default, with = "crate::id::zero_as_none")]
-    #[cfg_attr(feature = "schema", schemars(with = "Option<MovieId>"))]
+    #[cfg_attr(feature = "schema", schemars(with = "Option<i64>"))]
     pub radarr_id: Option<MovieId>,
     /// Locates the poster image as a Bazarr-relative URL.
     pub poster: Option<String>,
@@ -121,7 +121,7 @@ impl System<'_> {
     ///
     /// This method is cancel safe. Dropping the future aborts the in-flight HTTP request with no
     /// server-side effect.
-    pub async fn search(self, query: &str) -> Result<Vec<LibrarySearchResult>> {
+    pub async fn search(self, query: &str) -> Result<Vec<AsSent<LibrarySearchResult>>> {
         self.client.send(build::system_search(query)).await
     }
 }
@@ -133,11 +133,11 @@ impl System<'_> {
 /// without a server.
 pub(crate) mod build {
     use crate::call::Call;
-    use crate::models::LibrarySearchResult;
+    use crate::models::{AsSent, LibrarySearchResult};
     use crate::wire::Query;
     use reqwest::Method;
 
-    pub(crate) fn system_search(query: &str) -> Call<Vec<LibrarySearchResult>> {
+    pub(crate) fn system_search(query: &str) -> Call<Vec<AsSent<LibrarySearchResult>>> {
         let mut q = Query::new();
         q.str("query", query);
         Call::bare(Method::GET, &["api", "system", "searches"]).query(q)

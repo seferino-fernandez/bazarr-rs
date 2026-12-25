@@ -6,13 +6,13 @@ bazarr_browse_system_filesystem
   cli: system filesystem browse
   title: Browse system filesystem
   hints: read_only=true destructive=false idempotent=true open_world=true
-  properties: page, page_size, path, source
+  properties: source, path, page, page_size
   output schema: 1372 bytes
 bazarr_get_history_stats
   cli: history stats
   title: Get history stats
   hints: read_only=true destructive=false idempotent=true open_world=false
-  properties: action, language, provider, time_frame
+  properties: time_frame, action, provider, language
   output schema: 759 bytes
 bazarr_get_system_badges
   cli: system badges
@@ -43,19 +43,19 @@ bazarr_list_blacklist
   title: List blacklist
   hints: read_only=true destructive=false idempotent=true open_world=false
   properties: media_type*, page, page_size, verbose
-  output schema: 3627 bytes
+  output schema: 3637 bytes
 bazarr_list_episodes
   cli: episodes list
   title: List episodes
   hints: read_only=true destructive=false idempotent=true open_world=false
-  properties: episode_ids, page, page_size, series_ids, verbose
-  output schema: 2152 bytes
+  properties: series_ids, episode_ids, page, page_size, verbose
+  output schema: 2157 bytes
 bazarr_list_history
   cli: episodes history list, movies history list
   title: List history
   hints: read_only=true destructive=false idempotent=true open_world=false
-  properties: episode_id, media_type*, movie_id, page, page_size, verbose
-  output schema: 4719 bytes
+  properties: media_type*, episode_id, movie_id, page, page_size, verbose
+  output schema: 4419 bytes
 bazarr_list_language_profiles
   cli: profiles list
   title: List language profiles
@@ -72,13 +72,13 @@ bazarr_list_library
   cli: series list, movies list
   title: List library
   hints: read_only=true destructive=false idempotent=true open_world=false
-  properties: audio_language, media_type*, missing, monitored, movie_ids, no_profile, page, page_size, profile_id, series_ids, sort_by, sort_order, tags, verbose
-  output schema: 3542 bytes
+  properties: media_type*, series_ids, movie_ids, sort_by, sort_order, monitored, profile_id, no_profile, missing, audio_language, tags, page, page_size, verbose
+  output schema: 3552 bytes
 bazarr_list_media_tracks
   cli: subtitles tracks list
   title: List media tracks
   hints: read_only=true destructive=false idempotent=true open_world=false
-  properties: radarr_movie_id, sonarr_episode_id, subtitles_path*
+  properties: subtitles_path*, sonarr_episode_id, radarr_movie_id
   output schema: 2274 bytes
 bazarr_list_providers
   cli: providers list
@@ -90,7 +90,7 @@ bazarr_list_subtitles_cues
   cli: subtitles cues list
   title: List subtitle cues
   hints: read_only=true destructive=false idempotent=true open_world=false
-  properties: length, start, subtitle_path*
+  properties: subtitle_path*, start, length
   output schema: 2188 bytes
 bazarr_list_system_announcements
   cli: system announcements list
@@ -114,7 +114,7 @@ bazarr_list_system_jobs
   cli: system jobs list
   title: List system jobs
   hints: read_only=true destructive=false idempotent=true open_world=false
-  properties: id, page, page_size, status, verbose
+  properties: id, status, page, page_size, verbose
   output schema: 1341 bytes
 bazarr_list_system_logs
   cli: system logs list
@@ -139,23 +139,23 @@ bazarr_list_tags
   title: List tags
   hints: read_only=true destructive=false idempotent=true open_world=false
   properties: media_type*, page, page_size
-  output schema: 675 bytes
+  output schema: 868 bytes
 bazarr_list_wanted
   cli: episodes wanted list, movies wanted list
   title: List wanted
   hints: read_only=true destructive=false idempotent=true open_world=false
-  properties: episode_ids, media_type*, movie_ids, page, page_size, verbose
-  output schema: 3278 bytes
+  properties: media_type*, episode_ids, movie_ids, page, page_size, verbose
+  output schema: 3283 bytes
 bazarr_search_library
   cli: library search, search
   title: Search the library
   hints: read_only=true destructive=false idempotent=true open_world=false
-  properties: page, page_size, query*, verbose
-  output schema: 1120 bytes
+  properties: query*, page, page_size, verbose
+  output schema: 1130 bytes
 bazarr_search_subtitles
   cli: episodes subtitles search, movies subtitles search
   title: Search subtitles
   hints: read_only=true destructive=false idempotent=true open_world=true
-  properties: id*, media_type*, page, page_size, verbose
+  properties: media_type*, id*, page, page_size, verbose
   output schema: 1564 bytes
 26 tools

@@ -1,6 +1,6 @@
 use crate::Result;
 use crate::client::Jobs;
-use crate::models::JobId;
+use crate::models::{AsSent, JobId};
 use crate::wire_enum::wire_enum;
 use serde::Deserialize;
 use serde::Serialize;
@@ -147,7 +147,7 @@ impl Jobs<'_> {
         self,
         id: Option<JobId>,
         status: Option<JobStatus>,
-    ) -> Result<Vec<SystemJob>> {
+    ) -> Result<Vec<AsSent<SystemJob>>> {
         self.client
             .send(build::system_jobs(id, status.as_ref()))
             .await
@@ -233,14 +233,14 @@ impl Jobs<'_> {
 /// without a server.
 pub(crate) mod build {
     use crate::call::{Call, StatusError};
-    use crate::models::{JobAction, JobId, JobQueue, JobStatus, SystemJob};
+    use crate::models::{AsSent, JobAction, JobId, JobQueue, JobStatus, SystemJob};
     use crate::wire::Query;
     use reqwest::{Method, StatusCode};
 
     pub(crate) fn system_jobs(
         id: Option<JobId>,
         status: Option<&JobStatus>,
-    ) -> Call<Vec<SystemJob>> {
+    ) -> Call<Vec<AsSent<SystemJob>>> {
         let mut q = Query::new();
         q.opt_int("id", id)
             .opt_str("status", status.map(JobStatus::as_str));

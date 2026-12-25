@@ -1,5 +1,6 @@
 use crate::Result;
 use crate::client::Webhooks;
+use crate::models::AsSent;
 use serde::Deserialize;
 use serde::Serialize;
 
@@ -47,7 +48,7 @@ impl Webhooks<'_> {
     ///
     /// This method is **not** cancel safe. Dropping the future aborts the HTTP request, but Bazarr
     /// may already have sent the test webhook to the external endpoint.
-    pub async fn test(self) -> Result<WebhookTestResult> {
+    pub async fn test(self) -> Result<AsSent<WebhookTestResult>> {
         self.client.send(build::system_webhook_test()).await
     }
 }
@@ -59,13 +60,13 @@ impl Webhooks<'_> {
 /// without a server.
 pub(crate) mod build {
     use crate::call::Call;
-    use crate::models::WebhookTestResult;
+    use crate::models::{AsSent, WebhookTestResult};
     use reqwest::Method;
     use reqwest::StatusCode;
 
     /// Bazarr answers `400` when the test itself raises; a `400` that still
     /// carries a test-result envelope decodes as a failed test.
-    pub(crate) fn system_webhook_test() -> Call<WebhookTestResult> {
+    pub(crate) fn system_webhook_test() -> Call<AsSent<WebhookTestResult>> {
         Call::envelope(Method::POST, &["api", "system", "webhooks", "test"])
             .decode_status(StatusCode::BAD_REQUEST)
     }

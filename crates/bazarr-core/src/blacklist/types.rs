@@ -99,7 +99,7 @@ pub struct EpisodeBlacklistEntry {
     pub episode_title: Option<String>,
     /// Identifies the corresponding Sonarr series.
     #[serde(rename = "sonarrSeriesId", default, with = "crate::id::zero_as_none")]
-    #[cfg_attr(feature = "schema", schemars(with = "Option<SeriesId>"))]
+    #[cfg_attr(feature = "schema", schemars(with = "Option<i64>"))]
     pub sonarr_series_id: Option<SeriesId>,
     /// Names the provider that served the subtitle.
     pub provider: Option<String>,
@@ -123,7 +123,7 @@ pub struct MovieBlacklistEntry {
     pub title: Option<String>,
     /// Identifies the corresponding Radarr movie.
     #[serde(rename = "radarrId", default, with = "crate::id::zero_as_none")]
-    #[cfg_attr(feature = "schema", schemars(with = "Option<MovieId>"))]
+    #[cfg_attr(feature = "schema", schemars(with = "Option<i64>"))]
     pub radarr_id: Option<MovieId>,
     /// Names the provider that served the subtitle.
     pub provider: Option<String>,

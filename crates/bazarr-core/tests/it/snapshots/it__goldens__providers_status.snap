@@ -1,16 +1,28 @@
 ---
 source: crates/bazarr-core/tests/it/goldens.rs
-expression: written
+expression: typed.first().unwrap()
 ---
 [
-  {
-    "name": "opensubtitles",
-    "retry": "-",
-    "status": "Good"
-  },
-  {
-    "name": "podnapisi",
-    "retry": "in 5 minutes",
-    "status": "Throttled"
-  }
+    ProviderStatus {
+        name: Some(
+            "opensubtitles",
+        ),
+        status: Some(
+            "Good",
+        ),
+        retry: Some(
+            "-",
+        ),
+    },
+    ProviderStatus {
+        name: Some(
+            "podnapisi",
+        ),
+        status: Some(
+            "Throttled",
+        ),
+        retry: Some(
+            "in 5 minutes",
+        ),
+    },
 ]

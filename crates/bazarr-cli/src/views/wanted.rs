@@ -2,7 +2,7 @@
 //! and movies missing subtitles.
 
 use bazarr_catalog::ops::library::{self, ListWantedParams, WantedPage};
-use bazarr_core::models::{WantedEpisode, WantedMovie};
+use bazarr_core::models::{AsSent, WantedEpisode, WantedMovie};
 
 use super::View;
 use crate::output::Outcome;
@@ -11,12 +11,12 @@ use crate::output::{self, ListView, format};
 const EPISODE_HEADERS: [&str; 5] = ["Series", "Episode", "Title", "Missing", "Episode ID"];
 const MOVIE_HEADERS: [&str; 3] = ["ID", "Title", "Missing"];
 
-const EPISODE_VIEW: ListView<[WantedEpisode], 5> = ListView {
+const EPISODE_VIEW: ListView<[AsSent<WantedEpisode>], 5> = ListView {
     headers: EPISODE_HEADERS,
     rows: episode_rows,
     empty: "No wanted episodes.",
 };
-const MOVIE_VIEW: ListView<[WantedMovie], 3> = ListView {
+const MOVIE_VIEW: ListView<[AsSent<WantedMovie>], 3> = ListView {
     headers: MOVIE_HEADERS,
     rows: movie_rows,
     empty: "No wanted movies.",
@@ -38,7 +38,7 @@ impl View for library::ListWanted {
     }
 }
 
-fn episode_rows(items: &[WantedEpisode]) -> Vec<[String; 5]> {
+fn episode_rows(items: &[AsSent<WantedEpisode>]) -> Vec<[String; 5]> {
     items
         .iter()
         .map(|e| {
@@ -53,7 +53,7 @@ fn episode_rows(items: &[WantedEpisode]) -> Vec<[String; 5]> {
         .collect()
 }
 
-fn movie_rows(items: &[WantedMovie]) -> Vec<[String; 3]> {
+fn movie_rows(items: &[AsSent<WantedMovie>]) -> Vec<[String; 3]> {
     items
         .iter()
         .map(|m| {
@@ -73,7 +73,7 @@ pub(crate) mod tests {
     use bazarr_core::models::{EpisodeId, MovieId};
 
     use super::*;
-    use crate::test_support::bare;
+    use crate::test_support::{bare, sent};
     use serde_json::json;
 
     fn lang(code2: &str, hi: bool) -> SubtitleLanguage {
@@ -84,8 +84,8 @@ pub(crate) mod tests {
         }
     }
 
-    fn episodes() -> Vec<WantedEpisode> {
-        vec![
+    fn episodes() -> Vec<AsSent<WantedEpisode>> {
+        sent(&[
             WantedEpisode {
                 series_title: Some("Show".to_string()),
                 episode_number: Some("1x02".to_string()),
@@ -95,11 +95,11 @@ pub(crate) mod tests {
                 ..bare::<WantedEpisode>(json!({ "sonarrEpisodeId": 1, "sonarrSeriesId": 1 }))
             },
             bare::<WantedEpisode>(json!({ "sonarrEpisodeId": 1, "sonarrSeriesId": 1 })),
-        ]
+        ])
     }
 
-    fn movies() -> Vec<WantedMovie> {
-        vec![
+    fn movies() -> Vec<AsSent<WantedMovie>> {
+        sent(&[
             WantedMovie {
                 radarr_id: MovieId::new(3).unwrap(),
                 title: Some("Film".to_string()),
@@ -107,7 +107,7 @@ pub(crate) mod tests {
                 ..bare::<WantedMovie>(json!({ "radarrId": 1 }))
             },
             bare::<WantedMovie>(json!({ "radarrId": 1 })),
-        ]
+        ])
     }
 
     #[test]

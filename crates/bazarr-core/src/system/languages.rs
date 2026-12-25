@@ -1,5 +1,6 @@
 use crate::Result;
 use crate::client::Languages;
+use crate::models::AsSent;
 use serde::Deserialize;
 use serde::Serialize;
 
@@ -36,7 +37,7 @@ impl Languages<'_> {
     ///
     /// This method is cancel safe. Dropping the future aborts the in-flight HTTP request with no
     /// server-side effect.
-    pub async fn list(self) -> Result<Vec<Language>> {
+    pub async fn list(self) -> Result<Vec<AsSent<Language>>> {
         self.client.send(build::system_languages()).await
     }
 
@@ -59,7 +60,7 @@ impl Languages<'_> {
     ///
     /// This method is cancel safe. Dropping the future aborts the in-flight HTTP request with no
     /// server-side effect.
-    pub async fn in_history(self) -> Result<Vec<Language>> {
+    pub async fn in_history(self) -> Result<Vec<AsSent<Language>>> {
         self.client.send(build::system_languages_in_history()).await
     }
 }
@@ -71,15 +72,15 @@ impl Languages<'_> {
 /// without a server.
 pub(crate) mod build {
     use crate::call::Call;
-    use crate::models::Language;
+    use crate::models::{AsSent, Language};
     use crate::wire::Query;
     use reqwest::Method;
 
-    pub(crate) fn system_languages() -> Call<Vec<Language>> {
+    pub(crate) fn system_languages() -> Call<Vec<AsSent<Language>>> {
         Call::bare(Method::GET, &["api", "system", "languages"])
     }
 
-    pub(crate) fn system_languages_in_history() -> Call<Vec<Language>> {
+    pub(crate) fn system_languages_in_history() -> Call<Vec<AsSent<Language>>> {
         let mut q = Query::new();
         q.lower_bool("history", true);
         Call::bare(Method::GET, &["api", "system", "languages"]).query(q)

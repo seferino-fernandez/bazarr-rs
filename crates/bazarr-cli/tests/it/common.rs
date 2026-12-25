@@ -426,23 +426,7 @@ impl Drop for SubtitleFile {
     }
 }
 
-/// Parses a recorded fixture body as the CLI's JSON output prints it, with
-/// absent fields left out.
+/// Parses a fixture body.
 pub(crate) fn fixture_json(body: &str) -> Value {
-    without_nulls(serde_json::from_str(body).unwrap())
-}
-
-/// Drops every `null` member from `value`'s objects, as the CLI's JSON output
-/// omits absent fields.
-pub(crate) fn without_nulls(value: Value) -> Value {
-    match value {
-        Value::Object(map) => Value::Object(
-            map.into_iter()
-                .filter(|(_, member)| !member.is_null())
-                .map(|(key, member)| (key, without_nulls(member)))
-                .collect(),
-        ),
-        Value::Array(items) => Value::Array(items.into_iter().map(without_nulls).collect()),
-        scalar @ (Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_)) => scalar,
-    }
+    serde_json::from_str(body).unwrap()
 }

@@ -7,7 +7,7 @@ use bazarr_catalog::ops::subtitles::{
     SyncSubtitleParams, TracksParams,
 };
 use bazarr_core::models::{
-    GuessitInfo, MediaId, MediaKind, MediaTarget, SeriesId, SubtitleCue, SubtitleTime,
+    AsSent, GuessitInfo, MediaId, MediaKind, MediaTarget, SeriesId, SubtitleCue, SubtitleTime,
     SubtitleTracks,
 };
 
@@ -48,13 +48,13 @@ pub(super) fn target_label(kind: MediaKind, id: MediaId, series_id: Option<Serie
 }
 
 impl View for subtitles::ListMediaTracks {
-    fn outcome(output: SubtitleTracks, _params: &TracksParams) -> Outcome {
+    fn outcome(output: AsSent<SubtitleTracks>, _params: &TracksParams) -> Outcome {
         render_tracks(output)
     }
 }
 
 impl View for subtitles::GuessSubtitlesInfo {
-    fn outcome(output: Vec<GuessitInfo>, _params: &GuessitParams) -> Outcome {
+    fn outcome(output: Vec<AsSent<GuessitInfo>>, _params: &GuessitParams) -> Outcome {
         render_info(output)
     }
 }
@@ -74,7 +74,7 @@ const TRACK_VIEW: ListView<SubtitleTracks, 7> = ListView {
     empty: "No tracks found.",
 };
 
-fn render_tracks(tracks: SubtitleTracks) -> Outcome {
+fn render_tracks(tracks: AsSent<SubtitleTracks>) -> Outcome {
     Outcome::list(&TRACK_VIEW, tracks, |items| items)
 }
 
@@ -119,17 +119,17 @@ fn track_rows(tracks: &SubtitleTracks) -> Vec<[String; 7]> {
 /// Columns for the guessit `guess-info` view.
 const INFO_HEADERS: [&str; 4] = ["Filename", "Language", "Season", "Episode"];
 
-const INFO_VIEW: ListView<[GuessitInfo], 4> = ListView {
+const INFO_VIEW: ListView<[AsSent<GuessitInfo>], 4> = ListView {
     headers: INFO_HEADERS,
     rows: info_rows,
     empty: "No results.",
 };
 
-fn render_info(info: Vec<GuessitInfo>) -> Outcome {
+fn render_info(info: Vec<AsSent<GuessitInfo>>) -> Outcome {
     Outcome::list(&INFO_VIEW, info, |items| items)
 }
 
-fn info_rows(info: &[GuessitInfo]) -> Vec<[String; 4]> {
+fn info_rows(info: &[AsSent<GuessitInfo>]) -> Vec<[String; 4]> {
     info.iter()
         .map(|guess| {
             [
@@ -145,17 +145,17 @@ fn info_rows(info: &[GuessitInfo]) -> Vec<[String; 4]> {
 /// Columns for the `subtitles cues list` cue view.
 const CUE_HEADERS: [&str; 4] = ["#", "Start", "End", "Text"];
 
-const CUE_VIEW: ListView<[SubtitleCue], 4> = ListView {
+const CUE_VIEW: ListView<[AsSent<SubtitleCue>], 4> = ListView {
     headers: CUE_HEADERS,
     rows: cue_rows,
     empty: "No cues.",
 };
 
-fn render_contents(cues: Vec<SubtitleCue>) -> Outcome {
+fn render_contents(cues: Vec<AsSent<SubtitleCue>>) -> Outcome {
     Outcome::list(&CUE_VIEW, cues, |items| items)
 }
 
-fn cue_rows(cues: &[SubtitleCue]) -> Vec<[String; 4]> {
+fn cue_rows(cues: &[AsSent<SubtitleCue>]) -> Vec<[String; 4]> {
     cues.iter()
         .map(|cue| {
             [
@@ -191,6 +191,7 @@ pub(crate) mod tests {
     use bazarr_core::models::{AudioTrack, EmbeddedSubtitleTrack, ExternalSubtitleTrack};
 
     use super::*;
+    use crate::test_support::sent;
 
     fn tracks() -> SubtitleTracks {
         SubtitleTracks {
@@ -219,8 +220,8 @@ pub(crate) mod tests {
         }
     }
 
-    fn info() -> Vec<GuessitInfo> {
-        vec![
+    fn info() -> Vec<AsSent<GuessitInfo>> {
+        sent(&[
             GuessitInfo {
                 filename: Some("Show.S01E02.mkv".to_string()),
                 subtitle_language: Some("en".to_string()),
@@ -228,7 +229,7 @@ pub(crate) mod tests {
                 episode: Some(2),
             },
             GuessitInfo::default(),
-        ]
+        ])
     }
 
     fn time(hours: i64, minutes: i64, seconds: i64) -> SubtitleTime {
@@ -240,8 +241,8 @@ pub(crate) mod tests {
         }
     }
 
-    fn cues() -> Vec<SubtitleCue> {
-        vec![
+    fn cues() -> Vec<AsSent<SubtitleCue>> {
+        sent(&[
             SubtitleCue {
                 index: Some(1),
                 content: Some("Hello".to_string()),
@@ -253,7 +254,7 @@ pub(crate) mod tests {
                 ..SubtitleCue::default()
             },
             SubtitleCue::default(),
-        ]
+        ])
     }
 
     #[test]

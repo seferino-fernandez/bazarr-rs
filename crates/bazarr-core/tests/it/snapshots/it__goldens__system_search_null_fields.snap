@@ -1,14 +1,32 @@
 ---
 source: crates/bazarr-core/tests/it/goldens.rs
-expression: written
+expression: typed.first().unwrap()
 ---
 [
-  {
-    "sonarrSeriesId": 3,
-    "title": "The Expanse"
-  },
-  {
-    "radarrId": 9,
-    "title": "The Matrix"
-  }
+    LibrarySearchResult {
+        title: Some(
+            "The Expanse",
+        ),
+        year: None,
+        sonarr_series_id: Some(
+            SeriesId(
+                3,
+            ),
+        ),
+        radarr_id: None,
+        poster: None,
+    },
+    LibrarySearchResult {
+        title: Some(
+            "The Matrix",
+        ),
+        year: None,
+        sonarr_series_id: None,
+        radarr_id: Some(
+            MovieId(
+                9,
+            ),
+        ),
+        poster: None,
+    },
 ]

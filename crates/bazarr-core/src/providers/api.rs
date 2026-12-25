@@ -1,7 +1,7 @@
 use super::build;
 use crate::Result;
 use crate::client::Providers;
-use crate::models::{MediaRef, MediaTarget};
+use crate::models::{AsSent, MediaRef, MediaTarget};
 use crate::models::{ProviderGrabOptions, ProviderSearchResult, ProviderStatus, ProviderSubtitle};
 
 impl Providers<'_> {
@@ -23,7 +23,7 @@ impl Providers<'_> {
     ///
     /// This method is cancel safe. Dropping the future aborts the in-flight HTTP request with no
     /// server-side effect.
-    pub async fn search(self, media: MediaRef) -> Result<Vec<ProviderSearchResult>> {
+    pub async fn search(self, media: MediaRef) -> Result<Vec<AsSent<ProviderSearchResult>>> {
         self.client.send(build::providers_search(media)).await
     }
 
@@ -75,7 +75,7 @@ impl Providers<'_> {
     ///
     /// This method is cancel safe. Dropping the future aborts the in-flight HTTP request with no
     /// server-side effect.
-    pub async fn status(self) -> Result<Vec<ProviderStatus>> {
+    pub async fn status(self) -> Result<Vec<AsSent<ProviderStatus>>> {
         self.client.send(build::providers_status()).await
     }
 
@@ -98,7 +98,7 @@ impl Providers<'_> {
     ///
     /// This method is cancel safe. Dropping the future aborts the in-flight HTTP request with no
     /// server-side effect.
-    pub async fn in_history(self) -> Result<Vec<ProviderStatus>> {
+    pub async fn in_history(self) -> Result<Vec<AsSent<ProviderStatus>>> {
         self.client.send(build::providers_in_history()).await
     }
 

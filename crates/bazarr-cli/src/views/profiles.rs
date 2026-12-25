@@ -2,7 +2,7 @@
 
 use bazarr_catalog::NoArgs;
 use bazarr_catalog::ops::library;
-use bazarr_core::models::LanguageProfile;
+use bazarr_core::models::{AsSent, LanguageProfile};
 
 use super::View;
 use crate::output::Outcome;
@@ -11,14 +11,14 @@ use crate::output::{self, ListView};
 /// Column headers, shared by table and CSV output.
 const HEADERS: [&str; 6] = ["ID", "Name", "Cutoff", "Languages", "Must-Contain", "Tag"];
 
-const VIEW: ListView<[LanguageProfile], 6> = ListView {
+const VIEW: ListView<[AsSent<LanguageProfile>], 6> = ListView {
     headers: HEADERS,
     rows,
     empty: "No language profiles configured.",
 };
 
 impl View for library::ListLanguageProfiles {
-    fn outcome(output: Vec<LanguageProfile>, _params: &NoArgs) -> Outcome {
+    fn outcome(output: Vec<AsSent<LanguageProfile>>, _params: &NoArgs) -> Outcome {
         Outcome::list(&VIEW, output, |items| items)
     }
 }
@@ -35,7 +35,7 @@ pub(super) fn clear_profile_description<I: std::fmt::Display>(
     format!("clear the language profile of {noun} {}", ids.join(", "))
 }
 
-fn rows(profiles: &[LanguageProfile]) -> Vec<[String; 6]> {
+fn rows(profiles: &[AsSent<LanguageProfile>]) -> Vec<[String; 6]> {
     profiles
         .iter()
         .map(|p| {
@@ -63,7 +63,7 @@ pub(crate) mod tests {
     use bazarr_core::models::ProfileItem;
 
     use super::*;
-    use crate::test_support::bare;
+    use crate::test_support::{bare, sent};
     use serde_json::json;
 
     fn item(language: Option<&str>) -> ProfileItem {
@@ -73,8 +73,8 @@ pub(crate) mod tests {
         }
     }
 
-    fn profiles() -> Vec<LanguageProfile> {
-        vec![
+    fn profiles() -> Vec<AsSent<LanguageProfile>> {
+        sent(&[
             LanguageProfile {
                 profile_id: bazarr_core::models::ProfileId::new(1).unwrap(),
                 name: Some("Default".to_string()),
@@ -85,7 +85,7 @@ pub(crate) mod tests {
                 ..bare::<LanguageProfile>(json!({ "profileId": 1 }))
             },
             bare::<LanguageProfile>(json!({ "profileId": 1 })),
-        ]
+        ])
     }
 
     #[test]

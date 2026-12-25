@@ -1,5 +1,6 @@
 use crate::Result;
 use crate::client::Backups;
+use crate::models::AsSent;
 use serde::Deserialize;
 use serde::Serialize;
 
@@ -42,7 +43,7 @@ impl Backups<'_> {
     ///
     /// This method is cancel safe. Dropping the future aborts the in-flight HTTP request with no
     /// server-side effect.
-    pub async fn list(self) -> Result<Vec<Backup>> {
+    pub async fn list(self) -> Result<Vec<AsSent<Backup>>> {
         self.client.send(build::system_backups()).await
     }
 
@@ -106,11 +107,11 @@ impl Backups<'_> {
 /// without a server.
 pub(crate) mod build {
     use crate::call::{Call, StatusError};
-    use crate::models::Backup;
+    use crate::models::{AsSent, Backup};
     use crate::wire::Query;
     use reqwest::{Method, StatusCode};
 
-    pub(crate) fn system_backups() -> Call<Vec<Backup>> {
+    pub(crate) fn system_backups() -> Call<Vec<AsSent<Backup>>> {
         Call::envelope(Method::GET, &["api", "system", "backups"])
     }
 

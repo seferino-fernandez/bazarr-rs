@@ -458,6 +458,44 @@ async fn every_leaf_renders_each_format() {
     }
 }
 
+/// Adds an unknown field to every object in `value`.
+fn with_future_field(value: &mut Value) {
+    match value {
+        Value::Object(members) => {
+            members.values_mut().for_each(with_future_field);
+            members.insert("futureField".to_owned(), Value::Null);
+        }
+        Value::Array(items) => items.iter_mut().for_each(with_future_field),
+        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => {}
+    }
+}
+
+/// Returns the records of a body or of an output, without their envelope.
+fn records(json: &Value) -> &Value {
+    json.get("data").unwrap_or(json)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn every_read_prints_the_json_bazarr_sent() {
+    for case in cases("upload.srt") {
+        let (Shape::List(reply) | Shape::Detail(reply)) = case.shape else {
+            continue;
+        };
+        let mut body: Value = serde_json::from_str(reply.body).unwrap();
+        with_future_field(&mut body);
+        let bazarr = MemoryBazarr::with_response(reply.method, reply.route, Canned::json(&body));
+        let args: Vec<&str> = case.args.iter().map(String::as_str).collect();
+        let printed = bazarr.run("json", &args).await.json();
+        // Compared as text, so the order of the keys counts too.
+        assert_eq!(
+            records(&printed).to_string(),
+            records(&body).to_string(),
+            "{}",
+            case.leaf
+        );
+    }
+}
+
 #[test]
 fn every_catalogue_leaf_has_one_render_case() {
     let cases = cases("upload.srt");

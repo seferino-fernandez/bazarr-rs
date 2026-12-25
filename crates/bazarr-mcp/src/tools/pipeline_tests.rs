@@ -131,7 +131,7 @@ async fn an_undeclared_key_names_every_unexpected_and_accepted_key() {
     assert_eq!(result["isError"], true, "{result}");
     assert_eq!(
         text_of(&result),
-        "invalid_arguments: unknown fields `all`, `force`; accepted: `id`"
+        "invalid_arguments: unknown fields `force`, `all`; accepted: `id`"
     );
     assert_eq!(upstream.requests(), no_requests());
 }

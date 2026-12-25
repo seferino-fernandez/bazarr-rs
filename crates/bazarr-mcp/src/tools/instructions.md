@@ -11,7 +11,7 @@ what it needs and returns.
   and filters of the other kind are refused.
 - Lists take `page`/`page_size` (max 100) and report `total_records`. A list
   whose arguments include `verbose` returns short records; pass `verbose: true`
-  for full ones. The other tools refuse `verbose`.
+  for whole ones, as Bazarr sent them. The other tools refuse `verbose`.
 - Bazarr accepts some writes and does them later. Their receipt says
   `queued: true`: the work is not done yet, so check the jobs list for it.
 - Destructive tools (deletes, clears, in-place rewrites, system tasks) may ask
