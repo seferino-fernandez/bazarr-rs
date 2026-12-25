@@ -13,46 +13,6 @@ use crate::common::{MemoryBazarr, assert_write, cells, fixture_json};
 use serde_json::json;
 
 #[tokio::test(flavor = "multi_thread")]
-async fn subtitles_sync_type_episode_sends_episode_and_default_options() {
-    let expected = request_of(async |c| {
-        c.subtitles()
-            .sync(
-                MediaRef::Episode(EpisodeId::new(10).unwrap()),
-                "en",
-                "/tv/ep.en.srt",
-                &SubtitleSyncOptions {
-                    flags: SubtitleFlags {
-                        forced: false,
-                        hi: false,
-                    },
-                    ..Default::default()
-                },
-            )
-            .await
-    })
-    .await;
-    assert_write(
-        expected,
-        &[
-            "subtitles",
-            "sync",
-            "--yes",
-            "--type",
-            "episode",
-            "--id",
-            "10",
-            "--language",
-            "en",
-            "--path",
-            "/tv/ep.en.srt",
-        ],
-        &json!({"operation": "sync_subtitles", "episodeIds": [10], "count": 1, "queued": true}),
-        "Queued sync_subtitles for episode 10",
-    )
-    .await;
-}
-
-#[tokio::test(flavor = "multi_thread")]
 async fn subtitles_sync_type_movie_sends_movie() {
     let expected = request_of(async |c| {
         c.subtitles()

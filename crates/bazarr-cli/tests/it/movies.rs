@@ -9,7 +9,7 @@ use bazarr_core::{
     models::LibraryKind, models::LibraryQuery, models::LibraryRef, models::MediaRef,
     models::MediaTarget, models::MovieId, models::MovieSort, models::Paging, models::ProfileFilter,
     models::ProfileId, models::ProviderGrabOptions, models::ProviderSubtitle, models::SortOrder,
-    models::SubtitleDeleteOptions, models::SubtitleFlags, models::SubtitleUpload,
+    models::SubtitleFlags, models::SubtitleUpload,
 };
 
 use crate::common::{
@@ -419,43 +419,6 @@ async fn movies_download_subtitles_sends_forced_and_hi() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn movies_delete_subtitles_sends_path() {
-    let expected = request_of(async |c| {
-        c.subtitles()
-            .delete(
-                MediaTarget::Movie(MovieId::new(3).unwrap()),
-                &SubtitleDeleteOptions {
-                    language: "en".to_owned(),
-                    flags: SubtitleFlags {
-                        forced: false,
-                        hi: false,
-                    },
-                    path: "/movies/Arrival.en.srt".to_owned(),
-                },
-            )
-            .await
-    })
-    .await;
-    assert_write(
-        expected,
-        &[
-            "movies",
-            "subtitles",
-            "delete",
-            "--yes",
-            "3",
-            "--language",
-            "en",
-            "--path",
-            "/movies/Arrival.en.srt",
-        ],
-        &json!({"operation": "delete_subtitles", "movieIds": [3], "count": 1, "queued": false}),
-        "Done delete_subtitles for movie 3",
-    )
-    .await;
-}
-
-#[tokio::test(flavor = "multi_thread")]
 async fn movies_upload_subtitles_sends_flags_and_multipart_file() {
     let contents = "1\n00:00:01,000 --> 00:00:02,000\nHello\n";
     let file = SubtitleFile::new("Arrival.en.srt", contents);
@@ -602,23 +565,6 @@ async fn movies_set_profile_single_id_uses_singular_noun() {
         &["movies", "set-profile", "3", "--profile-id", "1"],
         &json!({"operation": "set_profile", "movieIds": [3], "count": 1, "queued": false}),
         "Done set_profile for movie 3",
-    )
-    .await;
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn movies_clear_profile_sends_null_profile() {
-    let expected = request_of(async |c| {
-        c.movies()
-            .set_profile(&const { [MovieId::new(3).unwrap()] }, None)
-            .await
-    })
-    .await;
-    assert_write(
-        expected,
-        &["movies", "clear-profile", "--yes", "3"],
-        &json!({"operation": "clear_profile", "movieIds": [3], "count": 1, "queued": false}),
-        "Done clear_profile for movie 3",
     )
     .await;
 }

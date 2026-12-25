@@ -472,26 +472,6 @@ async fn series_set_profile_pairs_each_repeated_id_with_the_profile() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn series_clear_profile_sends_null_profile() {
-    let expected = request_of(async |c| {
-        c.series()
-            .set_profile(
-                &const { [SeriesId::new(5).unwrap(), SeriesId::new(6).unwrap()] },
-                None,
-            )
-            .await
-    })
-    .await;
-    assert_write(
-        expected,
-        &["series", "clear-profile", "--yes", "5", "6"],
-        &json!({"operation": "clear_profile", "seriesIds": [5, 6], "count": 2, "queued": false}),
-        "Done clear_profile for series 5, 6",
-    )
-    .await;
-}
-
-#[tokio::test(flavor = "multi_thread")]
 async fn series_set_profile_surfaces_json_upstream_error() {
     let bazarr = MemoryBazarr::with_response(
         Method::POST,

@@ -3,10 +3,7 @@
 
 use bazarr_core::Method;
 use bazarr_core::testing::{Canned, fixtures, request_of};
-use bazarr_core::{
-    models::FileBrowserSource, models::JobAction, models::JobId, models::JobQueue,
-    models::JobStatus,
-};
+use bazarr_core::{models::FileBrowserSource, models::JobAction, models::JobId, models::JobStatus};
 
 use crate::common::{MemoryBazarr, assert_write, cells, fixture_json, spawn};
 use serde_json::json;
@@ -422,18 +419,6 @@ async fn system_logs_list_prints_json_with_exception() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn system_logs_clear_deletes_logs() {
-    let expected = request_of(async |c| c.logs().clear().await).await;
-    assert_write(
-        expected,
-        &["system", "logs", "clear", "--yes"],
-        &json!({"operation": "clear_system_logs", "count": 0, "queued": false}),
-        "Done clear_system_logs",
-    )
-    .await;
-}
-
-#[tokio::test(flavor = "multi_thread")]
 async fn system_jobs_list_prints_table() {
     let bazarr = MemoryBazarr::with_response(
         Method::GET,
@@ -594,29 +579,6 @@ async fn system_jobs_move_bottom_posts_action() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn system_jobs_empty_selects_queue() {
-    let expected = request_of(async |c| c.jobs().empty(JobQueue::Failed).await).await;
-    assert_write(
-        expected,
-        &["system", "jobs", "empty", "--yes", "failed"],
-        &json!({"operation": "empty_system_job_queue", "queueNames": ["failed"], "count": 1, "queued": false}), "Done empty_system_job_queue for queue failed",
-    )
-    .await;
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn system_jobs_delete_deletes_job() {
-    let expected = request_of(async |c| c.jobs().delete(JobId::new(42).unwrap()).await).await;
-    assert_write(
-        expected,
-        &["system", "jobs", "delete", "--yes", "42"],
-        &json!({"operation": "delete_system_job", "jobIds": [42], "count": 1, "queued": false}),
-        "Done delete_system_job for job 42",
-    )
-    .await;
-}
-
-#[tokio::test(flavor = "multi_thread")]
 async fn system_backups_list_prints_table() {
     let bazarr = MemoryBazarr::with_response(
         Method::GET,
@@ -692,28 +654,6 @@ async fn system_backups_create_says_queued() {
         &["system", "backups", "create"],
         &json!({"operation": "create_system_backup", "count": 0, "queued": true}),
         "Queued create_system_backup",
-    )
-    .await;
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn system_backups_delete_deletes_backup() {
-    let expected = request_of(async |c| {
-        c.backups()
-            .delete("bazarr_backup_v1.6.2.2026.10.20.zip")
-            .await
-    })
-    .await;
-    assert_write(
-        expected,
-        &[
-            "system",
-            "backups",
-            "delete",
-            "--yes",
-            "bazarr_backup_v1.6.2.2026.10.20.zip",
-        ],
-        &json!({"operation": "delete_system_backup", "backupNames": ["bazarr_backup_v1.6.2.2026.10.20.zip"], "count": 1, "queued": false}), "Done delete_system_backup for backup bazarr_backup_v1.6.2.2026.10.20.zip",
     )
     .await;
 }

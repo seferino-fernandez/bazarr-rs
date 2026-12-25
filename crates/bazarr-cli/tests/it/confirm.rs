@@ -2,8 +2,8 @@
 //!
 //! The injected empty stdin is never a terminal here.
 //! Without `--yes` a destructive command must fail closed and send nothing;
-//! with `--yes` (or `-y`) it sends its request. Non-destructive
-//! writes never need the flag.
+//! with `--yes` (or `-y`) it sends its request. The other modules run every
+//! non-destructive write without the flag.
 //!
 //! The shared harness lives in `common`; see `tests/it/common.rs`.
 
@@ -12,11 +12,9 @@ use bazarr_catalog::{Operation, Visitor, visit};
 use bazarr_core::testing::request_of;
 use bazarr_core::{
     BazarrClient, models::BlacklistAddOptions, models::BlacklistSelector, models::EpisodeId,
-    models::JobAction, models::JobId, models::JobQueue, models::MediaKind, models::MediaRef,
-    models::MediaTarget, models::MovieId, models::ProfileId, models::ProviderSubtitle,
-    models::SeriesId, models::SubtitleDeleteOptions, models::SubtitleFlags,
-    models::SubtitleModOptions, models::SubtitleSyncOptions, models::SubtitleTranslateOptions,
-    models::TranslateSource,
+    models::JobId, models::JobQueue, models::MediaKind, models::MediaRef, models::MediaTarget,
+    models::MovieId, models::ProviderSubtitle, models::SeriesId, models::SubtitleDeleteOptions,
+    models::SubtitleFlags, models::SubtitleModOptions, models::SubtitleSyncOptions,
 };
 
 use std::collections::BTreeSet;
@@ -551,74 +549,6 @@ async fn yes_is_accepted_before_the_subcommand() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn series_set_profile_sends_without_yes() {
-    let expected = request_of(async |c| {
-        c.series()
-            .set_profile(
-                &const { [SeriesId::new(5).unwrap()] },
-                Some(ProfileId::new(2).unwrap()),
-            )
-            .await
-    })
-    .await;
-    assert_write(
-        expected,
-        &["series", "set-profile", "5", "--profile-id", "2"],
-        &json!({"operation": "set_profile", "seriesIds": [5], "count": 1, "queued": false}),
-        "Done set_profile for series 5",
-    )
-    .await;
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn movies_set_profile_sends_without_yes() {
-    let expected = request_of(async |c| {
-        c.movies()
-            .set_profile(
-                &const { [MovieId::new(3).unwrap()] },
-                Some(ProfileId::new(1).unwrap()),
-            )
-            .await
-    })
-    .await;
-    assert_write(
-        expected,
-        &["movies", "set-profile", "3", "--profile-id", "1"],
-        &json!({"operation": "set_profile", "movieIds": [3], "count": 1, "queued": false}),
-        "Done set_profile for movie 3",
-    )
-    .await;
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn subtitles_extract_sends_without_yes() {
-    let expected = request_of(async |c| {
-        c.subtitles()
-            .extract(MediaRef::Movie(MovieId::new(3).unwrap()), 42, "en")
-            .await
-    })
-    .await;
-    assert_write(
-        expected,
-        &[
-            "subtitles",
-            "extract",
-            "--type",
-            "movie",
-            "--id",
-            "3",
-            "--subtitles-id",
-            "42",
-            "--language",
-            "en",
-        ],
-        &json!({"operation": "extract_subtitles", "movieIds": [3], "count": 1, "queued": true}),
-        "Queued extract_subtitles for movie 3",
-    )
-    .await;
-}
-
-#[tokio::test(flavor = "multi_thread")]
 async fn subtitles_sync_out_of_range_ratio_fails_validation_before_the_gate() {
     let bazarr = MemoryBazarr::new();
     let run = bazarr
@@ -644,61 +574,6 @@ async fn subtitles_sync_out_of_range_ratio_fails_validation_before_the_gate() {
         "error: invalid quality_max_framerate_deviation: must be between 0.0 and 1.0, got -0.1\n"
     ));
     bazarr.assert_no_request();
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn subtitles_translate_sends_without_yes() {
-    let expected = request_of(async |c| {
-        c.subtitles()
-            .translate(
-                MediaRef::Episode(EpisodeId::new(10).unwrap()),
-                "es",
-                &TranslateSource::Path("/tv/ep.en.srt".to_owned()),
-                &SubtitleTranslateOptions {
-                    flags: SubtitleFlags {
-                        forced: false,
-                        hi: false,
-                    },
-                    original_format: false,
-                },
-            )
-            .await
-    })
-    .await;
-    assert_write(
-        expected,
-        &[
-            "subtitles",
-            "translate",
-            "--type",
-            "episode",
-            "--id",
-            "10",
-            "--language",
-            "es",
-            "--path",
-            "/tv/ep.en.srt",
-        ],
-        &json!({"operation": "translate_subtitles", "episodeIds": [10], "count": 1, "queued": true}), "Queued translate_subtitles for episode 10",
-    )
-    .await;
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn system_jobs_force_start_sends_without_yes() {
-    let expected = request_of(async |c| {
-        c.jobs()
-            .control(JobId::new(42).unwrap(), JobAction::ForceStart)
-            .await
-    })
-    .await;
-    assert_write(
-        expected,
-        &["system", "jobs", "force-start", "42"],
-        &json!({"operation": "control_system_job", "jobIds": [42], "count": 1, "queued": false}),
-        "Done control_system_job for job 42",
-    )
-    .await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
