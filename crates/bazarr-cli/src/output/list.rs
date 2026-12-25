@@ -128,10 +128,7 @@ mod tests {
             data: vec![1, 2],
             total: 9,
         };
-        let third = Paging {
-            start: Some(4),
-            length: Some(2),
-        };
+        let third = Paging::window(4, 2);
         assert_eq!(
             page_footer(&page, third).as_deref(),
             Some("Page 3 of 5 (9 records)")

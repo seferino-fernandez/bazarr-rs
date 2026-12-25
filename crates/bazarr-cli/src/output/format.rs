@@ -127,8 +127,8 @@ pub(crate) fn cell<T: Display>(value: Option<&T>) -> String {
 ///
 /// A request with no page size is one page holding every record.
 pub(crate) fn paging_footer(paging: Paging, total: u64) -> String {
-    let size = paging.length.map_or(total, u64::from).max(1);
-    let page = u64::from(paging.start.unwrap_or(0))
+    let size = paging.length().map_or(total, u64::from).max(1);
+    let page = u64::from(paging.start())
         .checked_div(size)
         .unwrap_or_default()
         .saturating_add(1);

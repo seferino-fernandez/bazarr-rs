@@ -83,10 +83,6 @@ fn flags(forced: bool, hi: bool) -> SubtitleFlags {
     SubtitleFlags { forced, hi }
 }
 
-fn paging(start: Option<u32>, length: Option<u32>) -> Paging {
-    Paging { start, length }
-}
-
 fn provider_subtitle(provider: &str, subs_id: &str) -> ProviderSubtitle {
     ProviderSubtitle {
         provider: provider.to_owned(),
@@ -136,7 +132,7 @@ pub(crate) fn request_table() -> Vec<Case> {
     let dir = temp.path();
 
     let every_series_filter = LibraryQuery {
-        paging: paging(Some(0), Some(25)),
+        paging: Paging::window(0, 25),
         sort_by: Some(SeriesSort::EpisodeMissingCount),
         sort_order: Some(SortOrder::Desc),
         monitored: Some(false),
@@ -431,7 +427,7 @@ pub(crate) fn request_table() -> Vec<Case> {
                 client
                     .series()
                     .list(&LibraryQuery {
-                        paging: paging(None, Some(1)),
+                        paging: Paging::window(0, 1),
                         monitored: Some(true),
                         missing: Some(false),
                         ..LibraryQuery::default()
@@ -441,7 +437,12 @@ pub(crate) fn request_table() -> Vec<Case> {
             expect(
                 Method::GET,
                 "/api/series",
-                &[("length", "1"), ("monitored", "true"), ("missing", "false")],
+                &[
+                    ("start", "0"),
+                    ("length", "1"),
+                    ("monitored", "true"),
+                    ("missing", "false"),
+                ],
             ),
         ),
         row::<library::ListTags>(
@@ -694,12 +695,7 @@ pub(crate) fn request_table() -> Vec<Case> {
         ),
         row::<library::ListWanted>(
             "episodes_wanted with paging",
-            capture(async |client| {
-                client
-                    .wanted()
-                    .episodes(paging(Some(0), Some(5)), &[])
-                    .await
-            }),
+            capture(async |client| client.wanted().episodes(Paging::window(0, 5), &[]).await),
             expect(
                 Method::GET,
                 "/api/episodes/wanted",
@@ -724,9 +720,13 @@ pub(crate) fn request_table() -> Vec<Case> {
             ),
         ),
         row::<library::ListWanted>(
-            "movies_wanted with length",
-            capture(async |client| client.wanted().movies(paging(None, Some(5)), &[]).await),
-            expect(Method::GET, "/api/movies/wanted", &[("length", "5")]),
+            "movies_wanted with paging",
+            capture(async |client| client.wanted().movies(Paging::window(5, 5), &[]).await),
+            expect(
+                Method::GET,
+                "/api/movies/wanted",
+                &[("start", "5"), ("length", "5")],
+            ),
         ),
         row::<library::ListWanted>(
             "movies_wanted with paging and an id",
@@ -734,7 +734,7 @@ pub(crate) fn request_table() -> Vec<Case> {
                 client
                     .wanted()
                     .movies(
-                        paging(Some(25), Some(25)),
+                        Paging::window(25, 25),
                         &const { [MovieId::new(7).unwrap()] },
                     )
                     .await
@@ -743,12 +743,7 @@ pub(crate) fn request_table() -> Vec<Case> {
         ),
         row::<history::ListHistory>(
             "episodes_history with paging",
-            capture(async |client| {
-                client
-                    .history()
-                    .episodes(paging(Some(0), Some(10)), None)
-                    .await
-            }),
+            capture(async |client| client.history().episodes(Paging::window(0, 10), None).await),
             expect(
                 Method::GET,
                 "/api/episodes/history",
@@ -760,10 +755,7 @@ pub(crate) fn request_table() -> Vec<Case> {
             capture(async |client| {
                 client
                     .history()
-                    .episodes(
-                        paging(Some(25), Some(25)),
-                        Some(EpisodeId::new(42).unwrap()),
-                    )
+                    .episodes(Paging::window(25, 25), Some(EpisodeId::new(42).unwrap()))
                     .await
             }),
             expect(Method::GET, "/api/episodes/history", &[("episodeid", "42")]),
@@ -780,12 +772,7 @@ pub(crate) fn request_table() -> Vec<Case> {
         ),
         row::<history::ListHistory>(
             "movies_history with paging",
-            capture(async |client| {
-                client
-                    .history()
-                    .movies(paging(Some(0), Some(10)), None)
-                    .await
-            }),
+            capture(async |client| client.history().movies(Paging::window(0, 10), None).await),
             expect(
                 Method::GET,
                 "/api/movies/history",
@@ -1466,7 +1453,7 @@ pub(crate) fn request_table() -> Vec<Case> {
         ),
         row::<blacklist::ListBlacklist>(
             "episodes_blacklist with paging",
-            capture(async |client| client.blacklist().episodes(paging(Some(0), Some(10))).await),
+            capture(async |client| client.blacklist().episodes(Paging::window(0, 10)).await),
             expect(
                 Method::GET,
                 "/api/episodes/blacklist",

@@ -61,10 +61,7 @@ fn lists_filtered_by_id_are_paged_from_every_matching_row() {
         assert_eq!(wire(call).query, query);
     }
 
-    let paging = Paging {
-        start: Some(5),
-        length: Some(3),
-    };
+    let paging = Paging::window(5, 3);
     let episodes = [10, 11].map(|id| EpisodeId::new(id).unwrap());
     let movies = [7, 8].map(|id| MovieId::new(id).unwrap());
     check(

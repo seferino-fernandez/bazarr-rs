@@ -488,18 +488,7 @@ async fn episodes_list_wanted_sends_start_and_length() {
     assert_eq!(run.text_lines(), ["Page 1 of 3 (12 records)"]);
     assert_eq!(
         bazarr.single_request(),
-        request_of(async |c| {
-            c.wanted()
-                .episodes(
-                    Paging {
-                        start: Some(0),
-                        length: Some(5),
-                    },
-                    &[],
-                )
-                .await
-        })
-        .await
+        request_of(async |c| { c.wanted().episodes(Paging::window(0, 5), &[],).await }).await
     );
 }
 

@@ -75,10 +75,7 @@ async fn series_list_page_two_of_ten_sends_start_ten_and_length_ten() {
         request_of(async |c| {
             c.series()
                 .list(&LibraryQuery {
-                    paging: Paging {
-                        start: Some(10),
-                        length: Some(10),
-                    },
+                    paging: Paging::window(10, 10),
                     ..Default::default()
                 })
                 .await

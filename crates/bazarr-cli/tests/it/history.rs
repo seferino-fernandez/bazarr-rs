@@ -241,18 +241,7 @@ async fn episodes_history_list_prints_table_and_paging_footer() {
     assert_eq!(run.text_lines(), ["Page 6 of 69 (137 records)"]);
     assert_eq!(
         bazarr.single_request(),
-        request_of(async |c| {
-            c.history()
-                .episodes(
-                    Paging {
-                        start: Some(10),
-                        length: Some(2),
-                    },
-                    None,
-                )
-                .await
-        })
-        .await
+        request_of(async |c| { c.history().episodes(Paging::window(10, 2), None,).await }).await
     );
 }
 

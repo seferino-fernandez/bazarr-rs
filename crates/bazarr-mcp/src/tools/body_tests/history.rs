@@ -106,18 +106,7 @@ async fn list_episode_history_with_paging() {
         .await;
 
     harness.expect_request(
-        request_of(async |c| {
-            c.history()
-                .episodes(
-                    Paging {
-                        start: Some(20),
-                        length: Some(10),
-                    },
-                    None,
-                )
-                .await
-        })
-        .await,
+        request_of(async |c| c.history().episodes(Paging::window(20, 10), None).await).await,
     );
     assert_episode_history(result.structured(), &json!(137));
 }

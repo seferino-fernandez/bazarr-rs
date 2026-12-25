@@ -22,10 +22,7 @@ use serde_json::Value;
 pub(crate) const API_KEY: &str = "test-key";
 
 /// The request a paged list sends without `--page` or `--page-size`.
-pub(crate) const FIRST_PAGE: Paging = Paging {
-    start: Some(0),
-    length: Some(50),
-};
+pub(crate) const FIRST_PAGE: Paging = Paging::window(0, 50);
 
 /// A base URL nothing listens on, so a spawned command that reaches the
 /// network fails at once with a refused connection.

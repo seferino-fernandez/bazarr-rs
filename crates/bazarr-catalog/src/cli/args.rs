@@ -206,14 +206,12 @@ const MAX_PAGE_SIZE: u32 = 1000;
 /// use bazarr_core::models::Paging;
 ///
 /// let paging = Paging::from(PagingArgs { page: 3, page_size: 25 });
-/// assert_eq!(paging, Paging { start: Some(50), length: Some(25) });
+/// assert_eq!(paging, Paging::window(50, 25));
 /// ```
 impl From<PagingArgs> for Paging {
     fn from(args: PagingArgs) -> Self {
-        Self {
-            start: Some(args.page.saturating_sub(1).saturating_mul(args.page_size)),
-            length: Some(args.page_size),
-        }
+        let start = args.page.saturating_sub(1).saturating_mul(args.page_size);
+        Self::window(start, args.page_size)
     }
 }
 

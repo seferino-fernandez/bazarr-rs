@@ -149,10 +149,7 @@ async fn list_series_with_paging() {
         request_of(async |c| {
             c.series()
                 .list(&LibraryQuery {
-                    paging: Paging {
-                        start: Some(0),
-                        length: Some(10),
-                    },
+                    paging: Paging::window(0, 10),
                     ..Default::default()
                 })
                 .await
@@ -303,10 +300,7 @@ async fn list_movies_verbose_with_paging() {
         request_of(async |c| {
             c.movies()
                 .list(&LibraryQuery {
-                    paging: Paging {
-                        start: Some(50),
-                        length: Some(25),
-                    },
+                    paging: Paging::window(50, 25),
                     ..Default::default()
                 })
                 .await
@@ -405,18 +399,7 @@ async fn list_episodes_wanted_with_paging() {
         .await;
 
     harness.expect_request(
-        request_of(async |c| {
-            c.wanted()
-                .episodes(
-                    Paging {
-                        start: Some(0),
-                        length: Some(5),
-                    },
-                    &[],
-                )
-                .await
-        })
-        .await,
+        request_of(async |c| c.wanted().episodes(Paging::window(0, 5), &[]).await).await,
     );
     assert_wanted_episodes(result.structured(), &json!(12));
 }
@@ -455,18 +438,7 @@ async fn list_movies_wanted_with_paging() {
         .await;
 
     harness.expect_request(
-        request_of(async |c| {
-            c.wanted()
-                .movies(
-                    Paging {
-                        start: Some(5),
-                        length: Some(5),
-                    },
-                    &[],
-                )
-                .await
-        })
-        .await,
+        request_of(async |c| c.wanted().movies(Paging::window(5, 5), &[]).await).await,
     );
     assert_wanted_movies(result.structured(), &json!(3));
 }

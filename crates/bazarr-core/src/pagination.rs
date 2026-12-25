@@ -4,6 +4,8 @@
 //! the endpoint's total matching-row count, when that count is meaningful.
 //! Missing `data` and `total` fields deserialize to empty and zero values.
 
+use std::num::NonZeroU32;
+
 use serde::{Deserialize, Serialize};
 
 /// Contains records and the total count from a Bazarr paginated response.
@@ -44,44 +46,69 @@ pub struct Page<T> {
 
 /// Pages a Bazarr list request: the `start` and `length` query parameters.
 ///
-/// Each field is sent only when set, so [`Paging::default`] sends neither and
-/// Bazarr's own default applies. `start` and `length` are always written
-/// first, in that order.
+/// [`Paging::default`] sends neither, and Bazarr returns every row. Bazarr
+/// ignores a `start` without a positive `length`, so a start alone cannot be
+/// built.
 ///
 /// # Examples
 ///
 /// ```
 /// use bazarr_core::models::Paging;
 ///
-/// let paging = Paging { start: Some(25), length: Some(25) };
-/// assert_ne!(paging, Paging::default());
+/// let second_page = Paging::window(25, 25);
+/// assert_eq!((second_page.start(), second_page.length()), (25, Some(25)));
+/// assert_eq!(Paging::window(25, 0), Paging::default());
 /// ```
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Paging {
-    /// Skips this many rows of the filtered, sorted set.
-    pub start: Option<u32>,
-    /// Returns at most this many rows; Bazarr's default applies when unset.
-    pub length: Option<u32>,
+    // Zero when there is no length.
+    start: u32,
+    length: Option<NonZeroU32>,
 }
 
 impl Paging {
-    /// Appends `start` and `length`, each only when set, at the endpoint's
-    /// current query position.
+    /// Skips `start` rows of the filtered, sorted set and returns at most
+    /// `length` of the rest. As in Bazarr, a `length` of 0 returns every row.
+    #[must_use]
+    pub const fn window(start: u32, length: u32) -> Self {
+        match NonZeroU32::new(length) {
+            Some(length) => Self {
+                start,
+                length: Some(length),
+            },
+            None => Self {
+                start: 0,
+                length: None,
+            },
+        }
+    }
+
+    /// Returns how many rows are skipped.
+    #[must_use]
+    pub const fn start(self) -> u32 {
+        self.start
+    }
+
+    /// Returns the most rows returned, or `None` for every row.
+    #[must_use]
+    pub fn length(self) -> Option<u32> {
+        self.length.map(NonZeroU32::get)
+    }
+
+    /// Appends `start` and `length` at the endpoint's current query position,
+    /// or nothing for every row.
     pub(crate) fn write(self, query: &mut crate::wire::Query) -> &mut crate::wire::Query {
+        if let Some(length) = self.length() {
+            query.int("start", self.start).int("length", length);
+        }
         query
-            .opt_int("start", self.start)
-            .opt_int("length", self.length)
     }
 
     /// Returns the first row to keep and the most rows to keep, for a list
-    /// paged here instead of by Bazarr. As in Bazarr, a length of 0 keeps
-    /// every row.
+    /// paged here instead of by Bazarr.
     pub(crate) fn bounds(self) -> (usize, usize) {
-        let length = self.length.filter(|length| *length > 0);
-        (
-            self.start.unwrap_or(0) as usize,
-            length.map_or(usize::MAX, |length| length as usize),
-        )
+        let length = self.length().map_or(usize::MAX, |length| length as usize);
+        (self.start as usize, length)
     }
 }
 

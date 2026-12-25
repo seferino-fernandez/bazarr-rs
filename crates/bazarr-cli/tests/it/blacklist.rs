@@ -52,15 +52,7 @@ async fn episodes_blacklist_list_prints_table() {
     );
     assert_eq!(
         bazarr.single_request(),
-        request_of(async |c| {
-            c.blacklist()
-                .episodes(Paging {
-                    start: Some(0),
-                    length: Some(10),
-                })
-                .await
-        })
-        .await
+        request_of(async |c| { c.blacklist().episodes(Paging::window(0, 10)).await }).await
     );
 }
 
@@ -239,15 +231,7 @@ async fn movies_blacklist_list_prints_table() {
     );
     assert_eq!(
         bazarr.single_request(),
-        request_of(async |c| {
-            c.blacklist()
-                .movies(Paging {
-                    start: Some(0),
-                    length: Some(5),
-                })
-                .await
-        })
-        .await
+        request_of(async |c| { c.blacklist().movies(Paging::window(0, 5)).await }).await
     );
 }
 

@@ -203,7 +203,7 @@ impl JsonSchema for PageSize {
 /// let page: PageNumber = serde_json::from_str("2")?;
 /// let size: PageSize = serde_json::from_str("10")?;
 /// let window = Window::new(Some(page), Some(size));
-/// assert_eq!(window.paging(), Paging { start: Some(10), length: Some(10) });
+/// assert_eq!(window.paging(), Paging::window(10, 10));
 ///
 /// let items = window.slice((1..=25).collect());
 /// assert_eq!(items.items, (11..=20).collect::<Vec<_>>());
@@ -233,10 +233,7 @@ impl Window {
 
     /// Converts the window into Bazarr's offset [`Paging`].
     pub fn paging(self) -> Paging {
-        Paging {
-            start: Some(self.offset()),
-            length: Some(self.page_size),
-        }
+        Paging::window(self.offset(), self.page_size)
     }
 
     /// Slices the window's records out of the full list `all`.
@@ -429,24 +426,12 @@ mod tests {
     #[test]
     fn omitted_paging_is_the_first_page_of_25() {
         let args: PageArgs = serde_json::from_value(json!({})).unwrap();
-        assert_eq!(
-            args.window().paging(),
-            Paging {
-                start: Some(0),
-                length: Some(25)
-            }
-        );
+        assert_eq!(args.window().paging(), Paging::window(0, 25));
     }
 
     #[test]
     fn a_page_maps_to_its_offset() {
-        assert_eq!(
-            window(3, 10).paging(),
-            Paging {
-                start: Some(20),
-                length: Some(10)
-            }
-        );
+        assert_eq!(window(3, 10).paging(), Paging::window(20, 10));
     }
 
     #[test]

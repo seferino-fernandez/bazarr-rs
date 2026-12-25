@@ -77,10 +77,7 @@ async fn movies_list_paging_sends_start_and_length_and_offsets_footer() {
         request_of(async |c| {
             c.movies()
                 .list(&LibraryQuery {
-                    paging: Paging {
-                        start: Some(20),
-                        length: Some(2),
-                    },
+                    paging: Paging::window(20, 2),
                     ..Default::default()
                 })
                 .await
@@ -159,10 +156,7 @@ async fn movies_list_passes_every_filter_and_prints_footer() {
         request_of(async |c| {
             c.movies()
                 .list(&LibraryQuery {
-                    paging: Paging {
-                        start: Some(0),
-                        length: Some(25),
-                    },
+                    paging: Paging::window(0, 25),
                     ids: vec![MovieId::new(3).unwrap()],
                     sort_by: Some(MovieSort::AudioLanguage),
                     sort_order: Some(SortOrder::Desc),
@@ -660,18 +654,7 @@ async fn movies_list_wanted_prints_table_and_paging_footer() {
     assert_eq!(run.text_lines(), ["Page 2 of 3 (3 records)"]);
     assert_eq!(
         bazarr.single_request(),
-        request_of(async |c| {
-            c.wanted()
-                .movies(
-                    Paging {
-                        start: Some(1),
-                        length: Some(1),
-                    },
-                    &[],
-                )
-                .await
-        })
-        .await
+        request_of(async |c| { c.wanted().movies(Paging::window(1, 1), &[],).await }).await
     );
 }
 

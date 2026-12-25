@@ -146,7 +146,7 @@ async fn run() -> bazarr_core::Result<()> {
         println!("Bazarr {version}");
     }
 
-    let paging = Paging { start: None, length: Some(25) };
+    let paging = Paging::window(0, 25);
     let wanted = client.wanted().episodes(paging, &[]).await?;
     for episode in &wanted.data {
         println!("{:?} is missing subtitles", episode.episode_title);
