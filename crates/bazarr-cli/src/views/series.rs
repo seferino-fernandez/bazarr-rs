@@ -31,11 +31,10 @@ pub(super) const TAGS_VIEW: ListView<[String], 1> = ListView {
     empty: "No series tags.",
 };
 
-pub(super) fn render(page: Page<Series>, paging: Paging) -> Outcome {
+pub(super) fn render(page: Page<Series>, paging: Paging, filtered: bool) -> Outcome {
     // `total` counts the filtered rows on Bazarr 1.6.2, so the footer holds
     // under any filter.
-    let footer = output::page_footer(&page, paging);
-    Outcome::list(&VIEW, page, |page| &page.data, footer)
+    Outcome::page(&VIEW, page, paging, filtered)
 }
 
 fn rows(series: &[Series]) -> Vec<[String; 7]> {

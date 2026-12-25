@@ -18,7 +18,7 @@ const TASK_VIEW: ListView<[SystemTask], 5> = ListView {
 
 impl View for system::ListSystemTasks {
     fn outcome(output: Vec<SystemTask>, _params: &NoArgs) -> Outcome {
-        Outcome::list(&TASK_VIEW, output, |items| items, None)
+        Outcome::list(&TASK_VIEW, output, |items| items)
     }
 }
 

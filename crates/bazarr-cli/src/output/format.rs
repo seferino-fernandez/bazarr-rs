@@ -1,6 +1,7 @@
 //! Value formatting helpers for the `bazarr` CLI.
 
 use bazarr_core::models::{Paging, Subtitle, SubtitleLanguage};
+use std::borrow::Cow;
 use std::fmt::Display;
 
 /// Formats a subtitle language as `code2` (falling back to `code3`, then the
@@ -122,19 +123,52 @@ pub(crate) fn bool_label(b: Option<bool>) -> &'static str {
 pub(crate) fn cell<T: Display>(value: Option<&T>) -> String {
     value.map_or_default(ToString::to_string)
 }
+
 /// A one-line paging footer: `"Page {page} of {pages} ({total} records)"`,
 /// where `paging` is the request and `total` the filtered set's row count.
 ///
 /// A request with no page size is one page holding every record.
 pub(crate) fn paging_footer(paging: Paging, total: u64) -> String {
+    let (page, pages) = page_of(paging, total);
+    format!("Page {page} of {pages} ({})", records(total))
+}
+
+/// Says why the page answering `paging` has no rows: it is past the end of
+/// `total` rows, the filters match nothing, or, as `empty` words it, there is
+/// nothing to list.
+pub(crate) fn empty_page(
+    empty: &'static str,
+    paging: Paging,
+    total: u64,
+    filtered: bool,
+) -> Cow<'static, str> {
+    let (page, pages) = page_of(paging, total);
+    if total > 0 && page > pages {
+        Cow::Owned(format!(
+            "Page {page} is past the end; the last page is {pages} ({}).",
+            records(total)
+        ))
+    } else if filtered {
+        Cow::Borrowed("Nothing matches the filters.")
+    } else {
+        Cow::Borrowed(empty)
+    }
+}
+
+/// The one-based page `paging` asks for and how many pages `total` rows fill.
+fn page_of(paging: Paging, total: u64) -> (u64, u64) {
     let size = paging.length().map_or(total, u64::from).max(1);
     let page = u64::from(paging.start())
         .checked_div(size)
         .unwrap_or_default()
         .saturating_add(1);
-    let pages = total.div_ceil(size).max(1);
-    let records = if total == 1 { "record" } else { "records" };
-    format!("Page {page} of {pages} ({total} {records})")
+    (page, total.div_ceil(size).max(1))
+}
+
+/// Counts `total` records in words, such as `1 record`.
+fn records(total: u64) -> String {
+    let noun = if total == 1 { "record" } else { "records" };
+    format!("{total} {noun}")
 }
 
 #[cfg(test)]

@@ -2,7 +2,7 @@
 //! and movies missing subtitles.
 
 use bazarr_catalog::ops::library::{self, ListWantedParams, WantedPage};
-use bazarr_core::models::{Page, Paging, WantedEpisode, WantedMovie};
+use bazarr_core::models::{WantedEpisode, WantedMovie};
 
 use super::View;
 use crate::output::Outcome;
@@ -25,20 +25,17 @@ const MOVIE_VIEW: ListView<[WantedMovie], 3> = ListView {
 impl View for library::ListWanted {
     fn outcome(output: WantedPage, params: &ListWantedParams) -> Outcome {
         match output {
-            WantedPage::Episode { page } => render_episodes(page, params.paging),
-            WantedPage::Movie { page } => render_movies(page, params.paging),
+            WantedPage::Episode { page } => Outcome::page(
+                &EPISODE_VIEW,
+                page,
+                params.paging,
+                params.episode_ids.is_some(),
+            ),
+            WantedPage::Movie { page } => {
+                Outcome::page(&MOVIE_VIEW, page, params.paging, params.movie_ids.is_some())
+            }
         }
     }
-}
-
-fn render_episodes(page: Page<WantedEpisode>, paging: Paging) -> Outcome {
-    let footer = output::page_footer(&page, paging);
-    Outcome::list(&EPISODE_VIEW, page, |page| &page.data, footer)
-}
-
-fn render_movies(page: Page<WantedMovie>, paging: Paging) -> Outcome {
-    let footer = output::page_footer(&page, paging);
-    Outcome::list(&MOVIE_VIEW, page, |page| &page.data, footer)
 }
 
 fn episode_rows(items: &[WantedEpisode]) -> Vec<[String; 5]> {

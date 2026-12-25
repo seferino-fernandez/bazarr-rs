@@ -13,7 +13,7 @@ mod tests;
 
 pub(crate) use csv::write_csv;
 pub(crate) use emit::{Outcome, Status, emit};
-pub(crate) use format::{bool_label, cell, paging_footer};
+pub(crate) use format::{bool_label, cell, empty_page, paging_footer};
 pub(crate) use json::{write_json, write_line};
-pub(crate) use list::{ListView, page_footer};
+pub(crate) use list::ListView;
 pub(crate) use table::{OutputFormat, Presentation, TableWidth, write_table_or_empty};

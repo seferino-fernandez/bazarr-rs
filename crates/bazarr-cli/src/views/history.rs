@@ -2,9 +2,7 @@
 //! list`.
 
 use bazarr_catalog::ops::history::{self, HistoryPage, HistoryStatsParams, ListHistoryParams};
-use bazarr_core::models::{
-    EpisodeHistoryEntry, HistoryAction, HistoryStats, MovieHistoryEntry, Page, Paging,
-};
+use bazarr_core::models::{EpisodeHistoryEntry, HistoryAction, HistoryStats, MovieHistoryEntry};
 
 use super::View;
 use crate::output::Outcome;
@@ -52,20 +50,17 @@ impl View for history::GetHistoryStats {
 impl View for history::ListHistory {
     fn outcome(output: HistoryPage, params: &ListHistoryParams) -> Outcome {
         match output {
-            HistoryPage::Episode { page } => render_episodes(page, params.paging),
-            HistoryPage::Movie { page } => render_movies(page, params.paging),
+            HistoryPage::Episode { page } => Outcome::page(
+                &EPISODE_VIEW,
+                page,
+                params.paging,
+                params.episode_id.is_some(),
+            ),
+            HistoryPage::Movie { page } => {
+                Outcome::page(&MOVIE_VIEW, page, params.paging, params.movie_id.is_some())
+            }
         }
     }
-}
-
-fn render_episodes(page: Page<EpisodeHistoryEntry>, paging: Paging) -> Outcome {
-    let footer = output::page_footer(&page, paging);
-    Outcome::list(&EPISODE_VIEW, page, |page| &page.data, footer)
-}
-
-fn render_movies(page: Page<MovieHistoryEntry>, paging: Paging) -> Outcome {
-    let footer = output::page_footer(&page, paging);
-    Outcome::list(&MOVIE_VIEW, page, |page| &page.data, footer)
 }
 
 fn episode_rows(items: &[EpisodeHistoryEntry]) -> Vec<[String; 9]> {

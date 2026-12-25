@@ -75,7 +75,7 @@ const TRACK_VIEW: ListView<SubtitleTracks, 7> = ListView {
 };
 
 fn render_tracks(tracks: SubtitleTracks) -> Outcome {
-    Outcome::list(&TRACK_VIEW, tracks, |items| items, None)
+    Outcome::list(&TRACK_VIEW, tracks, |items| items)
 }
 
 fn track_rows(tracks: &SubtitleTracks) -> Vec<[String; 7]> {
@@ -126,7 +126,7 @@ const INFO_VIEW: ListView<[GuessitInfo], 4> = ListView {
 };
 
 fn render_info(info: Vec<GuessitInfo>) -> Outcome {
-    Outcome::list(&INFO_VIEW, info, |items| items, None)
+    Outcome::list(&INFO_VIEW, info, |items| items)
 }
 
 fn info_rows(info: &[GuessitInfo]) -> Vec<[String; 4]> {
@@ -152,7 +152,7 @@ const CUE_VIEW: ListView<[SubtitleCue], 4> = ListView {
 };
 
 fn render_contents(cues: Vec<SubtitleCue>) -> Outcome {
-    Outcome::list(&CUE_VIEW, cues, |items| items, None)
+    Outcome::list(&CUE_VIEW, cues, |items| items)
 }
 
 fn cue_rows(cues: &[SubtitleCue]) -> Vec<[String; 4]> {

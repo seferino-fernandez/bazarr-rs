@@ -23,7 +23,7 @@ const VIEW: ListView<[ProviderSearchResult], 8> = ListView {
 /// truncated by the table; use `--output json` to copy the full id for a grab.
 impl View for providers::SearchSubtitles {
     fn outcome(output: Vec<ProviderSearchResult>, _params: &SearchSubtitleParams) -> Outcome {
-        Outcome::list(&VIEW, output, |items| items, None)
+        Outcome::list(&VIEW, output, |items| items)
     }
 }
 
@@ -55,7 +55,7 @@ const STATUS_VIEW: ListView<[ProviderStatus], 3> = ListView {
 
 impl View for providers::ListProviders {
     fn outcome(output: Vec<ProviderStatus>, _params: &ListProvidersParams) -> Outcome {
-        Outcome::list(&STATUS_VIEW, output, |items| items, None)
+        Outcome::list(&STATUS_VIEW, output, |items| items)
     }
 }
 

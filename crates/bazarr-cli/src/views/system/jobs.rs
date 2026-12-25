@@ -17,7 +17,7 @@ const JOB_VIEW: ListView<[SystemJob], 5> = ListView {
 
 impl View for system::ListSystemJobs {
     fn outcome(output: Vec<SystemJob>, _params: &ListJobsParams) -> Outcome {
-        Outcome::list(&JOB_VIEW, output, |items| items, None)
+        Outcome::list(&JOB_VIEW, output, |items| items)
     }
 }
 

@@ -23,7 +23,7 @@ const VIEW: ListView<[LibrarySearchResult], 4> = ListView {
 
 impl View for library::SearchLibrary {
     fn outcome(output: Vec<LibrarySearchResult>, _params: &SearchLibraryParams) -> Outcome {
-        Outcome::list(&VIEW, output, |items| items, None)
+        Outcome::list(&VIEW, output, |items| items)
     }
 }
 
@@ -49,11 +49,39 @@ receipt_views!(
 
 impl View for library::ListLibrary {
     fn outcome(output: LibraryPage, params: &ListLibraryParams) -> Outcome {
+        let filtered = is_filtered(params);
         match output {
-            LibraryPage::Series { page } => series::render(page, params.paging),
-            LibraryPage::Movie { page } => movie::render(page, params.paging),
+            LibraryPage::Series { page } => series::render(page, params.paging, filtered),
+            LibraryPage::Movie { page } => movie::render(page, params.paging, filtered),
         }
     }
+}
+
+/// Returns whether `params` narrow the list, so that a list without rows does
+/// not mean an empty library.
+fn is_filtered(params: &ListLibraryParams) -> bool {
+    let ListLibraryParams {
+        media_type: _,
+        paging: _,
+        sort_by: _,
+        sort_order: _,
+        series_ids,
+        movie_ids,
+        monitored,
+        profile_id,
+        no_profile,
+        missing,
+        audio_language,
+        tags,
+    } = params;
+    series_ids.is_some()
+        || movie_ids.is_some()
+        || monitored.is_some()
+        || profile_id.is_some()
+        || *no_profile
+        || missing.is_some()
+        || audio_language.is_some()
+        || !tags.is_empty()
 }
 
 impl View for library::ListTags {
@@ -62,7 +90,7 @@ impl View for library::ListTags {
             LibraryKind::Series => &series::TAGS_VIEW,
             LibraryKind::Movie => &movie::TAGS_VIEW,
         };
-        Outcome::list(view, output, |items| items, None)
+        Outcome::list(view, output, |items| items)
     }
 }
 

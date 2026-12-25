@@ -18,7 +18,7 @@ const BACKUP_VIEW: ListView<[Backup], 3> = ListView {
 
 impl View for system::ListSystemBackups {
     fn outcome(output: Vec<Backup>, _params: &NoArgs) -> Outcome {
-        Outcome::list(&BACKUP_VIEW, output, |items| items, None)
+        Outcome::list(&BACKUP_VIEW, output, |items| items)
     }
 }
 

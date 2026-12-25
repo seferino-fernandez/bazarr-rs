@@ -33,10 +33,8 @@ const MOVIE_VIEW: ListView<[MovieBlacklistEntry], 5> = ListView {
 impl View for blacklist::ListBlacklist {
     fn outcome(output: BlacklistItems, _params: &ListBlacklistParams) -> Outcome {
         match output {
-            BlacklistItems::Episode(items) => {
-                Outcome::list(&EPISODE_VIEW, items, |items| items, None)
-            }
-            BlacklistItems::Movie(items) => Outcome::list(&MOVIE_VIEW, items, |items| items, None),
+            BlacklistItems::Episode(items) => Outcome::list(&EPISODE_VIEW, items, |items| items),
+            BlacklistItems::Movie(items) => Outcome::list(&MOVIE_VIEW, items, |items| items),
         }
     }
 }

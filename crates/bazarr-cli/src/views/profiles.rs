@@ -19,7 +19,7 @@ const VIEW: ListView<[LanguageProfile], 6> = ListView {
 
 impl View for library::ListLanguageProfiles {
     fn outcome(output: Vec<LanguageProfile>, _params: &NoArgs) -> Outcome {
-        Outcome::list(&VIEW, output, |items| items, None)
+        Outcome::list(&VIEW, output, |items| items)
     }
 }
 

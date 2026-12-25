@@ -18,7 +18,7 @@ const VIEW: ListView<[Episode], 6> = ListView {
 
 impl View for library::ListEpisodes {
     fn outcome(output: Vec<Episode>, _params: &ListEpisodesParams) -> Outcome {
-        Outcome::list(&VIEW, output, |items| items, None)
+        Outcome::list(&VIEW, output, |items| items)
     }
 }
 

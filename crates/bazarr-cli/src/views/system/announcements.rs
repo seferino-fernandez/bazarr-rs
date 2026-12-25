@@ -18,7 +18,7 @@ const ANNOUNCEMENT_VIEW: ListView<[Announcement], 5> = ListView {
 
 impl View for system::ListSystemAnnouncements {
     fn outcome(output: Vec<Announcement>, _params: &NoArgs) -> Outcome {
-        Outcome::list(&ANNOUNCEMENT_VIEW, output, |items| items, None)
+        Outcome::list(&ANNOUNCEMENT_VIEW, output, |items| items)
     }
 }
 

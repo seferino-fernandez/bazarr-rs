@@ -18,7 +18,7 @@ const VIEW: ListView<[Language], 4> = ListView {
 
 impl View for system::ListLanguages {
     fn outcome(output: Vec<Language>, _params: &ListLanguagesParams) -> Outcome {
-        Outcome::list(&VIEW, output, |items| items, None)
+        Outcome::list(&VIEW, output, |items| items)
     }
 }
 
@@ -57,7 +57,7 @@ pub(crate) mod tests {
 
     fn render(format: OutputFormat, languages: &[Language]) -> String {
         let mut out = Vec::new();
-        let outcome = Outcome::list(&VIEW, languages.to_vec(), |items| items, None);
+        let outcome = Outcome::list(&VIEW, languages.to_vec(), |items| items);
         emit(&outcome, plain(format), &mut out).unwrap();
         String::from_utf8(out).unwrap()
     }

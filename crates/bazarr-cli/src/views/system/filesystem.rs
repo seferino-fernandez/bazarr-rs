@@ -18,7 +18,7 @@ const DIRECTORY_VIEW: ListView<[DirectoryEntry], 2> = ListView {
 
 impl View for system::BrowseSystemFilesystem {
     fn outcome(output: Vec<DirectoryEntry>, _params: &BrowseFilesystemParams) -> Outcome {
-        Outcome::list(&DIRECTORY_VIEW, output, |items| items, None)
+        Outcome::list(&DIRECTORY_VIEW, output, |items| items)
     }
 }
 
@@ -64,7 +64,7 @@ pub(crate) mod tests {
         let entries: Vec<DirectoryEntry> = Vec::new();
 
         let mut table = Vec::new();
-        let outcome = Outcome::list(&DIRECTORY_VIEW, entries, |items| items, None);
+        let outcome = Outcome::list(&DIRECTORY_VIEW, entries, |items| items);
         emit(&outcome, plain(OutputFormat::Table), &mut table).unwrap();
         let table = String::from_utf8(table).unwrap();
         assert!(

@@ -1,16 +1,17 @@
 //! Owned command results and their single output emitter.
 
+use std::borrow::Cow;
 use std::io::{self, Write};
 
 use bazarr_catalog::{Receipt, ReceiptIds};
-use bazarr_core::models::HistoryStats;
+use bazarr_core::models::{HistoryStats, Page, Paging};
 use serde::Serialize;
 
 use crate::error::CliError;
 
 use super::{
-    ListView, OutputFormat, Presentation, TableWidth, cell, write_csv, write_json, write_line,
-    write_table_or_empty,
+    ListView, OutputFormat, Presentation, TableWidth, cell, empty_page, paging_footer, write_csv,
+    write_json, write_line, write_table_or_empty,
 };
 
 /// An owned response whose presentations are built only when requested.
@@ -24,6 +25,7 @@ struct ListModel<J, M: ?Sized + 'static, const N: usize> {
     model: J,
     view: &'static ListView<M, N>,
     items: fn(&J) -> &M,
+    empty: Cow<'static, str>,
 }
 
 impl<J, M: ?Sized, const N: usize> ListModel<J, M, N> {
@@ -49,7 +51,7 @@ impl<J: Serialize, M: ?Sized, const N: usize> Render for ListModel<J, M, N> {
             &mut out,
             &self.view.headers,
             self.rows(),
-            self.view.empty,
+            &self.empty,
             presentation.width,
         )
     }
@@ -108,11 +110,36 @@ impl Outcome {
         view: &'static ListView<M, N>,
         model: J,
         items: fn(&J) -> &M,
-        footer: Option<String>,
     ) -> Self {
         Self::List {
-            render: Box::new(ListModel { model, view, items }),
-            footer,
+            render: Box::new(ListModel {
+                model,
+                view,
+                items,
+                empty: Cow::Borrowed(view.empty),
+            }),
+            footer: None,
+        }
+    }
+
+    /// Owns the page of a list that answers `paging`. Table mode ends with a
+    /// paging footer or, without rows, says why there are none; `filtered`
+    /// tells whether the request narrowed the list.
+    pub(crate) fn page<T: Serialize + 'static, const N: usize>(
+        view: &'static ListView<[T], N>,
+        page: Page<T>,
+        paging: Paging,
+        filtered: bool,
+    ) -> Self {
+        let has_rows = !page.data.is_empty();
+        Self::List {
+            footer: has_rows.then(|| paging_footer(paging, page.total)),
+            render: Box::new(ListModel {
+                empty: empty_page(view.empty, paging, page.total, filtered),
+                model: page,
+                view,
+                items: |model| &model.data,
+            }),
         }
     }
 
@@ -319,7 +346,7 @@ mod tests {
             rows: |_| panic!("JSON shaped list rows"),
             empty: "No names.",
         };
-        let outcome = Outcome::list(&VIEW, model(), |model| model, None);
+        let outcome = Outcome::list(&VIEW, model(), |model| model);
         assert_eq!(
             render(&outcome, OutputFormat::Json),
             b"{\n  \"name\": \"Ann\"\n}\n"
@@ -374,7 +401,7 @@ mod tests {
             rows: |_| vec![["Ann".to_string()]],
             empty: "No names.",
         };
-        let outcome = Outcome::list(&VIEW, NoJson, |model| model, None);
+        let outcome = Outcome::list(&VIEW, NoJson, |model| model);
         assert_eq!(render(&outcome, OutputFormat::Csv), b"Name\nAnn\n");
         assert_eq!(
             render(&outcome, OutputFormat::Table),

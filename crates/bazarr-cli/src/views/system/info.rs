@@ -27,7 +27,7 @@ const HEALTH_VIEW: ListView<[SystemHealthIssue], 2> = ListView {
 
 impl View for system::ListSystemHealthIssues {
     fn outcome(output: Vec<SystemHealthIssue>, _params: &NoArgs) -> Outcome {
-        Outcome::list(&HEALTH_VIEW, output, |items| items, None)
+        Outcome::list(&HEALTH_VIEW, output, |items| items)
     }
 }
 
@@ -63,7 +63,7 @@ const RELEASE_VIEW: ListView<[SystemRelease], 4> = ListView {
 
 impl View for system::ListSystemReleases {
     fn outcome(output: Vec<SystemRelease>, _params: &NoArgs) -> Outcome {
-        Outcome::list(&RELEASE_VIEW, output, |items| items, None)
+        Outcome::list(&RELEASE_VIEW, output, |items| items)
     }
 }
 

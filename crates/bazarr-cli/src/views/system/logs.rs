@@ -18,7 +18,7 @@ const LOG_VIEW: ListView<[SystemLogEntry], 3> = ListView {
 
 impl View for system::ListSystemLogs {
     fn outcome(output: Page<SystemLogEntry>, _params: &ListLogsParams) -> Outcome {
-        Outcome::list(&LOG_VIEW, output.data, |items| items, None)
+        Outcome::list(&LOG_VIEW, output.data, |items| items)
     }
 }
 
@@ -76,7 +76,7 @@ pub(crate) mod tests {
             message: Some("Secret: /media/tv/Secret/Season 01".to_string()),
             exception: Some("password: swordfish".to_string()),
         }];
-        let outcome = Outcome::list(&LOG_VIEW, entries, |items| items, None);
+        let outcome = Outcome::list(&LOG_VIEW, entries, |items| items);
         let render = |format| {
             let mut out = Vec::new();
             emit(&outcome, plain(format), &mut out).unwrap();
