@@ -133,17 +133,27 @@ pub struct GrabSubtitleParams {
     pub original_format: bool,
 }
 
+impl GrabSubtitleParams {
+    /// The episode or movie the parameters address.
+    fn target(&self) -> Result<MediaTarget> {
+        Ok(MediaTarget::from_parts(
+            self.media_type,
+            self.id,
+            self.series_id,
+        )?)
+    }
+}
+
 impl Run for GrabSubtitles {
     type Params = GrabSubtitleParams;
     type Output = Receipt;
 
     fn check(params: &GrabSubtitleParams) -> Result<()> {
-        MediaTarget::from_parts(params.media_type, params.id, params.series_id)?;
-        Ok(())
+        params.target().map(drop)
     }
 
     async fn call(client: &BazarrClient, params: GrabSubtitleParams) -> Result<Receipt> {
-        let target = MediaTarget::from_parts(params.media_type, params.id, params.series_id)?;
+        let target = params.target()?;
         client
             .providers()
             .grab(

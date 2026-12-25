@@ -802,17 +802,27 @@ pub struct DownloadSubtitleParams {
     pub hi: bool,
 }
 
+impl DownloadSubtitleParams {
+    /// The episode or movie the parameters address.
+    fn target(&self) -> Result<MediaTarget> {
+        Ok(MediaTarget::from_parts(
+            self.media_type,
+            self.id,
+            self.series_id,
+        )?)
+    }
+}
+
 impl Run for DownloadSubtitles {
     type Params = DownloadSubtitleParams;
     type Output = Receipt;
 
     fn check(params: &DownloadSubtitleParams) -> Result<()> {
-        MediaTarget::from_parts(params.media_type, params.id, params.series_id)?;
-        Ok(())
+        params.target().map(drop)
     }
 
     async fn call(client: &BazarrClient, params: DownloadSubtitleParams) -> Result<Receipt> {
-        let target = MediaTarget::from_parts(params.media_type, params.id, params.series_id)?;
+        let target = params.target()?;
         let flags = SubtitleFlags {
             forced: params.forced,
             hi: params.hi,
@@ -907,17 +917,27 @@ pub struct DeleteSubtitleParams {
     pub hi: bool,
 }
 
+impl DeleteSubtitleParams {
+    /// The episode or movie the parameters address.
+    fn target(&self) -> Result<MediaTarget> {
+        Ok(MediaTarget::from_parts(
+            self.media_type,
+            self.id,
+            self.series_id,
+        )?)
+    }
+}
+
 impl Run for DeleteSubtitles {
     type Params = DeleteSubtitleParams;
     type Output = Receipt;
 
     fn check(params: &DeleteSubtitleParams) -> Result<()> {
-        MediaTarget::from_parts(params.media_type, params.id, params.series_id)?;
-        Ok(())
+        params.target().map(drop)
     }
 
     async fn call(client: &BazarrClient, params: DeleteSubtitleParams) -> Result<Receipt> {
-        let target = MediaTarget::from_parts(params.media_type, params.id, params.series_id)?;
+        let target = params.target()?;
         let options = SubtitleDeleteOptions {
             language: params.language,
             flags: SubtitleFlags {
@@ -1015,17 +1035,27 @@ pub struct UploadSubtitleParams {
     pub hi: bool,
 }
 
+impl UploadSubtitleParams {
+    /// The episode or movie the parameters address.
+    fn target(&self) -> Result<MediaTarget> {
+        Ok(MediaTarget::from_parts(
+            self.media_type,
+            self.id,
+            self.series_id,
+        )?)
+    }
+}
+
 impl Run for UploadSubtitles {
     type Params = UploadSubtitleParams;
     type Output = Receipt;
 
     fn check(params: &UploadSubtitleParams) -> Result<()> {
-        MediaTarget::from_parts(params.media_type, params.id, params.series_id)?;
-        Ok(())
+        params.target().map(drop)
     }
 
     async fn call(client: &BazarrClient, params: UploadSubtitleParams) -> Result<Receipt> {
-        let target = MediaTarget::from_parts(params.media_type, params.id, params.series_id)?;
+        let target = params.target()?;
         let upload = SubtitleUpload::open(Path::new(&params.file_path)).await?;
         let flags = SubtitleFlags {
             forced: params.forced,

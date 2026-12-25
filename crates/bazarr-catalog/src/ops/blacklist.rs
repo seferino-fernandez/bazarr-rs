@@ -115,17 +115,27 @@ pub struct AddBlacklistParams {
     pub subtitles_path: String,
 }
 
+impl AddBlacklistParams {
+    /// The episode or movie the parameters address.
+    fn target(&self) -> Result<MediaTarget> {
+        Ok(MediaTarget::from_parts(
+            self.media_type,
+            self.id,
+            self.series_id,
+        )?)
+    }
+}
+
 impl Run for AddBlacklist {
     type Params = AddBlacklistParams;
     type Output = Receipt;
 
     fn check(params: &AddBlacklistParams) -> Result<()> {
-        MediaTarget::from_parts(params.media_type, params.id, params.series_id)?;
-        Ok(())
+        params.target().map(drop)
     }
 
     async fn call(client: &BazarrClient, params: AddBlacklistParams) -> Result<Receipt> {
-        let target = MediaTarget::from_parts(params.media_type, params.id, params.series_id)?;
+        let target = params.target()?;
         client
             .blacklist()
             .add(
