@@ -1575,3 +1575,31 @@ mod tool {
         }
     }
 }
+
+#[cfg(all(test, feature = "cli"))]
+mod tests {
+    use clap::ValueEnum;
+
+    use super::*;
+
+    #[test]
+    fn a_refused_sort_column_lists_the_columns_of_both_kinds() {
+        let series: Vec<_> = SeriesSort::value_variants()
+            .iter()
+            .map(|column| column.as_str())
+            .collect();
+        let movie: Vec<_> = MovieSort::value_variants()
+            .iter()
+            .map(|column| column.as_str())
+            .collect();
+        let refused = serde_json::from_value::<LibrarySortColumn>("size".into()).unwrap_err();
+        assert_eq!(
+            refused.to_string(),
+            format!(
+                "expected a series column ({}) or a movie column ({})",
+                series.join(", "),
+                movie.join(", ")
+            )
+        );
+    }
+}
