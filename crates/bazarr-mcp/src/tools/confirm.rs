@@ -286,7 +286,17 @@ pub(super) fn confirmation_request(
     let elicitation = InputRequest::Elicitation(ElicitRequest::new(form_params(entry, request)?));
     let mut input_requests = BTreeMap::new();
     input_requests.insert(CONFIRM_KEY.to_string(), elicitation);
-    let sealed = codec
+    let sealed = seal(codec, request, SEAL_TTL)?;
+    Ok(InputRequiredResult::new(Some(input_requests), Some(sealed)))
+}
+
+/// Seals the state that confirms `request` once, until `ttl` has passed.
+fn seal(
+    codec: &RequestStateCodec,
+    request: &CallToolRequestParams,
+    ttl: Duration,
+) -> Result<String, String> {
+    codec
         .seal_json_with(
             &json!({
                 "tool": request.name,
@@ -295,12 +305,10 @@ pub(super) fn confirmation_request(
                 "confirmationId": format!("{:032x}", Uuid::new_v4().as_u128()),
             }),
             &SealOptions::new()
-                .ttl(SEAL_TTL)
+                .ttl(ttl)
                 .associated_data(request.name.as_bytes()),
         )
-        .map_err(|_error| "internal: the confirmation state could not be sealed".to_owned())?;
-
-    Ok(InputRequiredResult::new(Some(input_requests), Some(sealed)))
+        .map_err(|_error| "internal: the confirmation state could not be sealed".to_owned())
 }
 
 pub(super) enum Verdict {
@@ -374,13 +382,14 @@ pub(super) fn verify_confirmation(
 mod tests {
     use std::collections::BTreeMap;
     use std::sync::Mutex;
+    use std::time::Duration;
 
     use rmcp::model::{CallToolRequestParams, JsonObject};
     use serde_json::json;
 
     use super::{
         CONSUMED_CAPACITY, ConsumedConfirmations, RequestStateCodec, SealOptions, Verdict,
-        args_fingerprint, confirmation_request, verify_confirmation,
+        args_fingerprint, confirmation_request, seal, verify_confirmation,
     };
     use crate::tools::catalogue::Entry;
 
@@ -621,6 +630,38 @@ mod tests {
     }
 
     #[test]
+    fn an_expired_state_is_rejected() {
+        let initial = request("bazarr_delete_system_job", 7);
+        let ttl = Duration::from_millis(1);
+        let sealed = seal(&codec(), &initial, ttl).expect("state seals");
+        let retry = retry_with_response(
+            &initial,
+            sealed.clone(),
+            json!({"action": "accept", "content": {"confirm": true}}),
+        );
+        // The codec reads the wall clock, which has no test double.
+        std::thread::sleep(ttl * 10);
+
+        let error = verify_confirmation(&codec(), &Mutex::default(), &sealed, &retry)
+            .err()
+            .expect("an expired state must be rejected");
+        assert_eq!(
+            error.message,
+            "stale or invalid confirmation state; call the tool again"
+        );
+    }
+
+    #[test]
+    fn a_missing_response_is_rejected() {
+        let initial = request("bazarr_delete_system_job", 7);
+        let sealed = sealed_for(&initial);
+        let error = verify_confirmation(&codec(), &Mutex::default(), &sealed, &initial)
+            .err()
+            .expect("a missing response must be rejected");
+        assert_eq!(error.message, "missing confirmation response");
+    }
+
+    #[test]
     fn a_malformed_response_is_rejected_without_repeating_it() {
         let initial = request("bazarr_delete_system_job", 7);
         let sealed = sealed_for(&initial);
@@ -690,8 +731,6 @@ mod tests {
 
     #[test]
     fn interactive_error_reasons_cover_timeout_cancel_and_other() {
-        use std::time::Duration;
-
         use rmcp::service::ServiceError;
 
         use super::interactive_error_reason;
