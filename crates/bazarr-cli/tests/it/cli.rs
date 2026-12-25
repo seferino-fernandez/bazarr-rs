@@ -1,9 +1,13 @@
 //! CLI behavior and process-level smoke tests.
 
+use bazarr_core::Method;
+use bazarr_core::testing::Canned;
+
 use crate::common::{MemoryBazarr, UNREACHABLE, command, empty_config, spawn, std_command};
 
 use predicates::prelude::{Predicate, PredicateBooleanExt};
 use predicates::str::{contains, starts_with};
+use serde_json::json;
 
 #[test]
 fn completions_generates_static_script() {
@@ -607,4 +611,58 @@ fn verbose_logs_reach_redirected_stderr_without_escape_codes() {
         );
         assert!(!stderr.contains("\x1b["), "{no_color:?}: {stderr:?}");
     }
+}
+
+/// Text with escape codes, a bell, a line break and a tab.
+const AWKWARD: &str = "a\u{1b}[31m\u{9b}2J\u{7}b\n\tc";
+
+#[tokio::test(flavor = "multi_thread")]
+async fn messages_print_the_text_bazarr_sent_unchanged() {
+    let refused = Canned::status(
+        500.try_into().unwrap_or_default(),
+        json!({ "message": AWKWARD }).to_string(),
+    );
+    for (method, route, response, args) in [
+        (
+            Method::GET,
+            "/api/system/status",
+            Canned::json(&json!({"data": {"operating_system": AWKWARD}})),
+            &["status"][..],
+        ),
+        (
+            Method::GET,
+            "/api/system/ping",
+            Canned::json(&json!({ "status": AWKWARD })),
+            &["system", "ping"],
+        ),
+        (
+            Method::POST,
+            "/api/system/webhooks/test",
+            Canned::json(&json!({"data": {"success": true, "message": AWKWARD}})),
+            &["system", "webhooks", "test"],
+        ),
+        (Method::GET, "/api/movies", refused, &["movies", "list"]),
+    ] {
+        let run = MemoryBazarr::with_response(method, route, response)
+            .run("table", args)
+            .await;
+        let printed = format!("{}{}", run.stdout, run.stderr);
+        assert!(printed.contains(AWKWARD), "{args:?}: {printed:?}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn every_format_keeps_the_escape_codes_of_a_title() {
+    const TITLE: &str = "a\u{1b}[31m\u{9b}2J\u{7}b";
+    let bazarr = MemoryBazarr::with_response(
+        Method::GET,
+        "/api/movies",
+        Canned::json(&json!({"data": [{"radarrId": 3, "title": TITLE}], "total": 1})),
+    );
+    for format in ["table", "csv"] {
+        let run = bazarr.run(format, &["movies", "list"]).await;
+        assert!(run.success().contains(TITLE), "{format}: {:?}", run.stdout);
+    }
+    let parsed = bazarr.run("json", &["movies", "list"]).await.json();
+    assert_eq!(parsed["data"][0]["title"], TITLE);
 }

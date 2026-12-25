@@ -87,6 +87,9 @@ bazarr --output json status | jq '.bazarr_version'
 bazarr --output csv status > status.csv
 ```
 
+Bazarr's text is printed as Bazarr sent it, escape codes included, so a title
+that holds terminal codes can recolour or clear your terminal.
+
 Write commands (actions, subtitle grab/download/upload/delete, blacklist changes, profile
 changes, task runs, job control, and so on) print a receipt: the operation that ran and
 the ids it targeted. Under `table` it is one line, such as

@@ -38,15 +38,21 @@ impl CliError {
         }
     }
 
-    /// Writes the error as one `bazarr:` line, then a line per hint, and
-    /// returns its exit status. A broken pipe prints nothing.
+    /// Writes the error after `bazarr:`, Bazarr's text in it as Bazarr sent it,
+    /// then a line per hint, and returns its exit status. A broken pipe prints
+    /// nothing.
     pub(crate) fn report(&self, err: &mut impl Write) -> ExitCode {
         if let Self::Output(error) = self
             && error.kind() == io::ErrorKind::BrokenPipe
         {
             return ExitCode::SUCCESS;
         }
-        let mut lines = vec![one_line(&self.to_string())];
+        let mut message = self.to_string();
+        if message.ends_with('\n') {
+            // The line break that ends Bazarr's text ends the line.
+            message.pop();
+        }
+        let mut lines = vec![message];
         if let Self::Runtime(error) = self {
             lines.extend(hints(error).into_iter().map(|hint| format!("hint: {hint}")));
         }
@@ -107,24 +113,6 @@ fn hints(error: &Error) -> Vec<&'static str> {
     hints
 }
 
-/// Folds line breaks so each cause stays on its one line.
-fn one_line(text: &str) -> String {
-    let mut line = String::with_capacity(text.len());
-    let mut after_break = false;
-    for ch in text.chars() {
-        if matches!(ch, '\n' | '\r') {
-            if !after_break {
-                line.push(' ');
-            }
-            after_break = true;
-        } else {
-            line.push(ch);
-            after_break = false;
-        }
-    }
-    line
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -136,12 +124,12 @@ mod tests {
     }
 
     #[test]
-    fn an_output_error_folds_line_breaks_into_one_line() {
-        let (text, code) = reported(&CliError::Output(io::Error::other(
-            "disk full\n\r\nretry later\rnow",
-        )));
-        assert_eq!(code, ExitCode::FAILURE);
-        assert_eq!(text, "bazarr: writing output: disk full retry later now\n");
+    fn an_error_keeps_its_line_breaks_and_adds_no_blank_line() {
+        for message in ["disk full\n\tretry\rnow", "disk full\n\tretry\rnow\n"] {
+            let (text, code) = reported(&CliError::Output(io::Error::other(message)));
+            assert_eq!(code, ExitCode::FAILURE);
+            assert_eq!(text, "bazarr: writing output: disk full\n\tretry\rnow\n");
+        }
     }
 
     #[test]
