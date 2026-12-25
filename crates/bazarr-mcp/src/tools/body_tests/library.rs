@@ -73,6 +73,14 @@ pub(super) const COVERAGE: Coverage = &[
         "bazarr_list_wanted",
         list_wanted_movies_given_episode_ids_is_refused_before_any_request,
     ),
+    (
+        "bazarr_list_library",
+        lists_given_an_empty_id_filter_are_refused_before_any_request,
+    ),
+    (
+        "bazarr_list_wanted",
+        lists_given_an_empty_id_filter_are_refused_before_any_request,
+    ),
 ];
 
 /// Asserts `page` is the mapped [`fixtures::SERIES_PAGE`].
@@ -794,4 +802,26 @@ async fn list_wanted_movies_given_episode_ids_is_refused_before_any_request() {
         "invalid episode_ids: media_type movie takes no episode_ids"
     );
     harness.expect_no_requests();
+}
+
+#[tokio::test]
+async fn lists_given_an_empty_id_filter_are_refused_before_any_request() {
+    let harness = ToolHarness::start();
+
+    for (tool, media_type, filter) in [
+        ("bazarr_list_library", "series", "series_ids"),
+        ("bazarr_list_library", "movie", "movie_ids"),
+        ("bazarr_list_wanted", "episode", "episode_ids"),
+        ("bazarr_list_wanted", "movie", "movie_ids"),
+    ] {
+        let result = harness
+            .call(tool, json!({"media_type": media_type, filter: []}))
+            .await;
+
+        assert_eq!(
+            result.error_text(),
+            format!("{filter} must contain at least one id")
+        );
+        harness.expect_no_requests();
+    }
 }

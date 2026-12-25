@@ -77,6 +77,22 @@ async fn episodes_list_repeats_series_ids() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn episodes_list_takes_one_kind_of_id() {
+    let bazarr = MemoryBazarr::new();
+    let run = bazarr
+        .run(
+            "table",
+            &["episodes", "list", "--series-id", "1", "--episode-id", "99"],
+        )
+        .await;
+    assert!(run.usage_error().starts_with(
+        "error: the argument '--series-id <SERIES_ID>' cannot be used with \
+         '--episode-id <EPISODE_ID>'\n"
+    ));
+    bazarr.assert_no_request();
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn episodes_list_prints_empty_message() {
     let bazarr = MemoryBazarr::with_response(
         Method::GET,

@@ -2313,7 +2313,7 @@ Browse episodes and their subtitles
 Usage: bazarr episodes [OPTIONS] <COMMAND>
 
 Commands:
-  list       List episodes for one or more series and/or specific episodes
+  list       List the episodes of one or more series, or specific episodes
   subtitles  Search, download, and manage an episode's subtitles
   wanted     List episodes missing subtitles
   blacklist  Manage the subtitle blacklist for episodes
@@ -2361,9 +2361,9 @@ Global options:
           
           -q silences logging. When passed, overrides BAZARR_LOG_LEVEL and the configured log.level. RUST_LOG overrides everything.
 ==== bazarr episodes list
-List episodes for one or more series and/or specific episodes.
+List the episodes of one or more series, or specific episodes.
 
-At least one `--series-id` or `--episode-id` is required; Bazarr rejects an unfiltered query.
+Pass either `--series-id` or `--episode-id`, not both; each can be repeated.
 
 Usage: bazarr episodes list [OPTIONS] <--series-id <SERIES_ID>|--episode-id <EPISODE_ID>>
 

@@ -380,7 +380,7 @@ pub trait LibraryListKind:
     const KIND: LibraryKind;
 
     /// Places the id filter in the list parameters' series or movie ids.
-    fn split_ids(ids: Vec<Self::Id>) -> (Option<Vec<SeriesId>>, Option<Vec<MovieId>>);
+    fn split_ids(ids: Option<Vec<Self::Id>>) -> (Option<Vec<SeriesId>>, Option<Vec<MovieId>>);
 
     /// Converts the sort column into a [`LibrarySortColumn`].
     fn column(self) -> LibrarySortColumn;
@@ -393,8 +393,8 @@ impl LibraryListKind for SeriesSort {
     const IDS_HELP: &'static str = "Filter to specific Sonarr series ids (repeatable)";
     const KIND: LibraryKind = LibraryKind::Series;
 
-    fn split_ids(ids: Vec<SeriesId>) -> (Option<Vec<SeriesId>>, Option<Vec<MovieId>>) {
-        (Some(ids), None)
+    fn split_ids(ids: Option<Vec<SeriesId>>) -> (Option<Vec<SeriesId>>, Option<Vec<MovieId>>) {
+        (ids, None)
     }
 
     fn column(self) -> LibrarySortColumn {
@@ -409,8 +409,8 @@ impl LibraryListKind for MovieSort {
     const IDS_HELP: &'static str = "Filter to specific Radarr movie ids (repeatable)";
     const KIND: LibraryKind = LibraryKind::Movie;
 
-    fn split_ids(ids: Vec<MovieId>) -> (Option<Vec<SeriesId>>, Option<Vec<MovieId>>) {
-        (None, Some(ids))
+    fn split_ids(ids: Option<Vec<MovieId>>) -> (Option<Vec<SeriesId>>, Option<Vec<MovieId>>) {
+        (None, ids)
     }
 
     fn column(self) -> LibrarySortColumn {
