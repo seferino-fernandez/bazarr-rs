@@ -15,7 +15,7 @@ fn http_error() -> Error {
         .get("http://u:p@host:99999/x?apikey=test-key")
         .build()
         .expect_err("an out-of-range port fails to build");
-    crate::transport::http_error(source)
+    crate::transport::http_error(source, Some(Method::POST))
 }
 
 /// Builds a decoder failure on a body that quotes [`SECRET_URL`].
@@ -48,6 +48,7 @@ fn rows() -> Vec<(Error, &'static str, bool, &'static str, bool, bool)> {
         (
             Error::Timeout {
                 kind: TimeoutKind::Transfer,
+                method: Method::POST,
             },
             "the transfer timeout elapsed before Bazarr answered",
             false,
@@ -105,6 +106,7 @@ fn rows() -> Vec<(Error, &'static str, bool, &'static str, bool, bool)> {
         ),
         (
             Error::Api(ApiError::from_body(
+                Method::DELETE,
                 404,
                 format!("{SECRET_URL} missing {API_KEY}").as_bytes(),
                 Some(&key),
@@ -267,30 +269,59 @@ fn transport_error_source_holds_no_url() {
     assert!(!text.contains(API_KEY), "{text}");
 }
 
-#[test]
-fn a_read_that_does_not_decode_has_a_known_outcome() {
-    assert!(!deserialization(Endpoint::new(Method::GET, &["api", "series"])).outcome_unknown());
+/// Lists the failures of a `method` request, each with whether a write that
+/// failed this way may have taken effect.
+fn failures(method: &Method) -> Vec<(Error, bool)> {
+    let http = |cause| {
+        let Error::Http(error) = http_error() else {
+            panic!("expected a transport error")
+        };
+        Error::Http(HttpError {
+            method: Some(method.clone()),
+            cause,
+            ..error
+        })
+    };
+    let timeout = |kind| Error::Timeout {
+        kind,
+        method: method.clone(),
+    };
+    let api = |status| Error::Api(ApiError::from_body(method.clone(), status, b"", None));
+    vec![
+        (http(HttpCause::Refused), false),
+        (http(HttpCause::Dns), false),
+        (http(HttpCause::Tls), false),
+        (http(HttpCause::Connect), false),
+        (http(HttpCause::Body), true),
+        (http(HttpCause::Other), true),
+        (timeout(TimeoutKind::Connect), false),
+        (timeout(TimeoutKind::Request), true),
+        (timeout(TimeoutKind::Transfer), true),
+        (api(400), false),
+        (api(500), false),
+        (api(502), true),
+        (api(503), false),
+        (api(504), true),
+        (
+            deserialization(Endpoint::new(method.clone(), &["api", "subtitles"])),
+            true,
+        ),
+    ]
 }
 
 #[test]
-fn connect_timeout_has_a_known_outcome() {
-    assert!(
-        !Error::Timeout {
-            kind: TimeoutKind::Connect
-        }
-        .outcome_unknown()
-    );
-    assert!(
-        Error::Timeout {
-            kind: TimeoutKind::Request
-        }
-        .outcome_unknown()
-    );
+fn only_a_write_that_may_have_reached_bazarr_has_an_unknown_outcome() {
+    for (error, unknown) in failures(&Method::PATCH) {
+        assert_eq!(error.outcome_unknown(), unknown, "PATCH: {error:?}");
+    }
+    for (error, _) in failures(&Method::GET) {
+        assert!(!error.outcome_unknown(), "GET: {error:?}");
+    }
 }
 
 #[test]
 fn api_error_other_than_404_is_not_not_found() {
-    assert!(!Error::Api(ApiError::from_body(400, b"", None)).is_not_found());
+    assert!(!Error::Api(ApiError::from_body(Method::GET, 400, b"", None)).is_not_found());
 }
 
 #[test]
@@ -317,7 +348,7 @@ fn api_error_masks_the_api_key_and_keeps_the_other_text() {
     ];
     for (key, body, expected) in rows {
         let key = key.map(SecretString::from);
-        let error = ApiError::from_body(500, body.as_bytes(), key.as_ref());
+        let error = ApiError::from_body(Method::GET, 500, body.as_bytes(), key.as_ref());
         assert_eq!(error.message(), expected, "{body}");
     }
 }
@@ -325,7 +356,12 @@ fn api_error_masks_the_api_key_and_keeps_the_other_text() {
 #[test]
 fn api_error_reads_the_text_of_a_json_string_body() {
     // Bazarr answers most refusals with a bare JSON string and a newline.
-    let error = ApiError::from_body(404, b"\"Episode \\\"Pilot\\\" not found\"\n", None);
+    let error = ApiError::from_body(
+        Method::GET,
+        404,
+        b"\"Episode \\\"Pilot\\\" not found\"\n",
+        None,
+    );
     assert_eq!(error.message(), "Episode \"Pilot\" not found");
 }
 
@@ -335,7 +371,12 @@ fn api_error_drops_a_key_the_cap_cuts_in_two() {
     for written in ["k3y/+vabcdef", "k3y%2F%2Bvabcdef"] {
         for kept in 1..written.len() {
             let text = "x".repeat(MAX_ERROR_BODY_BYTES - kept);
-            let error = ApiError::from_body(500, format!("{text}{written}").as_bytes(), Some(&key));
+            let error = ApiError::from_body(
+                Method::GET,
+                500,
+                format!("{text}{written}").as_bytes(),
+                Some(&key),
+            );
             assert_eq!(error.message(), format!("{text}…"), "{kept} of {written}");
         }
     }
@@ -344,7 +385,12 @@ fn api_error_drops_a_key_the_cap_cuts_in_two() {
 #[test]
 fn api_error_stays_capped_when_masking_lengthens_the_text() {
     let body = "k".repeat(8192);
-    let error = ApiError::from_body(500, body.as_bytes(), Some(&SecretString::from("k")));
+    let error = ApiError::from_body(
+        Method::GET,
+        500,
+        body.as_bytes(),
+        Some(&SecretString::from("k")),
+    );
     assert_eq!(error.message(), format!("{}…", "*".repeat(8192)));
 }
 

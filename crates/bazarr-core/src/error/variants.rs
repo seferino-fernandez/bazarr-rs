@@ -1,3 +1,4 @@
+use super::http::is_write;
 use super::{ApiError, ConfigError, DeserializationError, Endpoint, HttpError, TimeoutKind};
 use crate::models::JobId;
 use reqwest::Method;
@@ -51,6 +52,8 @@ pub enum Error {
     Timeout {
         /// Names the limit that elapsed.
         kind: TimeoutKind,
+        /// Contains the request's HTTP method.
+        method: Method,
     },
 
     /// Reports a 3xx response, which the client never follows.
@@ -190,33 +193,35 @@ impl Error {
         }
     }
 
-    /// Returns `true` when the request may have reached Bazarr without a usable answer.
+    /// Returns `true` when a write failed but may have taken effect in Bazarr.
     ///
-    /// When this is `true`, a write may or may not have taken effect.
     /// That covers a transport failure after the request was sent, a request
-    /// or transfer timeout, and a write whose success body did not decode.
+    /// or transfer timeout, a 502 or 504 from a proxy in front of Bazarr, and
+    /// a success body that did not decode. It is `false` for every read,
+    /// which changes nothing and can be sent again.
     ///
     /// # Examples
     ///
     /// ```
-    /// use bazarr_core::{Error, error::TimeoutKind};
+    /// use bazarr_core::{Error, Method, error::TimeoutKind};
     ///
-    /// assert!(Error::Timeout { kind: TimeoutKind::Request }.outcome_unknown());
-    /// assert!(!Error::Timeout { kind: TimeoutKind::Connect }.outcome_unknown());
-    /// assert!(!Error::Authentication.outcome_unknown());
+    /// let timeout = |kind, method| Error::Timeout { kind, method };
+    /// assert!(timeout(TimeoutKind::Request, Method::POST).outcome_unknown());
+    /// assert!(!timeout(TimeoutKind::Connect, Method::POST).outcome_unknown());
+    /// assert!(!timeout(TimeoutKind::Request, Method::GET).outcome_unknown());
     /// ```
     #[must_use]
     pub fn outcome_unknown(&self) -> bool {
         match self {
             Self::Http(error) => error.outcome_unknown(),
-            Self::Timeout { kind } => *kind != TimeoutKind::Connect,
-            Self::Deserialization { endpoint, .. } => *endpoint.method() != Method::GET,
+            Self::Timeout { kind, method } => is_write(method) && *kind != TimeoutKind::Connect,
+            Self::Api(api) => api.outcome_unknown(),
+            Self::Deserialization { endpoint, .. } => is_write(endpoint.method()),
             Self::Redirected { .. }
             | Self::Authentication
             | Self::Forbidden
             | Self::NotFound { .. }
             | Self::JobNotPending { .. }
-            | Self::Api(_)
             | Self::RateLimited { .. }
             | Self::InvalidInput { .. }
             | Self::Config(_)

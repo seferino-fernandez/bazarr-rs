@@ -160,7 +160,7 @@ impl HttpTransport {
             builder = builder.tls_certs_only([]);
         }
         Ok(Self {
-            http: builder.build().map_err(http_error)?,
+            http: builder.build().map_err(|error| http_error(error, None))?,
             base_url,
             api_key: None,
             timeout,
@@ -239,11 +239,11 @@ impl Transport for HttpTransport {
     ) -> Pin<Box<dyn Future<Output = Result<Incoming>> + Send + '_>> {
         Box::pin(async move {
             let Outgoing { method, target } = outgoing;
-            let (mut builder, timeout_kind) = self.prepare(method, target)?;
+            let (mut builder, timeout_kind) = self.prepare(method.clone(), target)?;
             if let Some(api_key) = &self.api_key {
                 builder = builder.header(API_KEY_HEADER, api_key.clone());
             }
-            let failed = |error| transport_error(error, timeout_kind);
+            let failed = |error| transport_error(error, timeout_kind, method.clone());
             let res = builder.send().await.map_err(failed)?;
             let status = res.status();
             let url = res.url().clone();
@@ -309,23 +309,25 @@ async fn capped_body(mut res: reqwest::Response) -> reqwest::Result<Bytes> {
 /// to [`Error::Http`] otherwise.
 ///
 /// A timeout while connecting is [`TimeoutKind::Connect`]; any other timeout
-/// is `kind`, the limit the request was sent under.
-fn transport_error(error: reqwest::Error, kind: TimeoutKind) -> Error {
+/// is `kind`, the limit the `method` request was sent under.
+fn transport_error(error: reqwest::Error, kind: TimeoutKind, method: Method) -> Error {
     if error.is_timeout() {
         let kind = if error.is_connect() {
             TimeoutKind::Connect
         } else {
             kind
         };
-        return Error::Timeout { kind };
+        return Error::Timeout { kind, method };
     }
-    http_error(error)
+    http_error(error, Some(method))
 }
 
 /// Wraps a reqwest failure as [`Error::Http`], naming its cause and
-/// dropping the URL, which can carry credentials.
-pub(crate) fn http_error(error: reqwest::Error) -> Error {
+/// dropping the URL, which can carry credentials. `method` is the request's,
+/// or `None` when building the client failed.
+pub(crate) fn http_error(error: reqwest::Error, method: Option<Method>) -> Error {
     Error::Http(HttpError {
+        method,
         cause: http_cause(&error),
         inner: error.without_url(),
     })

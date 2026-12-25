@@ -1,4 +1,10 @@
+use reqwest::Method;
 use std::fmt;
+
+/// Reports whether a `method` request can change something in Bazarr.
+pub(super) fn is_write(method: &Method) -> bool {
+    !method.is_safe()
+}
 
 /// Names the time limit an [`Error::Timeout`](super::Error::Timeout) exceeded.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -72,14 +78,16 @@ impl fmt::Display for HttpCause {
 /// own error is reachable through [`source`](std::error::Error::source).
 #[derive(Debug)]
 pub struct HttpError {
+    /// Holds the request's method, or `None` when building the client failed.
+    pub(crate) method: Option<Method>,
     pub(crate) cause: HttpCause,
     pub(crate) inner: reqwest::Error,
 }
 
 impl HttpError {
-    /// Returns true when the request may have reached Bazarr.
-    pub(crate) fn outcome_unknown(&self) -> bool {
-        !self.cause.before_send()
+    /// Returns true for a write that may have reached Bazarr.
+    pub(super) fn outcome_unknown(&self) -> bool {
+        self.method.as_ref().is_some_and(is_write) && !self.cause.before_send()
     }
 }
 

@@ -718,7 +718,7 @@ async fn truncated_body_is_a_transport_error() {
     let err = client_for(&base_url).system().status().await.unwrap_err();
     stub.await.unwrap();
     assert!(matches!(err, Error::Http(_)), "{err:?}");
-    assert!(err.outcome_unknown(), "the request reached the server");
+    assert!(!err.outcome_unknown(), "a read has no outcome to lose");
 }
 
 /// Names the variable that makes a child test run, holding its base URL.
@@ -1017,11 +1017,13 @@ async fn a_response_slower_than_the_request_timeout_is_a_request_timeout() {
         matches!(
             error,
             Error::Timeout {
-                kind: TimeoutKind::Request
+                kind: TimeoutKind::Request,
+                ..
             }
         ),
         "{error:?}"
     );
+    assert!(!error.outcome_unknown(), "a read has no outcome to lose");
 }
 
 #[tokio::test]
@@ -1034,11 +1036,13 @@ async fn an_upload_slower_than_the_transfer_timeout_is_a_transfer_timeout() {
         matches!(
             error,
             Error::Timeout {
-                kind: TimeoutKind::Transfer
+                kind: TimeoutKind::Transfer,
+                ..
             }
         ),
         "{error:?}"
     );
+    assert!(error.outcome_unknown(), "Bazarr may have kept the upload");
 }
 
 #[tokio::test]

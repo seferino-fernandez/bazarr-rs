@@ -1,3 +1,5 @@
+use super::http::is_write;
+use reqwest::Method;
 use secrecy::{ExposeSecret, SecretString};
 use thiserror::Error;
 
@@ -18,22 +20,33 @@ const MASKED_KEY: &str = "********";
 /// # Examples
 ///
 /// ```compile_fail,E0451
-/// let error = bazarr_core::ApiError { status: 500, message: String::new() };
+/// let error = bazarr_core::ApiError {
+///     method: bazarr_core::Method::GET,
+///     status: 500,
+///     message: String::new(),
+/// };
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 #[error("API error ({status}): {message}")]
 pub struct ApiError {
+    method: Method,
     status: u16,
     message: String,
 }
 
 impl ApiError {
-    /// Builds the error for a `status` response whose body is `body`.
+    /// Builds the error for a `status` response to a `method` request, whose
+    /// body is `body`.
     ///
     /// Only the first [`MAX_ERROR_BODY_BYTES`] bytes are read; a longer body
     /// (the HTTP transport stops one byte past the cap) is marked as cut.
     /// Masking can lengthen the text, so the cap applies again afterwards.
-    pub(crate) fn from_body(status: u16, body: &[u8], api_key: Option<&SecretString>) -> Self {
+    pub(crate) fn from_body(
+        method: Method,
+        status: u16,
+        body: &[u8],
+        api_key: Option<&SecretString>,
+    ) -> Self {
         let capped = body.get(..MAX_ERROR_BODY_BYTES).unwrap_or(body);
         let cut = capped.len() < body.len();
         let text = String::from_utf8_lossy(capped);
@@ -43,13 +56,23 @@ impl ApiError {
             message.truncate(message.floor_char_boundary(MAX_ERROR_BODY_BYTES));
             message.push('…');
         }
-        Self { status, message }
+        Self {
+            method,
+            status,
+            message,
+        }
     }
 
     /// Returns the response's HTTP status code.
     #[must_use]
     pub fn status(&self) -> u16 {
         self.status
+    }
+
+    /// Returns true for a write that Bazarr may have applied: a proxy in front
+    /// of it answers 502 or 504 when it did not get Bazarr's own answer.
+    pub(super) fn outcome_unknown(&self) -> bool {
+        is_write(&self.method) && matches!(self.status, 502 | 504)
     }
 
     /// Returns the capped error message, with the client's API key masked.

@@ -200,6 +200,7 @@ mod tests {
     fn an_unknown_outcome_says_to_list_before_retrying() {
         let message = text(Error::Timeout {
             kind: TimeoutKind::Request,
+            method: Method::POST,
         });
         assert_eq!(
             message,

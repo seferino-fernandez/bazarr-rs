@@ -110,6 +110,16 @@ async fn a_decoded_failure_status_returns_its_body_and_any_other_body_is_an_api_
 }
 
 #[tokio::test]
+async fn a_gateway_failure_leaves_only_a_write_unknown() {
+    for status in [StatusCode::BAD_GATEWAY, StatusCode::GATEWAY_TIMEOUT] {
+        let upstream = answering(&Method::DELETE, BACKUPS, vec![Canned::status(status, "")]);
+        let write = upstream.client().backups().delete("a.zip").await;
+        assert!(write.unwrap_err().outcome_unknown(), "{status}");
+        assert!(!ping_error(status, "").await.outcome_unknown(), "{status}");
+    }
+}
+
+#[tokio::test]
 async fn deleting_a_job_that_is_not_pending_says_so() {
     // Bazarr answers with this text for every job outside its pending queue.
     let upstream = answering(

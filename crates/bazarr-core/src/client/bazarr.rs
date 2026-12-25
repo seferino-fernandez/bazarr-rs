@@ -212,6 +212,7 @@ impl BazarrClient {
             return Err(error.into());
         }
         Err(Error::Api(ApiError::from_body(
+            endpoint.method().clone(),
             status.as_u16(),
             &body,
             self.inner.api_key.as_ref(),
