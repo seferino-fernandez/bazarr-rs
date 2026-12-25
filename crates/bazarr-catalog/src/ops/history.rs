@@ -434,3 +434,45 @@ mod tool {
         }
     }
 }
+
+#[cfg(all(test, feature = "cli", feature = "mcp"))]
+mod tests {
+    use bazarr_core::models::HistoryAction;
+    use clap::Args;
+
+    use super::{HistoryStatsArgs, HistoryStatsParams, ListHistory};
+    use crate::Operation;
+
+    /// Joins the lines of a help text.
+    fn one_line(text: &str) -> String {
+        text.split_whitespace().collect::<Vec<_>>().join(" ")
+    }
+
+    #[test]
+    fn help_texts_list_every_action() {
+        let labels = HistoryAction::LABELS.join(", ");
+        let schema = schemars::schema_for!(HistoryStatsParams);
+        let tool = schema.pointer("/properties/action/description").unwrap();
+        assert!(one_line(tool.as_str().unwrap()).contains(&labels), "{tool}");
+
+        let command = HistoryStatsArgs::augment_args(clap::Command::new("stats"));
+        let flag = command
+            .get_arguments()
+            .find(|argument| argument.get_id() == "action")
+            .and_then(|argument| argument.get_long_help().or(argument.get_help()))
+            .unwrap()
+            .to_string();
+        assert!(one_line(&flag).contains(&labels), "{flag}");
+    }
+
+    #[test]
+    fn the_history_tool_names_every_action_code() {
+        let codes: Vec<String> = HistoryAction::LABELS
+            .iter()
+            .enumerate()
+            .map(|(code, label)| format!("{code} {label}"))
+            .collect();
+        let description = ListHistory::SPEC.mcp.unwrap().description;
+        assert!(description.contains(&codes.join(", ")), "{description}");
+    }
+}
