@@ -56,12 +56,14 @@ pub(crate) enum Target {
     },
 }
 
-/// Formats the path as `/segment/segment`, such as `/api/series`.
+/// Names the target in logs: a typed call by its route template, such as
+/// `/api/series`, and a raw request as `raw`, because its path is the
+/// caller's own text.
 impl fmt::Display for Target {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Call { path, .. } => Route(path).fmt(f),
-            Self::Raw { path, .. } => path.iter().try_for_each(|segment| write!(f, "/{segment}")),
+            Self::Raw { .. } => f.write_str("raw"),
         }
     }
 }

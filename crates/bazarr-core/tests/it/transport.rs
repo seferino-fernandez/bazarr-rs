@@ -353,20 +353,23 @@ impl reqwest::dns::Resolve for FailingResolver {
     }
 }
 
-#[tokio::test]
-async fn an_unresolved_host_is_a_failed_dns_lookup() {
+/// Builds a client for a host that does not resolve.
+fn client_without_dns() -> BazarrClient {
     let http = reqwest::Client::builder()
         .dns_resolver(FailingResolver)
         .build()
         .unwrap();
-    let client = BazarrClient::builder()
+    BazarrClient::builder()
         .base_url(BaseUrl::parse("http://bazarr.example.test").unwrap())
         .api_key(SecretString::from(API_KEY))
         .http_client(http)
         .build()
-        .unwrap();
+        .unwrap()
+}
 
-    let err = client.system().status().await.unwrap_err();
+#[tokio::test]
+async fn an_unresolved_host_is_a_failed_dns_lookup() {
+    let err = client_without_dns().system().status().await.unwrap_err();
     assert!(!err.outcome_unknown(), "{err:?}");
     assert_eq!(
         err.public_message(),
@@ -1085,7 +1088,17 @@ impl std::io::Write for Captured {
 /// library's debug output, with one line for each span opened.
 async fn logged_lines(status: u16) -> Vec<String> {
     let server = server_answering(ResponseTemplate::new(status).set_body_string("[]")).await;
-    let client = client_for(&server.uri());
+    logged_by(async || {
+        client_for(&server.uri())
+            .subtitles()
+            .contents("/tv/secret show.srt")
+            .await
+    })
+    .await
+}
+
+/// Runs `call` and returns the lines it logged at debug level.
+async fn logged_by<T>(call: impl AsyncFnOnce() -> T) -> Vec<String> {
     let captured = Captured::default();
     let writer = captured.clone();
     let subscriber = tracing_subscriber::fmt()
@@ -1095,7 +1108,7 @@ async fn logged_lines(status: u16) -> Vec<String> {
         .with_writer(move || writer.clone())
         .finish();
     let _guard = tracing::subscriber::set_default(subscriber);
-    let _cues = client.subtitles().contents("/tv/secret show.srt").await;
+    let _result = call().await;
     captured.lines()
 }
 
@@ -1128,6 +1141,49 @@ async fn no_log_line_holds_the_query_or_url() {
         assert!(!line.contains("secret"), "{line}");
         assert!(!line.contains("127.0.0.1"), "{line}");
     }
+}
+
+#[tokio::test]
+async fn a_raw_request_logs_a_label_instead_of_its_path() {
+    let server = server_answering(ResponseTemplate::new(204)).await;
+    let lines = logged_by(async || {
+        client_for(&server.uri())
+            .request(Method::GET, ["api", "secret show"])
+            .send_empty()
+            .await
+    })
+    .await;
+    assert!(
+        lines
+            .iter()
+            .any(|line| line.contains("execute{method=GET route=raw}")),
+        "{lines:#?}"
+    );
+    assert!(!lines.concat().contains("secret"), "{lines:#?}");
+}
+
+#[tokio::test]
+async fn a_response_that_does_not_decode_logs_why() {
+    let lines = logged_lines(200).await;
+    assert!(
+        lines.iter().any(|line| line.contains(
+            "error=could not decode the Bazarr response from GET /api/subtitles/contents \
+             cause=invalid length 0, expected struct Envelope with 1 element at line 1 column 2"
+        )),
+        "{lines:#?}"
+    );
+}
+
+#[tokio::test]
+async fn a_transport_failure_logs_its_whole_cause() {
+    let lines = logged_by(async || client_without_dns().system().ping().await).await;
+    let logged = lines.concat();
+    assert!(
+        logged.contains("error=Bazarr request failed: DNS lookup failed cause="),
+        "{lines:#?}"
+    );
+    assert!(logged.contains(": no such host elapsed_ms="), "{lines:#?}");
+    assert!(!logged.contains("bazarr.example.test"), "{lines:#?}");
 }
 
 #[tokio::test]

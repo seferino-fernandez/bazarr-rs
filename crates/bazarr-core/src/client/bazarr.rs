@@ -193,13 +193,18 @@ impl BazarrClient {
             });
         }
         if status.is_success() {
-            return expected
-                .decode
-                .apply(&body)
-                .map_err(|source| Error::Deserialization {
+            return expected.decode.apply(&body).map_err(|source| {
+                let error = Error::Deserialization {
                     endpoint,
                     source: source.into(),
-                });
+                };
+                tracing::debug!(
+                    error = %error.public_message(),
+                    cause = causes(&error).map(tracing::field::display),
+                    "API response rejected"
+                );
+                error
+            });
         }
         if expected.decode_status == Some(status)
             && let Ok(output) = expected.decode.apply(&body)
@@ -222,8 +227,9 @@ impl BazarrClient {
     /// Performs the round trip and maps the statuses whose meaning does not
     /// depend on the endpoint: 401, 403 and 429.
     ///
-    /// Its span and events name the route template, never the URL or query,
-    /// which can carry secrets such as subtitle paths.
+    /// Its span and events name the route template, or `raw` for a raw request,
+    /// never the URL or query, which can carry private text such as subtitle
+    /// paths.
     #[tracing::instrument(
         skip_all,
         fields(method = %outgoing.method, route = %outgoing.target)
@@ -246,7 +252,12 @@ impl BazarrClient {
                 );
             }
             Err(error) => {
-                tracing::debug!(error = %error.public_message(), elapsed_ms, "API request failed");
+                tracing::debug!(
+                    error = %error.public_message(),
+                    cause = causes(error).map(tracing::field::display),
+                    elapsed_ms,
+                    "API request failed"
+                );
             }
         }
         result
@@ -266,6 +277,21 @@ const _: fn(&BazarrClient, MediaTarget, SubtitleFlags, SubtitleUpload) =
                 .send::<serde_json::Value>(),
         );
     };
+
+/// Joins the causes behind `error`, which its public message leaves out, or
+/// returns `None` when it has none.
+///
+/// The error types keep URLs and body values out of their causes, so the text
+/// is safe to log.
+fn causes(error: &Error) -> Option<String> {
+    let mut causes = Vec::new();
+    let mut source = std::error::Error::source(error);
+    while let Some(cause) = source {
+        causes.push(cause.to_string());
+        source = cause.source();
+    }
+    (!causes.is_empty()).then(|| causes.join(": "))
+}
 
 /// Maps 401, 403 and 429 to their errors and passes any other status on.
 fn check_status(incoming: Incoming) -> Result<Incoming> {

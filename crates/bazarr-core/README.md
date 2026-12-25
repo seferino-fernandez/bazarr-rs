@@ -94,7 +94,8 @@ segments are appended under the base URL's path, so `["api", "system",
 `http://host/bazarr`. Add a query with `.query(..)` and a body with `.form(..)`
 or `.json(..)`, then finish with `.send::<T>()`, which decodes the whole JSON
 body, or `.send_empty()`. The request goes through the same transport, status
-mapping, API key masking in errors and tracing as a typed call.
+mapping and API key masking in errors as a typed call. Logs name it `raw`
+instead of its path.
 
 ```rust,no_run
 use bazarr_core::{BazarrClient, Method, SecretString};
