@@ -10,8 +10,8 @@ use std::time::Duration;
 
 use rmcp::model::{
     CallToolRequestParams, ElicitRequest, ElicitRequestParams, ElicitResult, ElicitationAction,
-    ElicitationSchema, InputRequest, InputRequiredResult, ProtocolVersion, RequestStateCodec,
-    SealOptions,
+    ElicitationSchema, InputRequest, InputRequiredResult, JsonObject, ProtocolVersion,
+    RequestStateCodec, SealOptions,
 };
 use rmcp::service::{RequestContext, ServiceError};
 use rmcp::{ErrorData, RoleServer};
@@ -126,13 +126,15 @@ pub(super) fn client_confirmation(context: &RequestContext<RoleServer>) -> Clien
     }
 }
 
+/// The fingerprint of a call's arguments. Absent arguments and `{}` are the
+/// same call, so they share one.
 #[expect(
     clippy::indexing_slicing,
     reason = "Each masked or shifted byte is a nibble in 0..16, within the hex table"
 )]
-pub(super) fn args_fingerprint(arguments: Option<&rmcp::model::JsonObject>) -> String {
+pub(super) fn args_fingerprint(arguments: Option<&JsonObject>) -> String {
     const HEX: &[u8; 16] = b"0123456789abcdef";
-    let encoded = match serde_json::to_vec(&arguments) {
+    let encoded = match serde_json::to_vec(arguments.unwrap_or(&JsonObject::new())) {
         Ok(encoded) => encoded,
         Err(error) => {
             tracing::error!(%error, "failed to serialize tool arguments for confirmation");

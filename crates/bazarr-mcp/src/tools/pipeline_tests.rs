@@ -385,6 +385,31 @@ async fn a_replayed_confirmation_is_refused_without_a_second_request() {
 }
 
 #[tokio::test]
+async fn absent_and_empty_arguments_are_the_same_confirmed_call() {
+    let upstream = InMemory::new();
+    upstream.respond(Method::DELETE, "/api/system/logs", Canned::no_content());
+    let mut connection = McpConnection::open(confirming(&upstream, ConfirmDestructive::Require));
+    let sealed = sealed_state(&mut connection).await;
+
+    let result = call(
+        &mut connection,
+        json!({
+            "name": "bazarr_clear_system_logs",
+            "arguments": {},
+            "requestState": sealed,
+            "inputResponses": { "confirm": accept() }
+        }),
+        true,
+    )
+    .await;
+    assert_ne!(result["isError"], true, "{result}");
+    assert_eq!(
+        upstream.requests(),
+        vec![request_of(async |c| c.logs().clear().await).await]
+    );
+}
+
+#[tokio::test]
 async fn a_declined_confirmation_can_be_answered_again() {
     let upstream = InMemory::new();
     upstream.respond(Method::DELETE, "/api/system/logs", Canned::no_content());
