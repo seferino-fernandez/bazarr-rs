@@ -128,9 +128,9 @@ operation! {
         title: "Search missing subtitles",
         about: "Search providers for a series' or movie's missing subtitles",
         policy: EXTERNAL_ACTION,
-        queued: false,
+        queued: true,
         cli: [["series", "search-missing"] => SeriesTarget, ["movies", "search-missing"] => MovieTarget],
-        mcp: "Search providers for a series' or movie's missing subtitles and download the best (Bazarr search-missing). Targets one Sonarr series (`series_id`) or Radarr movie (`movie_id`); reaches subtitle providers and can block while Bazarr searches.",
+        mcp: "Search providers for a series' or movie's missing subtitles and download the best (Bazarr search-missing). Targets one Sonarr series (`series_id`) or Radarr movie (`movie_id`). Bazarr queues the search as a job; success means it was queued, so check `bazarr_list_system_jobs` for the result.",
     }
 }
 
@@ -167,13 +167,15 @@ impl Run for SyncMetadata {
 #[cfg(feature = "cli")]
 action_args!(SeriesTarget, Series, series_id = series_id:
     ScanDisk => "Scan the series directory for subtitle files already on disk",
-    SearchMissing => "Search providers for this series' missing subtitles",
+    SearchMissing => "Search providers for this series' missing subtitles"
+        + "Bazarr queues the search as a job; check `bazarr system jobs list` for the result.",
     SyncMetadata => "Re-sync this series' metadata from Sonarr (not subtitle sync)",
 );
 #[cfg(feature = "cli")]
 action_args!(MovieTarget, Movie, movie_id = movie_id:
     ScanDisk => "Scan the movie directory for subtitle files already on disk",
-    SearchMissing => "Search providers for this movie's missing subtitles",
+    SearchMissing => "Search providers for this movie's missing subtitles"
+        + "Bazarr queues the search as a job; check `bazarr system jobs list` for the result.",
     SyncMetadata => "Re-sync this movie's metadata from Radarr (not subtitle sync)",
 );
 
@@ -184,11 +186,11 @@ operation! {
         about: "Search providers for every wanted subtitle across the whole library",
         long_about: "Search providers for every wanted subtitle across the whole library.
 
-Library-wide: takes no id.",
+Library-wide: takes no id. Bazarr queues the search as a job; check `bazarr system jobs list` for the result.",
         policy: EXTERNAL_ACTION,
-        queued: false,
+        queued: true,
         cli: [["series", "search-wanted"] => KindLeaf<SeriesKind, NoArgs>, ["movies", "search-wanted"] => KindLeaf<MovieKind, NoArgs>],
-        mcp: "Search providers for EVERY episode (`media_type` series) or movie (`media_type` movie) missing subtitles across the whole library (Bazarr search-wanted). Library-wide; takes no id, reaches subtitle providers and can block.",
+        mcp: "Search providers for EVERY episode (`media_type` series) or movie (`media_type` movie) missing subtitles across the whole library (Bazarr search-wanted). Library-wide; takes no id. Bazarr queues the search as a job; success means it was queued, so check `bazarr_list_system_jobs` for the result.",
     }
 }
 

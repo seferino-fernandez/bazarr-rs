@@ -104,7 +104,7 @@ async fn episodes_download_subtitles_prints_json_ack() {
             "--language",
             "en",
         ],
-        &json!({"operation": "download_subtitles", "episodeIds": [7], "count": 1, "queued": false}),
+        &json!({"operation": "download_subtitles", "episodeIds": [7], "count": 1, "queued": true}),
     )
     .await;
 }

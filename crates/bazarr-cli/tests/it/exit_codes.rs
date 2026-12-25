@@ -272,7 +272,7 @@ fn a_queued_write_exits_four_and_notes_the_jobs_list_after_stdout() {
     assert_eq!(ran.stdout(), "Queued sync_subtitles for episode 10\n");
     assert_eq!(
         ran.stderr(),
-        "bazarr: note: queued; check `bazarr system jobs list`\n"
+        "bazarr: note: accepted, not done yet; see `bazarr system jobs list`\n"
     );
     assert_eq!(ran.order(), [Stream::Out, Stream::Err]);
 }

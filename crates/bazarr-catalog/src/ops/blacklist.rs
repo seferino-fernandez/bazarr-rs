@@ -86,7 +86,7 @@ operation! {
         policy: DELETE,
         queued: false,
         cli: [["episodes", "blacklist", "add"] => AddBlacklistArgs<EpisodeTarget>, ["movies", "blacklist", "add"] => AddBlacklistArgs<MovieTarget>],
-        mcp: "Blacklist an episode or movie subtitle: bans it, DELETES the current subtitle file, and triggers a re-download of a replacement. The provider/subs_id/language/subtitles_path come from a bazarr_list_history row.",
+        mcp: "Blacklist an episode or movie subtitle: bans it, DELETES the current subtitle file, and queues a search for a replacement as a job. The provider/subs_id/language/subtitles_path come from a bazarr_list_history row.",
     }
 }
 
@@ -167,8 +167,8 @@ pub struct AddBlacklistArgs<T: MediaArgs> {
 impl<T: MediaArgs + Send + 'static> CliArgs<AddBlacklist> for AddBlacklistArgs<T> {
     fn help() -> Option<LeafHelp> {
         let about = format!(
-            "Blacklist a subtitle: bans it, DELETES the current subtitle file, and triggers a \
-             re-download of a replacement. The provider/subs-id/language/ path come from {}",
+            "Blacklist a subtitle: bans it, DELETES the current subtitle file, and queues a \
+             search for a replacement. The provider/subs-id/language/path come from {}",
             T::HISTORY_ROW
         );
         Some(LeafHelp {

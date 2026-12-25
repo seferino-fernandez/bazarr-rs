@@ -416,8 +416,8 @@ async fn series_search_missing_patches_action() {
     assert_write(
         expected,
         &["series", "search-missing", "5"],
-        &json!({"operation": "search_missing", "seriesIds": [5], "count": 1, "queued": false}),
-        "Done search_missing for series 5",
+        &json!({"operation": "search_missing", "seriesIds": [5], "count": 1, "queued": true}),
+        "Queued search_missing for series 5",
     )
     .await;
 }
@@ -448,8 +448,8 @@ async fn series_search_wanted_patches_library_wide_action() {
     assert_write(
         expected,
         &["series", "search-wanted"],
-        &json!({"operation": "search_wanted", "count": 0, "queued": false}),
-        "Done search_wanted",
+        &json!({"operation": "search_wanted", "count": 0, "queued": true}),
+        "Queued search_wanted",
     )
     .await;
 }

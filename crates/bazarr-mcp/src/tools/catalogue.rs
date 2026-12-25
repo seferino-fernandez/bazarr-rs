@@ -188,8 +188,9 @@ impl AppTools {
     }
 }
 
-/// Tells the model where to watch a queued operation's job.
-const JOBS_HINT: &str = "Bazarr only queued a job; check `bazarr_list_system_jobs` for the result.";
+/// Tells the model where to follow a queued operation. It promises no job:
+/// some tasks never show in the list, and one already running is skipped.
+const JOBS_HINT: &str = "Bazarr accepted this but has not done it yet; `bazarr_list_system_jobs` shows the jobs it has queued, is running and has finished.";
 
 /// Appends [`JOBS_HINT`] as a second text block to a receipt whose `queued`
 /// is `true`, leaving the structured receipt itself unchanged.

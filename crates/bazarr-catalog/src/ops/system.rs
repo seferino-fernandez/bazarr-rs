@@ -150,10 +150,11 @@ operation! {
         name: "bazarr_run_system_task",
         title: "Run system task",
         about: "Run a scheduled task now, by its task id (the `Task Id` column)",
+        long_about: "Run a scheduled task now, by its task id (the `Task Id` column).\n\nBazarr answers before the task runs. A task that is already running is skipped without an error, and `update_bazarr` never shows in `bazarr system jobs list`. Bazarr answers an unknown task id with HTTP 500.",
         policy: CLOSED_UPDATE,
-        queued: false,
+        queued: true,
         cli: [["system", "tasks", "run"] => RunTaskArgs],
-        mcp: "Run a scheduled task now, by its task id (a task's job_id from bazarr_list_system_tasks)",
+        mcp: "Run a scheduled task now, by its task id (a task's `job_id` from bazarr_list_system_tasks). Bazarr answers before the task runs: a task that is already running is skipped without an error, and `update_bazarr` never shows in `bazarr_list_system_jobs`. An unknown task id gets HTTP 500.",
     }
 }
 

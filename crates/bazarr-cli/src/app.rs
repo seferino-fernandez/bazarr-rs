@@ -179,9 +179,10 @@ where
         Status::Queued => {
             // There is no further reporting channel if stderr itself cannot
             // be written.
-            if let Err(_write_error) =
-                writeln!(err, "bazarr: note: queued; check `bazarr system jobs list`")
-            {}
+            if let Err(_write_error) = writeln!(
+                err,
+                "bazarr: note: accepted, not done yet; see `bazarr system jobs list`"
+            ) {}
             ExitCode::from(4)
         }
         Status::Failed(error) => error.report(err),

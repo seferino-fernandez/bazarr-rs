@@ -3,7 +3,8 @@ source: crates/bazarr-cli/tests/it/render_snapshots.rs
 expression: "capture(&name, &run)"
 ---
 operation,ids,count,queued
-grab_subtitles,7,1,false
+grab_subtitles,7,1,true
 ␄
+bazarr: note: accepted, not done yet; see `bazarr system jobs list`
 ␄
-exit 0
+exit 4

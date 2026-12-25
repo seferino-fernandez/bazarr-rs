@@ -36,7 +36,7 @@ fn receipt_table() -> Vec<(&'static str, Receipt, Value)> {
     vec![
         sample::<system::RunSystemTask>(
             ReceiptIds::Tasks(vec!["update_series".to_owned()]),
-            json!({"operation": "run_system_task", "taskIds": ["update_series"], "count": 1, "queued": false}),
+            json!({"operation": "run_system_task", "taskIds": ["update_series"], "count": 1, "queued": true}),
         ),
         sample::<system::ClearSystemLogs>(
             ReceiptIds::None,
@@ -72,7 +72,7 @@ fn receipt_table() -> Vec<(&'static str, Receipt, Value)> {
         ),
         sample::<library::SearchMissing>(
             LibraryRef::Series(SERIES).into(),
-            json!({"operation": "search_missing", "seriesIds": [1], "count": 1, "queued": false}),
+            json!({"operation": "search_missing", "seriesIds": [1], "count": 1, "queued": true}),
         ),
         sample::<library::SyncMetadata>(
             LibraryRef::Series(SERIES).into(),
@@ -80,7 +80,7 @@ fn receipt_table() -> Vec<(&'static str, Receipt, Value)> {
         ),
         sample::<library::SearchWanted>(
             ReceiptIds::None,
-            json!({"operation": "search_wanted", "count": 0, "queued": false}),
+            json!({"operation": "search_wanted", "count": 0, "queued": true}),
         ),
         sample::<library::ScanDisk>(
             LibraryRef::Movie(MOVIE).into(),
@@ -88,7 +88,7 @@ fn receipt_table() -> Vec<(&'static str, Receipt, Value)> {
         ),
         sample::<library::SearchMissing>(
             LibraryRef::Movie(MOVIE).into(),
-            json!({"operation": "search_missing", "movieIds": [3], "count": 1, "queued": false}),
+            json!({"operation": "search_missing", "movieIds": [3], "count": 1, "queued": true}),
         ),
         sample::<library::SyncMetadata>(
             LibraryRef::Movie(MOVIE).into(),
@@ -120,7 +120,7 @@ fn receipt_table() -> Vec<(&'static str, Receipt, Value)> {
         ),
         sample::<providers::GrabSubtitles>(
             MediaTarget::Movie(MOVIE).into(),
-            json!({"operation": "grab_subtitles", "movieIds": [3], "count": 1, "queued": false}),
+            json!({"operation": "grab_subtitles", "movieIds": [3], "count": 1, "queued": true}),
         ),
         sample::<providers::ResetProviders>(
             ReceiptIds::None,
@@ -144,7 +144,7 @@ fn receipt_table() -> Vec<(&'static str, Receipt, Value)> {
         ),
         sample::<subtitles::DownloadSubtitles>(
             EPISODE_TARGET.into(),
-            json!({"operation": "download_subtitles", "episodeIds": [10], "count": 1, "queued": false}),
+            json!({"operation": "download_subtitles", "episodeIds": [10], "count": 1, "queued": true}),
         ),
         sample::<subtitles::DeleteSubtitles>(
             MediaTarget::Movie(MOVIE).into(),
@@ -152,7 +152,7 @@ fn receipt_table() -> Vec<(&'static str, Receipt, Value)> {
         ),
         sample::<subtitles::UploadSubtitles>(
             EPISODE_TARGET.into(),
-            json!({"operation": "upload_subtitles", "episodeIds": [10], "count": 1, "queued": false}),
+            json!({"operation": "upload_subtitles", "episodeIds": [10], "count": 1, "queued": true}),
         ),
     ]
 }

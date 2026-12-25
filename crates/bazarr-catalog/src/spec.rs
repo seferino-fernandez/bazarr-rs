@@ -17,8 +17,8 @@ pub struct Spec {
     pub long_about: Option<&'static str>,
     /// The safety policy both adapters gate and annotate with.
     pub policy: Policy,
-    /// Whether Bazarr only queues a job for the operation, so success means
-    /// the job was queued, not that the work is done.
+    /// Whether Bazarr answers before it does what was asked for, so success
+    /// means the work was accepted, not that it is done.
     pub queued: bool,
     /// Where the operation appears in the CLI, if the CLI exposes it.
     #[cfg(feature = "cli")]

@@ -375,7 +375,7 @@ async fn system_tasks_run_posts_taskid() {
     assert_write(
         expected,
         &["system", "tasks", "run", "update_series"],
-        &json!({"operation": "run_system_task", "taskIds": ["update_series"], "count": 1, "queued": false}), "Done run_system_task for task update_series",
+        &json!({"operation": "run_system_task", "taskIds": ["update_series"], "count": 1, "queued": true}), "Queued run_system_task for task update_series",
     )
     .await;
 }

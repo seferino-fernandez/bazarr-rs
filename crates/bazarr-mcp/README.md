@@ -118,8 +118,8 @@ preset in `bazarr-catalog`.
 
 Every write tool except the webhook test returns a receipt, such as
 `{"operation": "set_profile", "seriesIds": [5, 6], "count": 2,
-"queued": false}`. A queued receipt (subtitle sync, translate and extract, and
-backup create) adds a text block pointing at `bazarr_list_system_jobs`.
+"queued": false}`. A receipt with `queued: true` means Bazarr accepted the work but
+has not done it yet, and adds a text block pointing at `bazarr_list_system_jobs`.
 
 ## Shell completions
 

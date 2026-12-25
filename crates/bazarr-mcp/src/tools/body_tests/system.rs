@@ -223,7 +223,7 @@ async fn run_system_task_passes_the_taskid() {
         .await;
 
     harness.expect_request(request_of(async |c| c.tasks().run("update_series").await).await);
-    result.assert_receipt(&json!({"operation": "run_system_task", "taskIds": ["update_series"], "count": 1, "queued": false}));
+    result.assert_receipt(&json!({"operation": "run_system_task", "taskIds": ["update_series"], "count": 1, "queued": true}));
 }
 
 #[tokio::test]

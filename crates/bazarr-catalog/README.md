@@ -10,7 +10,7 @@ zero-sized type implementing `Operation`, whose `Spec` carries:
 
 - its MCP tool name (`bazarr_<verb>_<noun>`), sentence-case title, and help;
 - its safety `Policy`, one of the presets below;
-- whether Bazarr only queues a job for it (`queued`);
+- whether Bazarr answers before it has done the work (`queued`);
 - its CLI face (`cli` feature): every leaf command path that runs it, and
   any top-level shortcut with its help;
 - its MCP face (`mcp` feature): the tool description.
@@ -48,8 +48,8 @@ confirmation prompt, which asks before any operation whose `destructive` is
 
 Every write returns a `Receipt` in both adapters:
 `{"operation": "set_profile", "seriesIds": [1, 2], "count": 2,
-"queued": false}`. `queued: true` means Bazarr only queued a job; each
-adapter points at its jobs list.
+"queued": false}`. `queued: true` means what was asked for has not
+happened yet; each adapter points at its jobs list.
 
 ## Features
 

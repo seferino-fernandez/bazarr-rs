@@ -89,7 +89,7 @@ async fn upload_subtitles_for_an_episode_passes_the_file() {
         )
     ));
     result.assert_receipt(
-        &json!({"operation": "upload_subtitles", "episodeIds": [2], "count": 1, "queued": false}),
+        &json!({"operation": "upload_subtitles", "episodeIds": [2], "count": 1, "queued": true}),
     );
 }
 
@@ -138,7 +138,7 @@ async fn upload_subtitles_for_a_movie_passes_the_file() {
         )
     ));
     result.assert_receipt(
-        &json!({"operation": "upload_subtitles", "movieIds": [3], "count": 1, "queued": false}),
+        &json!({"operation": "upload_subtitles", "movieIds": [3], "count": 1, "queued": true}),
     );
 }
 

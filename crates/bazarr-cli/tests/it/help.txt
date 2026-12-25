@@ -70,7 +70,8 @@ Exit codes:
      or an interactive confirmation declined
   2  usage error, or a destructive command run non-interactively without --yes
   3  a check reported failure (system webhooks test)
-  4  Bazarr only queued the write; check `bazarr system jobs list`
+  4  Bazarr accepted the write but has not done it yet;
+     see `bazarr system jobs list`
 ==== bazarr status
 Show server status (shortcut for `system status`)
 
@@ -554,7 +555,9 @@ Global options:
           
           -q silences logging. When passed, overrides BAZARR_LOG_LEVEL and the configured log.level. RUST_LOG overrides everything.
 ==== bazarr system tasks run
-Run a scheduled task now, by its task id (the `Task Id` column)
+Run a scheduled task now, by its task id (the `Task Id` column).
+
+Bazarr answers before the task runs. A task that is already running is skipped without an error, and `update_bazarr` never shows in `bazarr system jobs list`. Bazarr answers an unknown task id with HTTP 500.
 
 Usage: bazarr system tasks run [OPTIONS] <TASKID>
 
@@ -1959,7 +1962,9 @@ Global options:
           
           -q silences logging. When passed, overrides BAZARR_LOG_LEVEL and the configured log.level. RUST_LOG overrides everything.
 ==== bazarr series search-missing
-Search providers for this series' missing subtitles
+Search providers for this series' missing subtitles.
+
+Bazarr queues the search as a job; check `bazarr system jobs list` for the result.
 
 Usage: bazarr series search-missing [OPTIONS] <SERIES_ID>
 
@@ -2059,7 +2064,7 @@ Global options:
 ==== bazarr series search-wanted
 Search providers for every wanted subtitle across the whole library.
 
-Library-wide: takes no id.
+Library-wide: takes no id. Bazarr queues the search as a job; check `bazarr system jobs list` for the result.
 
 Usage: bazarr series search-wanted [OPTIONS]
 
@@ -2522,7 +2527,7 @@ Examples:
 ==== bazarr episodes subtitles grab
 Grab a provider subtitle for an episode.
 
-Pass `--provider` and `--subtitle` verbatim from `episodes subtitles search --output json`.
+Pass `--provider` and `--subtitle` verbatim from `episodes subtitles search --output json`. Bazarr queues the download as a job; check `bazarr system jobs list` for the result.
 
 Usage: bazarr episodes subtitles grab [OPTIONS] --series-id <SERIES_ID> --provider <PROVIDER> --subtitle <SUBTITLE> <EPISODE_ID>
 
@@ -2591,7 +2596,7 @@ Global options:
 ==== bazarr episodes subtitles download
 Auto-download a subtitle for an episode.
 
-Bazarr searches providers synchronously, so this can block until a subtitle is found.
+Bazarr queues the search as a job; check `bazarr system jobs list` for the result.
 
 Usage: bazarr episodes subtitles download [OPTIONS] --series-id <SERIES_ID> --language <LANGUAGE> <EPISODE_ID>
 
@@ -2724,7 +2729,7 @@ Global options:
 ==== bazarr episodes subtitles upload
 Upload a local subtitle file for an episode.
 
-The file must keep a valid subtitle extension (`.srt`, `.ass`, ...); Bazarr validates the format from the filename.
+The file must keep a valid subtitle extension (`.srt`, `.ass`, ...); Bazarr validates the format from the filename. Bazarr saves the file in a queued job; check `bazarr system jobs list` for the result.
 
 Usage: bazarr episodes subtitles upload [OPTIONS] --series-id <SERIES_ID> --language <LANGUAGE> --file <FILE> <EPISODE_ID>
 
@@ -2897,7 +2902,7 @@ Usage: bazarr episodes blacklist [OPTIONS] <COMMAND>
 
 Commands:
   list    List blacklisted episode subtitles
-  add     Blacklist a subtitle: bans it, DELETES the current subtitle file, and triggers a re-download of a replacement. The provider/subs-id/language/ path come from an `episodes history list` row
+  add     Blacklist a subtitle: bans it, DELETES the current subtitle file, and queues a search for a replacement. The provider/subs-id/language/path come from an `episodes history list` row
   delete  Delete blacklist entries: `--all`, or one entry by `--provider` + `--subs-id`
   help    Print this message or the help of the given subcommand(s)
 
@@ -2997,7 +3002,7 @@ Global options:
           
           -q silences logging. When passed, overrides BAZARR_LOG_LEVEL and the configured log.level. RUST_LOG overrides everything.
 ==== bazarr episodes blacklist add
-Blacklist a subtitle: bans it, DELETES the current subtitle file, and triggers a re-download of a replacement. The provider/subs-id/language/ path come from an `episodes history list` row.
+Blacklist a subtitle: bans it, DELETES the current subtitle file, and queues a search for a replacement. The provider/subs-id/language/path come from an `episodes history list` row.
 
 Asks for confirmation before sending; `--yes` skips it.
 
@@ -3487,7 +3492,7 @@ Examples:
 ==== bazarr movies subtitles grab
 Grab a provider subtitle for a movie.
 
-Pass `--provider` and `--subtitle` verbatim from `movies subtitles search --output json`.
+Pass `--provider` and `--subtitle` verbatim from `movies subtitles search --output json`. Bazarr queues the download as a job; check `bazarr system jobs list` for the result.
 
 Usage: bazarr movies subtitles grab [OPTIONS] --provider <PROVIDER> --subtitle <SUBTITLE> <MOVIE_ID>
 
@@ -3553,7 +3558,7 @@ Global options:
 ==== bazarr movies subtitles download
 Auto-download a subtitle for a movie.
 
-Bazarr searches providers synchronously, so this can block until a subtitle is found.
+Bazarr queues the search as a job; check `bazarr system jobs list` for the result.
 
 Usage: bazarr movies subtitles download [OPTIONS] --language <LANGUAGE> <MOVIE_ID>
 
@@ -3680,7 +3685,7 @@ Global options:
 ==== bazarr movies subtitles upload
 Upload a local subtitle file for a movie.
 
-The file must keep a valid subtitle extension (`.srt`, `.ass`, ...); Bazarr validates the format from the filename.
+The file must keep a valid subtitle extension (`.srt`, `.ass`, ...); Bazarr validates the format from the filename. Bazarr saves the file in a queued job; check `bazarr system jobs list` for the result.
 
 Usage: bazarr movies subtitles upload [OPTIONS] --language <LANGUAGE> --file <FILE> <MOVIE_ID>
 
@@ -3790,7 +3795,9 @@ Global options:
           
           -q silences logging. When passed, overrides BAZARR_LOG_LEVEL and the configured log.level. RUST_LOG overrides everything.
 ==== bazarr movies search-missing
-Search providers for this movie's missing subtitles
+Search providers for this movie's missing subtitles.
+
+Bazarr queues the search as a job; check `bazarr system jobs list` for the result.
 
 Usage: bazarr movies search-missing [OPTIONS] <MOVIE_ID>
 
@@ -3890,7 +3897,7 @@ Global options:
 ==== bazarr movies search-wanted
 Search providers for every wanted subtitle across the whole library.
 
-Library-wide: takes no id.
+Library-wide: takes no id. Bazarr queues the search as a job; check `bazarr system jobs list` for the result.
 
 Usage: bazarr movies search-wanted [OPTIONS]
 
@@ -4147,7 +4154,7 @@ Usage: bazarr movies blacklist [OPTIONS] <COMMAND>
 
 Commands:
   list    List blacklisted movie subtitles
-  add     Blacklist a subtitle: bans it, DELETES the current subtitle file, and triggers a re-download of a replacement. The provider/subs-id/language/ path come from a `movies history list` row
+  add     Blacklist a subtitle: bans it, DELETES the current subtitle file, and queues a search for a replacement. The provider/subs-id/language/path come from a `movies history list` row
   delete  Delete blacklist entries: `--all`, or one entry by `--provider` + `--subs-id`
   help    Print this message or the help of the given subcommand(s)
 
@@ -4247,7 +4254,7 @@ Global options:
           
           -q silences logging. When passed, overrides BAZARR_LOG_LEVEL and the configured log.level. RUST_LOG overrides everything.
 ==== bazarr movies blacklist add
-Blacklist a subtitle: bans it, DELETES the current subtitle file, and triggers a re-download of a replacement. The provider/subs-id/language/ path come from a `movies history list` row.
+Blacklist a subtitle: bans it, DELETES the current subtitle file, and queues a search for a replacement. The provider/subs-id/language/path come from a `movies history list` row.
 
 Asks for confirmation before sending; `--yes` skips it.
 

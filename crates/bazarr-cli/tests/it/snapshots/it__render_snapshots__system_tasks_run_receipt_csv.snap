@@ -3,7 +3,8 @@ source: crates/bazarr-cli/tests/it/render_snapshots.rs
 expression: "capture(&name, &run)"
 ---
 operation,ids,count,queued
-run_system_task,update_series,1,false
+run_system_task,update_series,1,true
 ␄
+bazarr: note: accepted, not done yet; see `bazarr system jobs list`
 ␄
-exit 0
+exit 4

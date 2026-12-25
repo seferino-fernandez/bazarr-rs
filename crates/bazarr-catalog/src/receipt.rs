@@ -74,8 +74,8 @@ impl Receipt {
         self.count
     }
 
-    /// Returns whether Bazarr only queued a job, so the work may not be done
-    /// yet.
+    /// Returns whether what was asked for has not happened yet: Bazarr
+    /// accepted it and does it later.
     pub fn queued(&self) -> bool {
         self.queued
     }
@@ -274,7 +274,7 @@ impl schemars::JsonSchema for Receipt {
         });
         schemars::json_schema!({
             "type": "object",
-            "description": "The write that ran, the ids it targeted, how many, and whether Bazarr only queued a job for it.",
+            "description": "The write that ran, the ids it targeted, how many, and in `queued` whether Bazarr has yet to do it.",
             "properties": {
                 "operation": { "type": "string" },
                 "count": { "type": "integer", "minimum": 0 },

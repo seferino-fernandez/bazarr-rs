@@ -252,8 +252,8 @@ async fn episodes_grab_subtitles_sends_true_flags() {
             "--forced",
             "--original-format",
         ],
-        &json!({"operation": "grab_subtitles", "episodeIds": [10], "count": 1, "queued": false}),
-        "Done grab_subtitles for episode 10",
+        &json!({"operation": "grab_subtitles", "episodeIds": [10], "count": 1, "queued": true}),
+        "Queued grab_subtitles for episode 10",
     )
     .await;
 }
@@ -278,8 +278,18 @@ async fn episodes_download_subtitles_sends_false_flags_by_default() {
     .await;
     assert_write(
         expected,
-        &["episodes", "subtitles", "download", "--series-id", "1", "10", "--language", "fr"],
-        &json!({"operation": "download_subtitles", "episodeIds": [10], "count": 1, "queued": false}), "Done download_subtitles for episode 10",
+        &[
+            "episodes",
+            "subtitles",
+            "download",
+            "--series-id",
+            "1",
+            "10",
+            "--language",
+            "fr",
+        ],
+        &json!({"operation": "download_subtitles", "episodeIds": [10], "count": 1, "queued": true}),
+        "Queued download_subtitles for episode 10",
     )
     .await;
 }
@@ -409,8 +419,8 @@ async fn episodes_upload_subtitles_sends_flags_and_multipart_file() {
             "--file",
             file.path().to_str().unwrap(),
         ],
-        &json!({"operation": "upload_subtitles", "episodeIds": [10], "count": 1, "queued": false}),
-        "Done upload_subtitles for episode 10",
+        &json!({"operation": "upload_subtitles", "episodeIds": [10], "count": 1, "queued": true}),
+        "Queued upload_subtitles for episode 10",
     )
     .await;
     assert_multipart_file(&request, "Show.S01E02.en.srt", contents);

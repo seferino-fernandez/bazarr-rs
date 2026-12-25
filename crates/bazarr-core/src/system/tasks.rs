@@ -45,9 +45,11 @@ impl Tasks<'_> {
         self.client.send(build::system_tasks()).await
     }
 
-    /// Starts a scheduled task immediately.
+    /// Schedules a task to run now.
     ///
     /// Sends `POST /api/system/tasks` with `taskid`, which is a task's `job_id`.
+    /// Bazarr answers before the task runs, and skips a task that is already
+    /// running without an error. An unknown id gets HTTP 500.
     ///
     /// # Errors
     ///

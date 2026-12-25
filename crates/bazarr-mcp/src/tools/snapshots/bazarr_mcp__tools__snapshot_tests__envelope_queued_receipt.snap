@@ -9,7 +9,7 @@ expression: result.raw()
       "type": "text"
     },
     {
-      "text": "Bazarr only queued a job; check `bazarr_list_system_jobs` for the result.",
+      "text": "Bazarr accepted this but has not done it yet; `bazarr_list_system_jobs` shows the jobs it has queued, is running and has finished.",
       "type": "text"
     }
   ],

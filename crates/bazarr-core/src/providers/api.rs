@@ -31,7 +31,8 @@ impl Providers<'_> {
     ///
     /// Sends `POST /api/providers/{episodes|movies}`. Build `subtitle` from a
     /// [`Self::search`] result: its `provider` and, as `subs_id`, its
-    /// opaque `subtitle` blob, both verbatim.
+    /// opaque `subtitle` blob, both verbatim. Bazarr queues the download as a
+    /// job, so success means it was queued.
     ///
     /// # Errors
     ///

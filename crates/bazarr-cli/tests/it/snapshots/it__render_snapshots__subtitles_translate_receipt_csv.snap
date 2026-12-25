@@ -5,6 +5,6 @@ expression: "capture(&name, &run)"
 operation,ids,count,queued
 translate_subtitles,7,1,true
 ␄
-bazarr: note: queued; check `bazarr system jobs list`
+bazarr: note: accepted, not done yet; see `bazarr system jobs list`
 ␄
 exit 4

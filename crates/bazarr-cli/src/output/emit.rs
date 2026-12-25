@@ -80,7 +80,7 @@ impl<J: Serialize, const N: usize> Render for DetailModel<J, N> {
 pub(crate) enum Status {
     /// The work is done.
     Done,
-    /// Bazarr only queued a job for the work.
+    /// Bazarr accepted the work but has not done it yet.
     Queued,
     /// The command ran, but what it checked failed.
     Failed(CliError),

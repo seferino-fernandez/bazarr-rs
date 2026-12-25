@@ -95,7 +95,7 @@ async fn search_series_missing_calls_the_core_action() {
         .await,
     );
     result.assert_receipt(
-        &json!({"operation": "search_missing", "seriesIds": [1], "count": 1, "queued": false}),
+        &json!({"operation": "search_missing", "seriesIds": [1], "count": 1, "queued": true}),
     );
 }
 
@@ -139,7 +139,7 @@ async fn search_series_wanted_calls_the_core_search() {
     harness.expect_request(
         request_of(async |c| c.library().search_wanted(LibraryKind::Series).await).await,
     );
-    result.assert_receipt(&json!({"operation": "search_wanted", "count": 0, "queued": false}));
+    result.assert_receipt(&json!({"operation": "search_wanted", "count": 0, "queued": true}));
 }
 
 #[tokio::test]
@@ -194,7 +194,7 @@ async fn search_movie_missing_calls_the_core_action() {
         .await,
     );
     result.assert_receipt(
-        &json!({"operation": "search_missing", "movieIds": [7], "count": 1, "queued": false}),
+        &json!({"operation": "search_missing", "movieIds": [7], "count": 1, "queued": true}),
     );
 }
 
@@ -238,7 +238,7 @@ async fn search_movies_wanted_calls_the_core_search() {
     harness.expect_request(
         request_of(async |c| c.library().search_wanted(LibraryKind::Movie).await).await,
     );
-    result.assert_receipt(&json!({"operation": "search_wanted", "count": 0, "queued": false}));
+    result.assert_receipt(&json!({"operation": "search_wanted", "count": 0, "queued": true}));
 }
 
 #[tokio::test]

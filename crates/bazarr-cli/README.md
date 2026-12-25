@@ -104,10 +104,11 @@ bazarr --output json series set-profile 5 6 --profile-id 2 | jq .
 # }
 ```
 
-`queued` is `true` only for a queued operation (subtitle sync, translate and extract, and
-backup create): Bazarr has queued a job, not finished the work. The table line then
+`queued` is `true` when what you asked for has not happened yet: Bazarr accepts a
+subtitle download, grab, upload, sync, translate or extract, `search-missing`,
+`search-wanted`, a backup or a task run and does it later. The table line then
 starts with `Queued` instead of `Done`, stderr gets
-``bazarr: note: queued; check `bazarr system jobs list` `` after the output, and the
+``bazarr: note: accepted, not done yet; see `bazarr system jobs list` `` after the output, and the
 command exits with status 4.
 
 `completions` writes a script, so it rejects `--output json` and `--output csv` with a

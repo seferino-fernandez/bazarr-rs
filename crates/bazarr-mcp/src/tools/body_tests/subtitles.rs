@@ -76,7 +76,9 @@ async fn download_subtitles_for_an_episode_passes_the_flags() {
         })
         .await,
     );
-    result.assert_receipt(&json!({"operation": "download_subtitles", "episodeIds": [42], "count": 1, "queued": false}));
+    result.assert_receipt(
+        &json!({"operation": "download_subtitles", "episodeIds": [42], "count": 1, "queued": true}),
+    );
 }
 
 #[tokio::test]
@@ -107,7 +109,7 @@ async fn download_subtitles_for_a_movie_defaults_the_flags_to_false() {
         .await,
     );
     result.assert_receipt(
-        &json!({"operation": "download_subtitles", "movieIds": [7], "count": 1, "queued": false}),
+        &json!({"operation": "download_subtitles", "movieIds": [7], "count": 1, "queued": true}),
     );
 }
 

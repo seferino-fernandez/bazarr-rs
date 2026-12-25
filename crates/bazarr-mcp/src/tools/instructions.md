@@ -11,8 +11,8 @@ what it needs and returns.
   and filters of the other kind are refused.
 - Lists take `page`/`page_size` (max 100) and report `total_records`; pass
   `verbose: true` for full records.
-- Some writes only queue a job in Bazarr. Their receipt says `queued: true`:
-  the work is not done yet, so check the jobs list for the result.
+- Bazarr accepts some writes and does them later. Their receipt says
+  `queued: true`: the work is not done yet, so check the jobs list for it.
 - Destructive tools (deletes, clears, in-place rewrites) may ask the user to
   confirm before they run.
 - In read-only mode, write tools are hidden and refused.

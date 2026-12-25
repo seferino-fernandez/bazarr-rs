@@ -12,7 +12,8 @@ impl Subtitles<'_> {
     ///
     /// Sends `PATCH /api/{episodes|movies}/subtitles` with the ISO 639-1
     /// `language` code.
-    /// Bazarr searches providers synchronously, so the request can take time.
+    /// Bazarr queues the search as a job, so success means it was queued, not
+    /// that a subtitle was found.
     ///
     /// # Errors
     ///
@@ -67,7 +68,8 @@ impl Subtitles<'_> {
     ///
     /// Sends `POST /api/{episodes|movies}/subtitles` as multipart form data. A
     /// [`SubtitleUpload`] keeps a subtitle extension Bazarr accepts in its
-    /// filename.
+    /// filename. Bazarr saves the file in a queued job, so success means it
+    /// received the file.
     ///
     /// # Errors
     ///

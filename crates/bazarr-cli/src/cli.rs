@@ -81,7 +81,8 @@ Exit codes:
      or an interactive confirmation declined
   2  usage error, or a destructive command run non-interactively without --yes
   3  a check reported failure (system webhooks test)
-  4  Bazarr only queued the write; check `bazarr system jobs list`";
+  4  Bazarr accepted the write but has not done it yet;
+     see `bazarr system jobs list`";
 
 /// Help heading of the options every command accepts.
 const GLOBAL: &str = "Global options";

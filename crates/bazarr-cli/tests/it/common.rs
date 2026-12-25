@@ -283,7 +283,7 @@ impl Run {
             self.stderr
         );
         assert_eq!(
-            self.stderr, "bazarr: note: queued; check `bazarr system jobs list`\n",
+            self.stderr, "bazarr: note: accepted, not done yet; see `bazarr system jobs list`\n",
             "bazarr {:?} stderr",
             self.args
         );

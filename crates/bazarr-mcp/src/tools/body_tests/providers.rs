@@ -166,7 +166,7 @@ async fn grab_subtitles_for_an_episode_passes_the_options() {
         .await,
     );
     result.assert_receipt(
-        &json!({"operation": "grab_subtitles", "episodeIds": [10], "count": 1, "queued": false}),
+        &json!({"operation": "grab_subtitles", "episodeIds": [10], "count": 1, "queued": true}),
     );
 }
 
@@ -209,7 +209,7 @@ async fn grab_subtitles_for_a_movie_defaults_the_flags_to_false() {
         .await,
     );
     result.assert_receipt(
-        &json!({"operation": "grab_subtitles", "movieIds": [7], "count": 1, "queued": false}),
+        &json!({"operation": "grab_subtitles", "movieIds": [7], "count": 1, "queued": true}),
     );
 }
 

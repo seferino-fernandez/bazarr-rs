@@ -735,10 +735,10 @@ operation! {
         title: "Download subtitle",
         about: "Downloads the best provider subtitle for an episode or movie",
         policy: EXTERNAL_ACTION,
-        queued: false,
+        queued: true,
         cli: [["episodes", "subtitles", "download"] => DownloadArgs<EpisodeTarget>, ["movies", "subtitles", "download"] => DownloadArgs<MovieTarget>],
         examples: ["bazarr episodes subtitles download 345 --series-id 12 --language en", "bazarr episodes subtitles download 345 --series-id 12 --language en --hi", "bazarr movies subtitles download 7 --language fr --forced", "bazarr movies subtitles download 7 --language en --hi"],
-        mcp: "Auto-download a subtitle for an episode or movie (Bazarr searches providers synchronously, so this can block until one is found)",
+        mcp: "Auto-download the best provider subtitle for an episode or movie. Bazarr queues the search as a job; success means it was queued, so check `bazarr_list_system_jobs` for the result.",
     }
 }
 
@@ -808,8 +808,8 @@ impl<T: MediaArgs + Send + 'static> CliArgs<DownloadSubtitles> for DownloadArgs<
         let about = format!("Auto-download a subtitle for {}", T::ONE);
         Some(LeafHelp {
             long_about: Some(format!(
-                "{about}.\n\nBazarr searches providers synchronously, so this can block until a \
-                 subtitle is found."
+                "{about}.\n\nBazarr queues the search as a job; check `bazarr system jobs list` \
+                 for the result."
             )),
             about,
         })
@@ -942,9 +942,9 @@ operation! {
         title: "Upload subtitle",
         about: "Uploads a subtitle file for an episode or movie",
         policy: CLOSED_UPDATE,
-        queued: false,
+        queued: true,
         cli: [["episodes", "subtitles", "upload"] => UploadArgs<EpisodeTarget>, ["movies", "subtitles", "upload"] => UploadArgs<MovieTarget>],
-        mcp: "Upload a local subtitle file for an episode or movie. `file_path` is read on the host running this server and must keep a valid subtitle extension (.srt, .ass, ...).",
+        mcp: "Upload a local subtitle file for an episode or movie. `file_path` is read on the host running this server and must keep a valid subtitle extension (.srt, .ass, ...). Bazarr saves it in a queued job; success means the file was received, so check `bazarr_list_system_jobs` for the result.",
     }
 }
 
@@ -1021,7 +1021,8 @@ impl<T: MediaArgs + Send + 'static> CliArgs<UploadSubtitles> for UploadArgs<T> {
         Some(LeafHelp {
             long_about: Some(format!(
                 "{about}.\n\nThe file must keep a valid subtitle extension (`.srt`, `.ass`, \
-                 ...); Bazarr validates the format from the filename."
+                 ...); Bazarr validates the format from the filename. Bazarr saves the file in a \
+                 queued job; check `bazarr system jobs list` for the result."
             )),
             about,
         })

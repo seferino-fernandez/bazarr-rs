@@ -224,7 +224,7 @@ terminal. Without a terminal they refuse to run unless `--yes` is given. See the
 | `1` | Runtime failure: configuration, transport, authentication or API error, or an interactive confirmation declined |
 | `2` | Usage error: unknown command, missing or invalid argument, an output format the command cannot write, or a destructive command run non-interactively without `--yes` |
 | `3` | A check reported failure: `system webhooks test` when Bazarr reports the webhook failed |
-| `4` | Bazarr only queued the write (`"queued": true` in its receipt); check `bazarr system jobs list` |
+| `4` | Bazarr accepted the write but has not done it yet (`"queued": true` in its receipt); see `bazarr system jobs list` |
 
 Errors print as one `bazarr: <message>` line on stderr, after any output on
 stdout, followed by a `bazarr: hint: ...` line when there is a next step, such
