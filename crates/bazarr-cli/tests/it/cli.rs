@@ -10,7 +10,7 @@ use bazarr_core::{
 use crate::common::{MemoryBazarr, UNREACHABLE, command, empty_config, spawn, std_command};
 
 use predicates::prelude::{Predicate, PredicateBooleanExt};
-use predicates::str::contains;
+use predicates::str::{contains, starts_with};
 
 #[test]
 fn completions_generates_static_script() {
@@ -699,6 +699,37 @@ fn rust_log_overrides_flags_and_log_level_env() {
     assert!(
         attempted_request()
             .and(any_log_line().not())
+            .eval(run.failure()),
+        "{}",
+        run.stderr
+    );
+}
+
+#[test]
+fn an_invalid_rust_log_warns_and_leaves_the_flags_in_charge() {
+    let run = spawn(
+        "table",
+        &["status", "-vvv"],
+        &[("RUST_LOG", "bazarr_core=debug=x")],
+    );
+    assert!(
+        starts_with(
+            "bazarr: warning: ignoring invalid RUST_LOG \"bazarr_core=debug=x\" \
+             (expected directives such as debug or bazarr_core=debug); using debug\n"
+        )
+        .and(core_debug_line())
+        .eval(run.failure()),
+        "{}",
+        run.stderr
+    );
+}
+
+#[test]
+fn an_empty_rust_log_counts_as_unset() {
+    let run = spawn("table", &["status", "-vvv"], &[("RUST_LOG", "")]);
+    assert!(
+        core_debug_line()
+            .and(contains("warning").not())
             .eval(run.failure()),
         "{}",
         run.stderr

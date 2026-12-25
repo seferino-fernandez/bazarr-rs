@@ -164,8 +164,9 @@ highest first:
 `RUST_LOG` > `-v`/`-q` (when passed) > `BAZARR_LOG_LEVEL` / config `[log] level` > default (errors only)
 
 An invalid `BAZARR_LOG_LEVEL` or `[log] level` is ignored with a one-line
-warning on stderr, and the CLI falls back to errors only. Without `RUST_LOG`,
-the level applies to `bazarr_core`, `bazarr_catalog` and `bazarr_cli`. Log
+warning on stderr, and the CLI falls back to errors only. An invalid `RUST_LOG`
+is ignored with a warning too, and an empty one counts as unset. Without
+`RUST_LOG`, the level applies to `bazarr_core`, `bazarr_catalog` and `bazarr_cli`. Log
 lines go to stderr, coloured only when stderr is a terminal and `NO_COLOR` is
 unset.
 

@@ -4,7 +4,7 @@ use crate::cli::{Cli, Command, Local, LogLevels, command};
 use crate::ctx::Ctx;
 use crate::error::CliError;
 use crate::handles::{Input, Output, Stdio};
-use crate::log::{default_filter, resolve_log_level};
+use crate::log::{resolve_filter, resolve_log_level};
 use crate::output;
 use crate::output::{Outcome, OutputFormat, Presentation, Status, TableWidth};
 use bazarr_core::{Config, ConfigOverrides, SecretString};
@@ -13,6 +13,7 @@ use clap_verbosity_flag::Verbosity;
 use std::ffi::OsString;
 use std::io::{self, BufWriter, IsTerminal, Write};
 use std::process::ExitCode;
+use tracing_subscriber::EnvFilter;
 
 use crate::commands::{completions, man};
 use crate::views::Invocation;
@@ -317,20 +318,19 @@ async fn dispatch(
 
 fn init_tracing(verbosity: Verbosity<LogLevels>, config: &Config, err: &mut impl Output) {
     // Default level precedence: explicit `-v`/`-q` overrides `BAZARR_LOG_LEVEL` /
-    // config `log.level`, which overrides errors only; `RUST_LOG` (via
-    // `try_from_default_env`) still overrides everything.
+    // config `log.level`, which overrides errors only; `RUST_LOG` overrides
+    // everything.
     let flag = verbosity
         .is_present()
         .then(|| verbosity.tracing_level_filter());
-    let (level, warning) = resolve_log_level(flag, config.log.level.as_deref());
-    if let Some(warning) = warning {
-        note(err, &warning);
+    let (level, level_warning) = resolve_log_level(flag, config.log.level.as_deref());
+    let rust_log = std::env::var_os(EnvFilter::DEFAULT_ENV);
+    let (filter, filter_warning) = resolve_filter(rust_log.as_deref(), level);
+    for warning in level_warning.iter().chain(&filter_warning) {
+        note(err, warning);
     }
     let _subscriber = tracing_subscriber::fmt()
-        .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new(default_filter(level))),
-        )
+        .with_env_filter(filter)
         .with_writer(io::stderr)
         // Reporting a failed write panics when stderr is what failed.
         .log_internal_errors(false)
