@@ -11,7 +11,7 @@ use tracing_subscriber::EnvFilter;
 
 use crate::commands::{completions, man};
 use crate::config::ServerConfig;
-use crate::log::resolve_log_level;
+use crate::log::{resolve_filter, resolve_log_level};
 use crate::shared::{self, Args, Command};
 use crate::stdio;
 
@@ -52,21 +52,18 @@ async fn start(args: Args) -> Result<(), String> {
     let client = BazarrClient::from_config(&config.core)
         .map_err(|error| error.public_message().into_owned())?;
 
-    // Level precedence: `RUST_LOG` (via `try_from_default_env`) over an
-    // explicit `-v`/`-q`, over the configured `log.level`, over `info`.
+    // Level precedence: `RUST_LOG` over an explicit `-v`/`-q`, over the
+    // configured `log.level`, over `info`.
     let flag = args
         .verbosity
         .is_present()
         .then(|| args.verbosity.tracing_level_filter());
-    let (level, warning) = resolve_log_level(flag, config.core.log.level.as_deref());
-    if let Some(warning) = warning {
+    let (level, level_warning) = resolve_log_level(flag, config.core.log.level.as_deref());
+    let rust_log = std::env::var_os(EnvFilter::DEFAULT_ENV);
+    let (filter, filter_warning) = resolve_filter(rust_log.as_deref(), level);
+    for warning in level_warning.iter().chain(&filter_warning) {
         report(warning);
     }
-    let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| {
-        EnvFilter::new(format!(
-            "bazarr_core={level},bazarr_mcp={level},rmcp={level}"
-        ))
-    });
     init_logging(filter)?;
 
     tracing::info!(read_only = config.mcp.read_only, "bazarr-mcp starting");

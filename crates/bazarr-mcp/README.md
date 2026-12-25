@@ -102,6 +102,9 @@ bazarr-mcp
 So `bazarr-mcp -q` quiets a run without touching config, while
 config / `BAZARR_LOG_LEVEL` still apply when no flag is given.
 
+An invalid level or `RUST_LOG` is ignored with a one-line warning on stderr, and
+an empty `RUST_LOG` counts as unset.
+
 ## Tools
 
 Tools are grouped by capability:
