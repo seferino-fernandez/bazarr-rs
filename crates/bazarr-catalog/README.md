@@ -10,6 +10,8 @@ zero-sized type implementing `Operation`, whose `Spec` carries:
 
 - its MCP tool name (`bazarr_<verb>_<noun>`), sentence-case title, and help;
 - its safety `Policy`, one of the presets below;
+- for a destructive operation, the `consequence` to state when asking for
+  confirmation;
 - whether Bazarr answers before it has done the work (`queued`);
 - its CLI face (`cli` feature): every leaf command path that runs it, and
   any top-level shortcut with its help;

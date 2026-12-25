@@ -7,7 +7,7 @@ use bazarr_catalog::{Operation, Policy};
 
 use bazarr_catalog::Spec;
 
-use crate::common::names;
+use crate::common::{names, specs};
 
 /// One row: the operation's name, its expected preset and queued flag, and
 /// its spec.
@@ -117,6 +117,40 @@ fn the_destructive_operations_are_the_eleven_meant_to_remove_or_rewrite_data() {
     ]);
     assert_eq!(expected.len(), 11);
     assert_eq!(destructive, expected);
+}
+
+#[test]
+fn a_destructive_operation_and_no_other_states_its_consequence() {
+    for spec in specs() {
+        assert_eq!(
+            spec.consequence.is_some(),
+            spec.policy.is_destructive(),
+            "{}",
+            spec.name
+        );
+    }
+}
+
+#[test]
+fn only_what_bazarr_cannot_restore_is_said_to_be_final() {
+    let is_final: BTreeSet<&str> = specs()
+        .iter()
+        .filter(|spec| {
+            spec.consequence
+                .is_some_and(|text| text.contains("cannot be"))
+        })
+        .map(|spec| spec.name)
+        .collect();
+    assert_eq!(
+        is_final,
+        BTreeSet::from([
+            blacklist::AddBlacklist::SPEC.name,
+            subtitles::SyncSubtitles::SPEC.name,
+            subtitles::ApplySubtitlesMod::SPEC.name,
+            subtitles::DeleteSubtitles::SPEC.name,
+            system::DeleteSystemBackup::SPEC.name,
+        ])
+    );
 }
 
 #[test]

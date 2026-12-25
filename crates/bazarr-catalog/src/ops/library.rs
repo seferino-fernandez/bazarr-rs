@@ -790,6 +790,7 @@ operation! {
         title: "Clear language profile",
         about: "Clear the language profile on one or more series or movies",
         policy: DESTRUCTIVE_UPDATE,
+        consequence: "Removes the language profile of these items, so Bazarr stops looking for their subtitles until a profile is assigned again.",
         queued: false,
         cli: [["series", "clear-profile"] => ClearSeriesProfileArgs, ["movies", "clear-profile"] => ClearMovieProfileArgs],
         mcp: "Clear the language profile from one or more series (`series_ids`) or movies (`movie_ids`). This REMOVES their profile, so Bazarr stops wanting subtitles for them until a profile is assigned again.",

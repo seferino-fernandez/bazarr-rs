@@ -17,6 +17,12 @@ pub struct Spec {
     pub long_about: Option<&'static str>,
     /// The safety policy both adapters gate and annotate with.
     pub policy: Policy,
+    /// What a destructive operation does to the user's data, for an adapter to
+    /// say when it asks to confirm one; `None` for every other operation.
+    ///
+    /// It says "cannot be undone" only when Bazarr keeps nothing to restore
+    /// from.
+    pub consequence: Option<&'static str>,
     /// Whether Bazarr answers before it does what was asked for, so success
     /// means the work was accepted, not that it is done.
     pub queued: bool,
