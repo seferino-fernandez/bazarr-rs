@@ -12,7 +12,6 @@ mod tools;
 
 use std::process::ExitCode;
 
-#[tokio::main(flavor = "current_thread")]
-async fn main() -> ExitCode {
-    app::run().await
+fn main() -> ExitCode {
+    app::run()
 }

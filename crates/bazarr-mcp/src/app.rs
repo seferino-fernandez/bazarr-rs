@@ -18,18 +18,32 @@ use crate::stdio;
 /// Runs the server binary: completions and man pages, or the MCP server over
 /// stdio. A failure is one `bazarr-mcp: <message>` line on stderr and exit
 /// status 1.
-pub(crate) async fn run() -> ExitCode {
+pub(crate) fn run() -> ExitCode {
     // Dynamic completions: `COMPLETE=<shell> bazarr-mcp`. A no-op for normal runs; exits
     // the process when handling a completion request, so it must precede any stdout use.
     CompleteEnv::with_factory(Args::command).complete();
 
-    match start(Args::parse()).await {
+    match block_on(start(Args::parse())) {
         Ok(()) => ExitCode::SUCCESS,
         Err(message) => {
             report(message);
             ExitCode::FAILURE
         }
     }
+}
+
+/// Runs `future` on a Tokio runtime of its own, and returns without waiting
+/// for blocking work the future gave up on. A read of standard input is such
+/// work: a server that failed must exit even though its client keeps the pipe
+/// open.
+fn block_on(future: impl Future<Output = Result<(), String>>) -> Result<(), String> {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .map_err(|error| format!("could not start the async runtime: {error}"))?;
+    let result = runtime.block_on(future);
+    runtime.shutdown_background();
+    result
 }
 
 /// Runs the command `args` names, returning the one-line message of a
@@ -104,9 +118,28 @@ fn report(message: impl Display) {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::mpsc;
+    use std::time::Duration;
+
     use tracing_subscriber::EnvFilter;
 
-    use super::init_logging;
+    use super::{block_on, init_logging};
+
+    #[test]
+    fn a_failed_server_does_not_wait_for_a_stuck_blocking_read() {
+        let (release, released) = mpsc::channel::<()>();
+        let (finish, finished) = mpsc::channel();
+        let result = block_on(async move {
+            tokio::task::spawn_blocking(move || {
+                let _timed_out = released.recv_timeout(Duration::from_secs(5)).is_err();
+                finish.send(())
+            });
+            Err("the server stopped".to_owned())
+        });
+        assert_eq!(result, Err("the server stopped".to_owned()));
+        assert_eq!(finished.try_recv(), Err(mpsc::TryRecvError::Empty));
+        drop(release);
+    }
 
     #[test]
     fn a_second_log_subscriber_is_an_error_not_a_panic() {
