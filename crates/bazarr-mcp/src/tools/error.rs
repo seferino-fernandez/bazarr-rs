@@ -21,6 +21,22 @@ pub(crate) struct ToolError(String);
 /// The most of Bazarr's validation text a tool error carries.
 const MAX_UPSTREAM_MESSAGE_BYTES: usize = 1024;
 
+impl ToolError {
+    /// The error of a failed call. A 404 sends the model to the list tools only
+    /// when `names_an_id` says the arguments held an id that can be wrong.
+    pub(super) fn of_call(failure: Failure, names_an_id: bool) -> Self {
+        let wrong_id =
+            names_an_id && matches!(&failure, Failure::Bazarr(error) if error.is_not_found());
+        let mut error = Self::from(failure);
+        if wrong_id {
+            error
+                .0
+                .push_str("; use the matching list tool to find valid ids");
+        }
+        error
+    }
+}
+
 /// The core error's public message, then Bazarr's validation text for an
 /// API error, then a hint naming the next step.
 impl From<Error> for ToolError {
@@ -35,8 +51,6 @@ impl From<Error> for ToolError {
             message.push_str(
                 ", or Bazarr could not delete it; use a filename from bazarr_list_system_backups",
             );
-        } else if error.is_not_found() {
-            message.push_str("; use the matching list tool to find valid ids");
         }
         if error.outcome_unknown() {
             message.push_str("; the request may have reached Bazarr; list before retrying");
@@ -171,15 +185,6 @@ mod tests {
         assert_eq!(
             message,
             "could not decode the Bazarr response from GET /api/system/ping"
-        );
-    }
-
-    #[tokio::test]
-    async fn a_not_found_points_at_the_list_tools() {
-        let message = text(ping_error(Canned::status(StatusCode::NOT_FOUND, "")).await);
-        assert!(
-            message.ends_with("; use the matching list tool to find valid ids"),
-            "got: {message}"
         );
     }
 

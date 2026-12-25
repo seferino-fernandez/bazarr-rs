@@ -13,8 +13,10 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use bazarr_catalog::{McpOperation, NoArgs, Visitor, visit};
-use rmcp::handler::server::common::{schema_for_empty_input, schema_for_input};
+use rmcp::ErrorData;
+use rmcp::handler::server::common::{FromContextPart, schema_for_empty_input, schema_for_input};
 use rmcp::handler::server::router::tool::{ToolRoute, ToolRouter};
+use rmcp::handler::server::tool::ToolCallContext;
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::{CallToolResult, ContentBlock, JsonObject, Tool, ToolAnnotations};
 use schemars::JsonSchema;
@@ -188,9 +190,30 @@ pub(super) fn output<T: Serialize>(value: &T) -> Result<CallToolResult, ToolErro
 
 type ToolFuture<'a> = Pin<Box<dyn Future<Output = Result<CallToolResult, ToolError>> + Send + 'a>>;
 
+/// Whether a call's arguments name something by id: a movie, a profile, a job.
+struct NamesAnId(bool);
+
+impl<S> FromContextPart<ToolCallContext<'_, S>> for NamesAnId {
+    fn from_context_part(context: &mut ToolCallContext<'_, S>) -> Result<Self, ErrorData> {
+        let mut arguments = context.arguments.iter().flatten();
+        Ok(Self(arguments.any(|(key, value)| {
+            (key.ends_with("id") || key.ends_with("ids")) && !value.is_null()
+        })))
+    }
+}
+
 impl AppTools {
-    fn run<O: McpOperation>(&self, Parameters(args): Parameters<O::Args>) -> ToolFuture<'_> {
-        Box::pin(async move { output(&O::handle(&self.client, args).await?) })
+    fn run<O: McpOperation>(
+        &self,
+        NamesAnId(names_an_id): NamesAnId,
+        Parameters(args): Parameters<O::Args>,
+    ) -> ToolFuture<'_> {
+        Box::pin(async move {
+            let result = O::handle(&self.client, args)
+                .await
+                .map_err(|failure| ToolError::of_call(failure, names_an_id))?;
+            output(&result)
+        })
     }
 }
 
@@ -223,7 +246,7 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::{JOBS_HINT, output, point_at_jobs, tool_result};
-    use crate::test_support::tools_over;
+    use crate::test_support::{ToolHarness, tools_over};
     use crate::tools::handler::AppTools;
 
     fn tools() -> AppTools {
@@ -297,6 +320,28 @@ mod tests {
             )
             .collect();
         assert!(over.is_empty(), "schemas over their cap: {over:?}");
+    }
+
+    #[tokio::test]
+    async fn a_not_found_points_at_the_list_tools_only_when_the_call_names_an_id() {
+        // The in-memory Bazarr answers every route it was not told about with 404.
+        let harness = ToolHarness::start();
+        let hint = "use the matching list tool to find valid ids";
+        let subtitle = json!({ "media_type": "movie", "id": 7, "language": "en" });
+        for (tool, arguments, names_an_id) in [
+            ("bazarr_get_system_ping", json!({}), false),
+            (
+                "bazarr_list_library",
+                json!({ "media_type": "movie" }),
+                false,
+            ),
+            ("bazarr_download_subtitles", subtitle, true),
+            ("bazarr_run_system_task", json!({ "taskid": "gone" }), true),
+        ] {
+            let error = harness.call(tool, arguments).await.error_text();
+            assert!(error.contains("HTTP 404"), "{tool}: {error}");
+            assert_eq!(error.contains(hint), names_an_id, "{tool}: {error}");
+        }
     }
 
     #[test]

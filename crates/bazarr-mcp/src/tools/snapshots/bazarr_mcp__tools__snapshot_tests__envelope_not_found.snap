@@ -5,7 +5,7 @@ expression: result.raw()
 {
   "content": [
     {
-      "text": "Bazarr rejected the request (HTTP 404): Not Found; use the matching list tool to find valid ids",
+      "text": "Bazarr rejected the request (HTTP 404): Not Found",
       "type": "text"
     }
   ],
