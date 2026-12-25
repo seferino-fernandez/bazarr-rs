@@ -168,15 +168,22 @@ fn cue_rows(cues: &[SubtitleCue]) -> Vec<[String; 4]> {
         .collect()
 }
 
-/// Formats a cue timestamp as `HH:MM:SS` from its component fields; empty
-/// unless all three are known.
+/// Formats a cue timestamp as `HH:MM:SS.mmm` from its component fields; empty
+/// unless the first three are known.
 fn fmt_time(time: Option<&SubtitleTime>) -> String {
-    match time.map(|t| (t.hours, t.minutes, t.seconds)) {
-        Some((Some(hours), Some(minutes), Some(seconds))) => {
-            format!("{hours:02}:{minutes:02}:{seconds:02}")
-        }
-        _ => String::new(),
-    }
+    let Some(&SubtitleTime {
+        hours: Some(hours),
+        minutes: Some(minutes),
+        seconds: Some(seconds),
+        microseconds,
+        ..
+    }) = time
+    else {
+        return String::new();
+    };
+    // Subtitle files time their cues to the millisecond at most.
+    let millis = microseconds.map_or_default(|micros| format!(".{:03}", micros / 1000));
+    format!("{hours:02}:{minutes:02}:{seconds:02}{millis}")
 }
 
 #[cfg(test)]
@@ -239,7 +246,10 @@ pub(crate) mod tests {
                 index: Some(1),
                 content: Some("Hello".to_string()),
                 start: Some(time(0, 1, 2)),
-                end: Some(time(1, 1, 5)),
+                end: Some(SubtitleTime {
+                    microseconds: Some(48_000),
+                    ..time(1, 1, 5)
+                }),
                 ..SubtitleCue::default()
             },
             SubtitleCue::default(),
@@ -287,7 +297,7 @@ pub(crate) mod tests {
     fn cue_rows_format_times_and_leave_absent_text_empty() {
         assert_eq!(
             cue_rows(&cues()),
-            vec![["1", "00:01:02", "01:01:05", "Hello"], ["", "", "", ""],]
+            vec![["1", "00:01:02", "01:01:05.048", "Hello"], ["", "", "", ""],]
         );
     }
 }

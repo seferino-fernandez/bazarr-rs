@@ -761,7 +761,7 @@ async fn subtitles_list_cues_prints_table() {
         table,
         [
             cells(&["#", "Start", "End", "Text"]),
-            cells(&["1", "00:00:01", "00:00:03", "Hello"]),
+            cells(&["1", "00:00:01.000", "00:00:03.500", "Hello"]),
         ]
     );
     assert_eq!(

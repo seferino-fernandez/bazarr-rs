@@ -3,7 +3,7 @@ source: crates/bazarr-cli/tests/it/render_snapshots.rs
 expression: "capture(&name, &run)"
 ---
 #,Start,End,Text
-1,00:00:01,00:00:03,Hello
+1,00:00:01.000,00:00:03.500,Hello
 ␄
 ␄
 exit 0
