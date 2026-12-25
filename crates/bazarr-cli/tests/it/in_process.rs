@@ -113,10 +113,15 @@ fn output_write_and_flush_errors_fail_with_one_error_line() {
             },
         );
         assert_exit(code, ExitCode::FAILURE);
-        assert_eq!(err, b"bazarr: writing output: injected output failure\n");
+        assert_eq!(
+            String::from_utf8_lossy(&err),
+            "bazarr: writing output: injected output failure\n",
+            "on_flush: {on_flush}"
+        );
         assert_eq!(
             bazarr.single_request(),
-            rt.block_on(request_of(async |c| { c.system().ping().await }))
+            rt.block_on(request_of(async |c| { c.system().ping().await })),
+            "on_flush: {on_flush}"
         );
     }
 }
@@ -146,10 +151,11 @@ fn broken_pipe_on_write_or_flush_succeeds_silently() {
             },
         );
         assert_exit(code, ExitCode::SUCCESS);
-        assert!(err.is_empty(), "{err:?}");
+        assert!(err.is_empty(), "on_flush: {on_flush}: {err:?}");
         assert_eq!(
             bazarr.single_request(),
-            rt.block_on(request_of(async |c| { c.system().ping().await }))
+            rt.block_on(request_of(async |c| { c.system().ping().await })),
+            "on_flush: {on_flush}"
         );
     }
 }

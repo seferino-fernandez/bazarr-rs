@@ -230,7 +230,7 @@ mod tests {
             ),
             ("missing field `id`", "missing field `id`"),
         ] {
-            assert_eq!(reason(message), expected);
+            assert_eq!(reason(message), expected, "{message}");
         }
     }
 

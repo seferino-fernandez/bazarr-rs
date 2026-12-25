@@ -332,8 +332,12 @@ fn completions_reject_a_machine_output_format_before_writing() {
         let bazarr = MemoryBazarr::new();
         let ran = run(&bazarr, format, &["completions", "zsh"]);
         ran.assert_code(USAGE);
-        assert_eq!(ran.stdout(), "");
-        assert!(ran.stderr().starts_with("bazarr: "), "{}", ran.stderr());
+        assert_eq!(ran.stdout(), "", "{format}");
+        assert!(
+            ran.stderr().starts_with("bazarr: "),
+            "{format}: {}",
+            ran.stderr()
+        );
     }
 }
 

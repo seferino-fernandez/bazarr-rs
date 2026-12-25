@@ -29,7 +29,7 @@ fn sync_ratio_rejects_min_score_above_one() {
 fn sync_ratio_accepts_both_bounds() {
     for value in [0.0, 1.0] {
         let ratio = SyncRatio::try_from(value).unwrap();
-        assert_eq!(ratio.get().to_bits(), value.to_bits());
+        assert_eq!(ratio.get().to_bits(), value.to_bits(), "{value}");
     }
 }
 
@@ -82,11 +82,13 @@ fn translate_source_rejects_both_and_neither() {
             Error::InvalidInput {
                 field: "source",
                 ..
-            }
+            },
+            "{subtitles_id:?}"
         );
         assert_eq!(
             err.to_string(),
-            "invalid source: exactly one of path or subtitles_id is required"
+            "invalid source: exactly one of path or subtitles_id is required",
+            "{subtitles_id:?}"
         );
     }
 }

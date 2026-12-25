@@ -22,7 +22,8 @@ macro_rules! id_contract {
                 for text in ["0", "-1", "x"] {
                     let err = text.parse::<$id>().unwrap_err();
                     assert_matches!(err, Error::InvalidInput { field: $field, .. }, "{text}");
-                    assert!(err.to_string().contains("must be a positive integer"));
+                    let message = err.to_string();
+                    assert!(message.contains("must be a positive integer"), "{text}: {message}");
                 }
             }
 
@@ -46,8 +47,8 @@ macro_rules! id_contract {
             #[test]
             fn an_optional_id_reads_zero_null_and_absence_as_none() {
                 for body in [json!({ "id": 0 }), json!({ "id": null }), json!({})] {
-                    let decoded: Optional = serde_json::from_value(body).unwrap();
-                    assert_eq!(decoded.id, None);
+                    let decoded: Optional = serde_json::from_value(body.clone()).unwrap();
+                    assert_eq!(decoded.id, None, "{body}");
                 }
                 let decoded: Optional = serde_json::from_value(json!({ "id": 5 })).unwrap();
                 assert_eq!(decoded.id, $id::new(5));

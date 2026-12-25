@@ -103,7 +103,8 @@ fn profile_filter_parses_an_id_or_none_and_rejects_anything_else() {
             Error::InvalidInput {
                 field: "profile",
                 ..
-            }
+            },
+            "{bad:?}"
         );
         assert_eq!(
             err.to_string(),
@@ -133,13 +134,17 @@ fn episode_selector_holds_one_kind_of_id() {
 
 #[test]
 fn episode_selector_rejects_an_empty_list() {
-    for err in [
-        EpisodeSelector::series(Vec::new()).unwrap_err(),
-        EpisodeSelector::episodes(Vec::new()).unwrap_err(),
+    for (kind, err) in [
+        ("series", EpisodeSelector::series(Vec::new()).unwrap_err()),
+        (
+            "episodes",
+            EpisodeSelector::episodes(Vec::new()).unwrap_err(),
+        ),
     ] {
         assert_eq!(
             err.to_string(),
-            "invalid selector: specify at least one series id or episode id"
+            "invalid selector: specify at least one series id or episode id",
+            "{kind}"
         );
     }
 }

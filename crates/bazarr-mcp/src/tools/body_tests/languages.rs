@@ -325,8 +325,8 @@ async fn profile_tools_refuse_an_empty_id_list_before_any_request() {
             "invalid_arguments: movie_ids must contain at least one id",
         ),
     ] {
-        let result = harness.call(tool, arguments).await;
-        assert_eq!(result.error_text(), message, "{tool}");
+        let result = harness.call(tool, arguments.clone()).await;
+        assert_eq!(result.error_text(), message, "{tool} {arguments}");
     }
     harness.expect_no_requests();
 }
@@ -351,8 +351,8 @@ async fn profile_tools_refuse_the_other_kinds_ids_before_any_request() {
             "invalid_arguments: movie_ids must contain at least one id",
         ),
     ] {
-        let result = harness.call(tool, arguments).await;
-        assert_eq!(result.error_text(), message, "{tool}");
+        let result = harness.call(tool, arguments.clone()).await;
+        assert_eq!(result.error_text(), message, "{tool} {arguments}");
     }
     harness.expect_no_requests();
 }

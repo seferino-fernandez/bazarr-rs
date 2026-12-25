@@ -627,10 +627,11 @@ mod tests {
             let response =
                 unconfirmed_call(&mut connection, legacy, "bazarr_clear_system_logs").await;
             let result = result_of(&response);
-            assert_ne!(result["isError"], true, "tool call failed: {result}");
+            assert_ne!(result["isError"], true, "legacy: {legacy}: {result}");
             assert_eq!(
                 upstream.requests(),
-                vec![request_of(async |c| c.logs().clear().await).await]
+                vec![request_of(async |c| c.logs().clear().await).await],
+                "legacy: {legacy}"
             );
         }
     }
@@ -648,10 +649,11 @@ mod tests {
             let response =
                 unconfirmed_call(&mut connection, legacy, "bazarr_list_system_logs").await;
             let result = result_of(&response);
-            assert_ne!(result["isError"], true, "tool call failed: {result}");
+            assert_ne!(result["isError"], true, "legacy: {legacy}: {result}");
             assert_eq!(
                 upstream.requests(),
-                vec![request_of(async |c| c.logs().list().await).await]
+                vec![request_of(async |c| c.logs().list().await).await],
+                "legacy: {legacy}"
             );
         }
     }
@@ -670,14 +672,15 @@ mod tests {
             let response =
                 unconfirmed_call(&mut connection, legacy, "bazarr_clear_system_logs").await;
             let result = result_of(&response);
-            assert_eq!(result["isError"], true);
+            assert_eq!(result["isError"], true, "legacy: {legacy}: {result}");
             assert!(
                 result["content"][0]["text"]
                     .as_str()
                     .unwrap()
-                    .starts_with("read_only:")
+                    .starts_with("read_only:"),
+                "legacy: {legacy}: {result}"
             );
-            assert_eq!(upstream.requests(), [] as [Recorded; 0]);
+            assert_eq!(upstream.requests(), [] as [Recorded; 0], "legacy: {legacy}");
         }
     }
 

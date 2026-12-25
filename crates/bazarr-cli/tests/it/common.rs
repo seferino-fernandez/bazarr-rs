@@ -371,7 +371,7 @@ pub(crate) async fn assert_write(
             run.assert_receipt(receipt);
         }
         request = bazarr.single_request();
-        assert_eq!(request, expected);
+        assert_eq!(request, expected, "{format}: {args:?}");
     }
     request
 }

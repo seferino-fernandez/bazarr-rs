@@ -478,7 +478,8 @@ async fn translate_subtitles_with_both_or_neither_source_is_rejected_before_any_
         harness.expect_no_requests();
         assert_eq!(
             result.error_text(),
-            "invalid_arguments: invalid source: exactly one of path or subtitles_id is required"
+            "invalid_arguments: invalid source: exactly one of path or subtitles_id is required",
+            "{source}"
         );
     }
 }

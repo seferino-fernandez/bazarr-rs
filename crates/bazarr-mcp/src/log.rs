@@ -84,7 +84,11 @@ mod tests {
             ("error", LevelFilter::ERROR),
             ("off", LevelFilter::OFF),
         ] {
-            assert_eq!(resolve_log_level(None, Some(value)), (expected, None));
+            assert_eq!(
+                resolve_log_level(None, Some(value)),
+                (expected, None),
+                "{value}"
+            );
         }
     }
 
@@ -92,7 +96,11 @@ mod tests {
     fn the_flag_wins_over_any_configured_level_without_a_warning() {
         for configured in [None, Some("debug"), Some("loud")] {
             for flag in [LevelFilter::OFF, LevelFilter::WARN] {
-                assert_eq!(resolve_log_level(Some(flag), configured), (flag, None));
+                assert_eq!(
+                    resolve_log_level(Some(flag), configured),
+                    (flag, None),
+                    "{flag}, {configured:?}"
+                );
             }
         }
     }

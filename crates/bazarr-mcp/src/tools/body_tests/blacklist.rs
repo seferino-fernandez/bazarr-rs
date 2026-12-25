@@ -347,10 +347,12 @@ async fn delete_blacklist_for_an_episode_rejects_a_mixed_selector_before_any_req
         let harness = ToolHarness::start();
         harness.respond_no_content(Method::DELETE, "/api/episodes/blacklist");
 
-        let result = harness.call("bazarr_delete_blacklist", arguments).await;
+        let result = harness
+            .call("bazarr_delete_blacklist", arguments.clone())
+            .await;
 
         harness.expect_no_requests();
-        assert_eq!(result.error_text(), SELECTOR_ERROR);
+        assert_eq!(result.error_text(), SELECTOR_ERROR, "{arguments}");
     }
 }
 

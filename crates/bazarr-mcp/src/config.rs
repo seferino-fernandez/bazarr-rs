@@ -343,7 +343,7 @@ mod tests {
             let path = dir.write("config.toml", &format!("[mcp]\nread_only = {file_value}"));
             let env = MapEnv::new().with(ENV_MCP_READ_ONLY, (!file_value).to_string());
             let config = ServerConfig::load_with_env(at(&path), &env).unwrap();
-            assert_eq!(config.mcp.read_only, !file_value);
+            assert_eq!(config.mcp.read_only, !file_value, "file: {file_value}");
         }
     }
 
@@ -360,7 +360,8 @@ mod tests {
                         .unwrap()
                         .mcp
                         .read_only,
-                    expected
+                    expected,
+                    "{value:?}"
                 );
             }
         }

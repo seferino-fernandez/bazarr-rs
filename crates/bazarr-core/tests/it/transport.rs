@@ -1113,7 +1113,7 @@ async fn a_request_logs_one_span_with_its_route_and_an_elapsed_time() {
 async fn no_log_line_holds_the_query_the_url_or_the_body() {
     for status in [200, 500] {
         let lines = logged_lines(status).await;
-        assert_ne!(lines, Vec::<String>::new());
+        assert_ne!(lines, Vec::<String>::new(), "{status}");
         for line in &lines {
             assert!(!line.contains('?'), "{line}");
             assert!(!line.contains("secret"), "{line}");

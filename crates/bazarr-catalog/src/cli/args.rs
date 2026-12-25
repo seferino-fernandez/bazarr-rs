@@ -506,7 +506,8 @@ mod tests {
                     unmonitored,
                 }
                 .filter(),
-                expected
+                expected,
+                "--monitored {monitored}, --unmonitored {unmonitored}"
             );
         }
     }

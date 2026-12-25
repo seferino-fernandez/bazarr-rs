@@ -224,7 +224,11 @@ mod tests {
                  non-interactively",
                 "{terminals}"
             );
-            assert_eq!(error.exit_code(), std::process::ExitCode::from(2));
+            assert_eq!(
+                error.exit_code(),
+                std::process::ExitCode::from(2),
+                "{terminals}"
+            );
             assert!(!decision.read, "{terminals}");
             assert_eq!(decision.prompt, "", "{terminals}");
         }

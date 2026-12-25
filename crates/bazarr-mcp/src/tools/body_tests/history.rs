@@ -146,7 +146,7 @@ async fn assert_pages_one_items_history(
             .collect();
         let expected: Vec<String> = events.map(|n| format!("Event {n}")).collect();
         assert_eq!(titles, expected, "page {page}");
-        assert_eq!(structured["total_records"], 60);
+        assert_eq!(structured["total_records"], 60, "page {page}");
         let requests = harness.recorded_requests();
         assert_eq!(requests.len(), 1);
         assert_eq!(requests[0].query, [(query, id.1.to_string())]);

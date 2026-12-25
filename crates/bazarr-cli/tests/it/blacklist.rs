@@ -1,5 +1,6 @@
-//! `bazarr episodes blacklist ...` and `bazarr movies blacklist ...` against
-//! a mock Bazarr: the request each command sends and what it prints.
+//! `bazarr episodes blacklist list` and `bazarr movies blacklist list` against
+//! a mock Bazarr: the request each command sends and what it prints. The gate
+//! tests in `confirm` cover `add` and `delete`.
 
 use bazarr_core::Method;
 use bazarr_core::models::Paging;

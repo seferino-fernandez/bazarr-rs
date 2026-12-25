@@ -238,7 +238,7 @@ mod tests {
     #[test]
     fn bool_unset_or_empty_key_is_none() {
         for env in [MapEnv::new(), MapEnv::new().with("FLAG", "")] {
-            assert_eq!(env_non_empty_bool(&env, "FLAG"), Ok(None));
+            assert_eq!(env_non_empty_bool(&env, "FLAG"), Ok(None), "{env:?}");
         }
     }
 

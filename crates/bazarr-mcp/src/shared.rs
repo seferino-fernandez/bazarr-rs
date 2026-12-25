@@ -120,7 +120,7 @@ mod tests {
             let mut config = ServerConfig::default();
             config.mcp.read_only = enabled;
             apply_cli_overrides(&mut config, &args);
-            assert_eq!(config.mcp.read_only, enabled);
+            assert_eq!(config.mcp.read_only, enabled, "config: {enabled}");
         }
     }
 }

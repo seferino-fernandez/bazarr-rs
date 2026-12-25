@@ -604,11 +604,14 @@ async fn blacklist_delete_partial_selector_fails_validation_without_mentioning_y
                 &[kind, "blacklist", "delete", "--provider", "opensubtitles"],
             )
             .await;
-        run.assert_code(2);
-        assert_eq!(run.stdout, "");
-        assert!(contains("the following required arguments were not provided").eval(&run.stderr));
-        assert!(contains("--subs-id").eval(&run.stderr));
-        assert!(contains("--yes").not().eval(&run.stderr));
+        assert!(
+            contains("the following required arguments were not provided")
+                .and(contains("--subs-id"))
+                .and(contains("--yes").not())
+                .eval(run.usage_error()),
+            "{kind}: {}",
+            run.stderr
+        );
         bazarr.assert_no_request();
     }
 }

@@ -234,10 +234,12 @@ async fn list_episodes_needs_one_kind_of_id_before_any_request() {
         let harness = ToolHarness::start();
         harness.respond_fixture(Method::GET, "/api/episodes", fixtures::EMPTY_ENVELOPE);
 
-        let result = harness.call("bazarr_list_episodes", arguments).await;
+        let result = harness
+            .call("bazarr_list_episodes", arguments.clone())
+            .await;
 
         harness.expect_no_requests();
-        assert_eq!(result.error_text(), error);
+        assert_eq!(result.error_text(), error, "{arguments}");
     }
 }
 
@@ -816,7 +818,8 @@ async fn lists_given_an_empty_id_filter_are_refused_before_any_request() {
 
         assert_eq!(
             result.error_text(),
-            format!("invalid_arguments: {filter} must contain at least one id")
+            format!("invalid_arguments: {filter} must contain at least one id"),
+            "{tool} {media_type}"
         );
         harness.expect_no_requests();
     }

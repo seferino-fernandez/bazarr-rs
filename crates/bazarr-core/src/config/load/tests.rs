@@ -91,7 +91,7 @@ fn a_toml_error_never_quotes_the_api_key_from_the_file() {
         let error = Config::load_with_env(file(&dir, text), &MapEnv::new()).unwrap_err();
         let rendered = format!("{error} {error:?} {error:#}");
         assert!(!rendered.contains("leak-me"), "{text:?} gave {rendered}");
-        assert_matches!(&error, Error::Config(ConfigError::Toml { .. }));
+        assert_matches!(&error, Error::Config(ConfigError::Toml { .. }), "{text:?}");
     }
 }
 
@@ -228,16 +228,20 @@ fn a_named_config_file_that_cannot_be_read_is_an_error_naming_it() {
     for path in [missing.as_path(), dir.path()] {
         let kind = std::fs::read_to_string(path).unwrap_err().kind();
         let env = MapEnv::new().with("BAZARR_CONFIG", path.to_str().unwrap());
-        for loaded in [
-            Config::load_with_env(at(path), &MapEnv::new()),
-            Config::load_with_env(ConfigOverrides::default(), &env),
+        for (source, loaded) in [
+            ("--config", Config::load_with_env(at(path), &MapEnv::new())),
+            (
+                "BAZARR_CONFIG",
+                Config::load_with_env(ConfigOverrides::default(), &env),
+            ),
         ] {
             assert_eq!(
                 config_error(loaded.unwrap_err()),
                 ConfigError::File {
                     path: path.to_path_buf(),
                     kind
-                }
+                },
+                "{source}"
             );
         }
     }
@@ -368,8 +372,9 @@ fn an_extension_shares_the_one_file_read_with_core() {
 fn an_extension_defaults_when_its_table_is_missing() {
     let dir = tempfile::tempdir().unwrap();
     for overrides in [empty_config(), file(&dir, "[log]\nlevel = \"warn\"\n")] {
+        let file = overrides.config.clone();
         let (_, extension) = load_adapter(overrides).unwrap();
-        assert!(!extension.adapter.enabled);
+        assert!(!extension.adapter.enabled, "{file:?}");
     }
 }
 
@@ -443,7 +448,8 @@ fn blank_override_key_is_an_error_naming_the_flag() {
         let error = Config::load_with_env(overrides_with_key(blank), &env).unwrap_err();
         assert_eq!(
             config_error(error).to_string(),
-            "the API key from --api-key is blank"
+            "the API key from --api-key is blank",
+            "{blank:?}"
         );
     }
 }

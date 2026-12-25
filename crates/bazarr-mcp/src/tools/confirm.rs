@@ -311,6 +311,7 @@ fn seal(
         .map_err(|_error| "internal: the confirmation state could not be sealed".to_owned())
 }
 
+#[derive(Debug)]
 pub(super) enum Verdict {
     Confirmed,
     Declined(String),
@@ -380,6 +381,7 @@ pub(super) fn verify_confirmation(
 
 #[cfg(test)]
 mod tests {
+    use std::assert_matches;
     use std::collections::BTreeMap;
     use std::sync::Mutex;
     use std::time::Duration;
@@ -512,9 +514,9 @@ mod tests {
         let verdict = |retry: &CallToolRequestParams| {
             verify_confirmation(&codec(), &consumed, &sealed, retry).expect("state opens")
         };
-        assert!(matches!(verdict(&decline), Verdict::Declined(_)));
-        assert!(matches!(verdict(&accept), Verdict::Confirmed));
-        assert!(matches!(verdict(&accept), Verdict::Replayed));
+        assert_matches!(verdict(&decline), Verdict::Declined(_));
+        assert_matches!(verdict(&accept), Verdict::Confirmed);
+        assert_matches!(verdict(&accept), Verdict::Replayed);
     }
 
     #[test]
@@ -530,7 +532,7 @@ mod tests {
             json!({"action": "accept", "content": {"confirm": true}}),
         );
 
-        assert!(matches!(
+        assert_matches!(
             verify_confirmation(
                 &codec(),
                 &Mutex::default(),
@@ -538,7 +540,7 @@ mod tests {
                 &retry
             ),
             Ok(Verdict::Confirmed)
-        ));
+        );
     }
 
     #[test]
@@ -547,7 +549,7 @@ mod tests {
         let retry =
             retry_with_response(&initial, sealed_for(&initial), json!({"action": "decline"}));
 
-        assert!(matches!(
+        assert_matches!(
             verify_confirmation(
                 &codec(),
                 &Mutex::default(),
@@ -555,7 +557,7 @@ mod tests {
                 &retry
             ),
             Ok(Verdict::Declined(reason)) if reason.contains("decline")
-        ));
+        );
     }
 
     #[test]
@@ -569,7 +571,11 @@ mod tests {
             json!({"action": "accept", "content": {"confirm": true}}),
         );
 
-        assert!(verify_confirmation(&codec(), &Mutex::default(), &sealed, &retry).is_err());
+        let error = verify_confirmation(&codec(), &Mutex::default(), &sealed, &retry).unwrap_err();
+        assert_eq!(
+            error.message,
+            "stale or invalid confirmation state; call the tool again"
+        );
     }
 
     #[test]
@@ -583,7 +589,11 @@ mod tests {
             json!({"action": "accept", "content": {"confirm": true}}),
         );
 
-        assert!(verify_confirmation(&codec(), &Mutex::default(), &sealed, &retry).is_err());
+        let error = verify_confirmation(&codec(), &Mutex::default(), &sealed, &retry).unwrap_err();
+        assert_eq!(
+            error.message,
+            "stale or invalid confirmation state; call the tool again"
+        );
     }
 
     #[test]
@@ -598,8 +608,7 @@ mod tests {
         );
 
         let error = verify_confirmation(&codec(), &Mutex::default(), &sealed, &retry)
-            .err()
-            .expect("changed arguments must be rejected");
+            .expect_err("changed arguments must be rejected");
         assert_eq!(
             error.message,
             "arguments changed between confirmation rounds"
@@ -621,8 +630,7 @@ mod tests {
             json!({"action": "accept", "content": {"confirm": true}}),
         );
         let error = verify_confirmation(&codec(), &Mutex::default(), &sealed, &retry)
-            .err()
-            .expect("missing fingerprint must be rejected");
+            .expect_err("missing fingerprint must be rejected");
         assert_eq!(
             error.message,
             "arguments changed between confirmation rounds"
@@ -643,8 +651,7 @@ mod tests {
         std::thread::sleep(ttl * 10);
 
         let error = verify_confirmation(&codec(), &Mutex::default(), &sealed, &retry)
-            .err()
-            .expect("an expired state must be rejected");
+            .expect_err("an expired state must be rejected");
         assert_eq!(
             error.message,
             "stale or invalid confirmation state; call the tool again"
@@ -656,8 +663,7 @@ mod tests {
         let initial = request("bazarr_delete_system_job", 7);
         let sealed = sealed_for(&initial);
         let error = verify_confirmation(&codec(), &Mutex::default(), &sealed, &initial)
-            .err()
-            .expect("a missing response must be rejected");
+            .expect_err("a missing response must be rejected");
         assert_eq!(error.message, "missing confirmation response");
     }
 
@@ -668,8 +674,7 @@ mod tests {
         for response in [json!({"action": "SENTINEL"}), json!("SENTINEL")] {
             let retry = retry_with_response(&initial, sealed.clone(), response);
             let error = verify_confirmation(&codec(), &Mutex::default(), &sealed, &retry)
-                .err()
-                .expect("a malformed response must be rejected");
+                .expect_err("a malformed response must be rejected");
             assert!(
                 error.message.starts_with("invalid confirmation response: "),
                 "{}",
@@ -688,7 +693,7 @@ mod tests {
             json!({"action": "accept", "content": {"confirm": false}}),
         );
 
-        assert!(matches!(
+        assert_matches!(
             verify_confirmation(
                 &codec(),
                 &Mutex::default(),
@@ -696,7 +701,7 @@ mod tests {
                 &retry
             ),
             Ok(Verdict::Declined(reason)) if reason.contains("accept")
-        ));
+        );
     }
 
     #[test]
@@ -724,8 +729,9 @@ mod tests {
             (Mode::Off, Client::Unsupported, Policy::Run),
         ];
         for (mode, client, expected) in cases {
-            assert_eq!(policy(safe, mode, client), Policy::Run);
-            assert_eq!(policy(DESTRUCTIVE, mode, client), expected);
+            let case = format!("{mode:?}, {client:?}");
+            assert_eq!(policy(safe, mode, client), Policy::Run, "{case}");
+            assert_eq!(policy(DESTRUCTIVE, mode, client), expected, "{case}");
         }
     }
 

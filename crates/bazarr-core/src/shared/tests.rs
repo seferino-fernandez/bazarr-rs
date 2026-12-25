@@ -120,8 +120,8 @@ mod wire_enum_tests {
             (wire(HistoryTimeFrame::Trimester), "trimester"),
             (wire(HistoryTimeFrame::Year), "year"),
         ];
-        for (actual, expected) in cases {
-            assert_eq!(actual, json!(expected));
+        for (index, (actual, expected)) in cases.into_iter().enumerate() {
+            assert_eq!(actual, json!(expected), "case {index}");
         }
     }
 

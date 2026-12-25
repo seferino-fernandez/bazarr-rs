@@ -104,7 +104,11 @@ mod tests {
             let size = wire_len(&original);
 
             for limit in [size, size + 1] {
-                assert_eq!(enforce_response_budget(original.clone(), limit), original);
+                assert_eq!(
+                    enforce_response_budget(original.clone(), limit),
+                    original,
+                    "limit {limit}"
+                );
             }
 
             let over = enforce_response_budget(original, size - 1);
