@@ -3,7 +3,7 @@
 
 use crate::common::command;
 use predicates::prelude::PredicateBooleanExt;
-use predicates::str::contains;
+use predicates::str::{contains, starts_with};
 
 #[test]
 fn help_lists_verbosity_flags() {
@@ -49,12 +49,30 @@ fn completions_generates_nushell_script() {
 
 #[test]
 fn man_generates_pages() {
-    let dir = std::env::temp_dir().join(format!("bazarr-mcp-man-test-{}", std::process::id()));
+    let dir = tempfile::tempdir().unwrap();
+    let pages = dir.path().join("man");
     command("bazarr-mcp")
-        .args(["man", dir.to_str().unwrap()])
+        .arg("man")
+        .arg(&pages)
         .assert()
         .success();
-    assert!(dir.join("bazarr-mcp.1").exists());
+    assert!(pages.join("bazarr-mcp.1").exists());
+}
+
+#[test]
+fn a_man_failure_names_the_directory() {
+    let file = tempfile::NamedTempFile::new().unwrap();
+    let pages = file.path().join("man");
+    let message = format!(
+        "bazarr-mcp: could not write man pages to {}: ",
+        pages.display()
+    );
+    command("bazarr-mcp")
+        .arg("man")
+        .arg(&pages)
+        .assert()
+        .code(1)
+        .stderr(starts_with(message));
 }
 
 #[test]

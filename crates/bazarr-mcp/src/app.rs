@@ -43,7 +43,12 @@ async fn start(args: Args) -> Result<(), String> {
 
     // Man pages need no config.
     if let Some(Command::Man { out_dir }) = &args.command {
-        return man::run(Args::command(), out_dir).map_err(|error| error.to_string());
+        return man::run(Args::command(), out_dir).map_err(|error| {
+            format!(
+                "could not write man pages to {}: {error}",
+                out_dir.display()
+            )
+        });
     }
 
     let mut config = ServerConfig::load(shared::config_overrides(&args))
