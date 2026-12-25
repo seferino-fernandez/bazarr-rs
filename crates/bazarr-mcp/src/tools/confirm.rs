@@ -147,21 +147,53 @@ pub(super) fn args_fingerprint(arguments: Option<&rmcp::model::JsonObject>) -> S
     fingerprint
 }
 
-/// Builds the form-elicitation request parameters for confirming `tool_name`.
-fn form_params(tool_name: &str) -> Result<ElicitRequestParams, String> {
+/// What the user is asked before `request` runs: the operation, what it does to
+/// their data, and every argument it runs with.
+fn prompt(entry: Entry, request: &CallToolRequestParams) -> String {
+    let mut prompt = format!("Run {} ({})?", request.name, entry.title);
+    if let Some(consequence) = entry.consequence {
+        prompt.push('\n');
+        prompt.push_str(consequence);
+    }
+    let arguments: Vec<String> = entry
+        .declared_keys
+        .iter()
+        .filter_map(|key| {
+            let value = request.arguments.as_ref()?.get(*key)?;
+            // `Debug` escapes line breaks and invisible characters, so a text
+            // cannot pass for another line of the prompt.
+            let value = value
+                .as_str()
+                .map_or_else(|| value.to_string(), |text| format!("{text:?}"));
+            Some(format!("{key}: {value}"))
+        })
+        .collect();
+    if !arguments.is_empty() {
+        prompt.push_str("\n\n");
+        prompt.push_str(&arguments.join("\n"));
+    }
+    prompt
+}
+
+/// Builds the form-elicitation request parameters for confirming `request`.
+fn form_params(
+    entry: Entry,
+    request: &CallToolRequestParams,
+) -> Result<ElicitRequestParams, String> {
     let requested_schema = ElicitationSchema::builder()
         .required_bool_with(CONFIRM_KEY, |schema| {
             schema
                 .title("Confirm destructive operation")
                 .description(format!(
-                    "Confirm execution of destructive tool '{tool_name}'."
+                    "Confirm execution of destructive tool '{}'.",
+                    request.name
                 ))
         })
         .build()
         .map_err(|_message| "internal: the confirmation form could not be built".to_owned())?;
     Ok(ElicitRequestParams::FormElicitationParams {
         meta: None,
-        message: format!("Tool '{tool_name}' is destructive and cannot be undone. Confirm?"),
+        message: prompt(entry, request),
         requested_schema,
     })
 }
@@ -212,9 +244,10 @@ pub(super) enum InteractiveVerdict {
 /// Returns the tool error text when the confirmation form cannot be built.
 pub(super) async fn elicit_interactive(
     context: &RequestContext<RoleServer>,
-    tool_name: &str,
+    entry: Entry,
+    request: &CallToolRequestParams,
 ) -> Result<InteractiveVerdict, String> {
-    let params = form_params(tool_name)?;
+    let params = form_params(entry, request)?;
     match context
         .peer
         .create_elicitation_with_timeout(params, Some(SEAL_TTL))
@@ -226,7 +259,7 @@ pub(super) async fn elicit_interactive(
         },
         Err(error) => {
             tracing::warn!(
-                tool = %tool_name,
+                tool = %request.name,
                 %error,
                 "interactive confirmation elicitation failed"
             );
@@ -245,10 +278,10 @@ pub(super) async fn elicit_interactive(
 /// Returns the tool error text when the form or the state cannot be built.
 pub(super) fn confirmation_request(
     codec: &RequestStateCodec,
+    entry: Entry,
     request: &CallToolRequestParams,
 ) -> Result<InputRequiredResult, String> {
-    let elicitation =
-        InputRequest::Elicitation(ElicitRequest::new(form_params(request.name.as_ref())?));
+    let elicitation = InputRequest::Elicitation(ElicitRequest::new(form_params(entry, request)?));
     let mut input_requests = BTreeMap::new();
     input_requests.insert(CONFIRM_KEY.to_string(), elicitation);
     let sealed = codec
@@ -347,6 +380,17 @@ mod tests {
         CONSUMED_CAPACITY, ConsumedConfirmations, RequestStateCodec, SealOptions, Verdict,
         args_fingerprint, confirmation_request, verify_confirmation,
     };
+    use crate::tools::catalogue::Entry;
+
+    /// The entry of a destructive tool.
+    const DESTRUCTIVE: Entry = Entry {
+        title: "Delete it",
+        consequence: Some("It is gone."),
+        declared_keys: &[],
+        check: |_| Ok(()),
+        needs_confirm: true,
+        read_only: false,
+    };
 
     /// A codec with a fixed key, so every call seals and opens alike.
     fn codec() -> RequestStateCodec {
@@ -360,7 +404,7 @@ mod tests {
     }
 
     fn sealed_for(request: &CallToolRequestParams) -> String {
-        confirmation_request(&codec(), request)
+        confirmation_request(&codec(), DESTRUCTIVE, request)
             .expect("confirmation request builds")
             .request_state
             .expect("confirmation request includes sealed state")
@@ -616,17 +660,10 @@ mod tests {
     fn policy_matrix_covers_all_modes_and_client_capabilities() {
         use super::{ClientConfirmation as Client, Policy, policy};
         use crate::config::ConfirmDestructive as Mode;
-        use crate::tools::catalogue::Entry;
 
-        let destructive = Entry {
-            declared_keys: &[],
-            check: |_| Ok(()),
-            needs_confirm: true,
-            read_only: false,
-        };
         let safe = Entry {
             needs_confirm: false,
-            ..destructive
+            ..DESTRUCTIVE
         };
         let cases = [
             (Mode::Auto, Client::Stateless, Policy::ElicitStateless),
@@ -645,7 +682,7 @@ mod tests {
         ];
         for (mode, client, expected) in cases {
             assert_eq!(policy(safe, mode, client), Policy::Run);
-            assert_eq!(policy(destructive, mode, client), expected);
+            assert_eq!(policy(DESTRUCTIVE, mode, client), expected);
         }
     }
 

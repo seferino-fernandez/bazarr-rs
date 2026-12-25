@@ -54,6 +54,10 @@ advertises form elicitation:
   server-to-client `elicitation/create` form request with a five-minute timeout.
   Declining, canceling, timing out, or failing returns `confirmation_declined:`.
 
+The prompt names the operation, says what it does to your data and lists every
+argument of the call. It says the change cannot be undone only when Bazarr keeps
+nothing to restore from.
+
 Before anyone is asked, a call with an unknown argument key, an argument that
 does not decode or arguments that do not fit together, such as an episode
 without its `series_id`, is refused with `invalid_arguments:`.

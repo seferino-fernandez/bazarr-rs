@@ -226,6 +226,70 @@ async fn arguments_that_do_not_fit_together_are_refused_before_confirmation() {
 }
 
 #[tokio::test]
+async fn the_prompt_names_the_operation_its_consequence_and_every_argument() {
+    let upstream = InMemory::new();
+    let tools = confirming(&upstream, ConfirmDestructive::Require);
+    let params = json!({
+        "name": "bazarr_delete_subtitles",
+        "arguments": {
+            "media_type": "episode", "id": 10, "series_id": 1, "language": "en",
+            "path": "/tv/Show/S01E01.en.srt", "hi": true
+        }
+    });
+    let expected = "Run bazarr_delete_subtitles (Delete subtitle)?\n\
+                    Deletes the subtitle file from disk. This cannot be undone.\n\
+                    \n\
+                    media_type: \"episode\"\n\
+                    id: 10\n\
+                    series_id: 1\n\
+                    language: \"en\"\n\
+                    path: \"/tv/Show/S01E01.en.srt\"\n\
+                    hi: true";
+
+    let stateless = call(
+        &mut McpConnection::open(tools.clone()),
+        params.clone(),
+        true,
+    )
+    .await;
+    assert_eq!(
+        stateless["inputRequests"]["confirm"]["params"]["message"], expected,
+        "{stateless}"
+    );
+
+    let mut legacy = McpConnection::open(tools);
+    init_legacy(&mut legacy, "2025-06-18", json!({ "elicitation": {} })).await;
+    legacy
+        .notify(json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": params }))
+        .await;
+    let interactive = legacy.next_message().await;
+    assert_eq!(interactive["params"]["message"], expected, "{interactive}");
+    assert_eq!(upstream.requests(), no_requests());
+}
+
+#[tokio::test]
+async fn the_prompt_shows_a_value_that_imitates_other_lines_on_one_line() {
+    let mut connection =
+        McpConnection::open(confirming(&InMemory::new(), ConfirmDestructive::Require));
+    let result = call(
+        &mut connection,
+        json!({
+            "name": "bazarr_delete_system_backup",
+            "arguments": { "filename": "a.zip\"\nfilename: \u{202e}piz.b" }
+        }),
+        true,
+    )
+    .await;
+    let message = result["inputRequests"]["confirm"]["params"]["message"]
+        .as_str()
+        .unwrap_or_default();
+    assert!(
+        message.ends_with("\n\nfilename: \"a.zip\\\"\\nfilename: \\u{202e}piz.b\""),
+        "{message}"
+    );
+}
+
+#[tokio::test]
 async fn read_only_refuses_a_write_tool_before_key_checks_and_decoding() {
     let upstream = InMemory::new();
     let mut connection = McpConnection::open(tools_with(

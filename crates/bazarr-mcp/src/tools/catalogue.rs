@@ -30,6 +30,10 @@ use super::schema::{close_input_schema, output_schema};
 /// How `call_tool` treats one tool, computed once from its operation.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Entry {
+    /// The operation's title, which a confirmation prompt shows.
+    pub(crate) title: &'static str,
+    /// What the operation does to the user's data, if it is destructive.
+    pub(crate) consequence: Option<&'static str>,
     /// The argument keys the tool's parameters accept.
     pub(crate) declared_keys: &'static [&'static str],
     /// Whether arguments are valid parameters of the operation, or why not.
@@ -56,6 +60,8 @@ pub(super) fn build() -> Catalogue {
         fn mcp<O: McpOperation>(&mut self) {
             let tool = tool::<O>();
             let entry = Entry {
+                title: O::SPEC.title,
+                consequence: O::SPEC.consequence,
                 declared_keys: declared_keys::<O::Args>(),
                 check: pipeline::check::<O>,
                 needs_confirm: O::SPEC.policy.is_destructive(),

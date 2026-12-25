@@ -14,6 +14,7 @@ use rmcp::service::RequestContext;
 use rmcp::{ErrorData, RoleServer};
 use serde_json::Value;
 
+use super::catalogue::Entry;
 use super::confirm::{self, InteractiveVerdict, Policy, Verdict};
 use super::handler::AppTools;
 
@@ -83,8 +84,8 @@ impl AppTools {
                  confirm_destructive = \"auto\" / BAZARR_MCP_CONFIRM_DESTRUCTIVE=auto",
                 request.name
             )),
-            Policy::ElicitStateless => self.confirm_stateless(request),
-            Policy::ElicitInteractive => self.confirm_interactive(context, request).await,
+            Policy::ElicitStateless => self.confirm_stateless(entry, request),
+            Policy::ElicitInteractive => self.confirm_interactive(context, entry, request).await,
         }
     }
 
@@ -92,10 +93,11 @@ impl AppTools {
     /// to one.
     fn confirm_stateless(
         &self,
+        entry: Entry,
         request: &CallToolRequestParams,
     ) -> Result<Option<CallToolResponse>, ErrorData> {
         let Some(sealed) = request.request_state.as_deref() else {
-            return match confirm::confirmation_request(&self.codec, request) {
+            return match confirm::confirmation_request(&self.codec, entry, request) {
                 Ok(input_required) => Ok(Some(input_required.into())),
                 Err(message) => refuse(message),
             };
@@ -115,9 +117,10 @@ impl AppTools {
     async fn confirm_interactive(
         &self,
         context: &RequestContext<RoleServer>,
+        entry: Entry,
         request: &CallToolRequestParams,
     ) -> Result<Option<CallToolResponse>, ErrorData> {
-        match confirm::elicit_interactive(context, request.name.as_ref()).await {
+        match confirm::elicit_interactive(context, entry, request).await {
             Ok(InteractiveVerdict::Confirmed) => Ok(None),
             Ok(InteractiveVerdict::Declined(reason)) => {
                 refuse(format!("confirmation_declined: {reason}"))
