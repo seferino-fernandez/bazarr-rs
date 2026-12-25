@@ -499,21 +499,6 @@ async fn history_stats_rejects_bad_time_frame() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn history_stats_rejects_unknown_action_label() {
-    let bazarr = MemoryBazarr::new();
-    let run = bazarr
-        .run("table", &["history", "stats", "--action", "bogus"])
-        .await;
-    run.assert_code(1);
-    assert!(
-        contains("unknown action label").eval(&run.stderr),
-        "{}",
-        run.stderr
-    );
-    bazarr.assert_no_request();
-}
-
-#[tokio::test(flavor = "multi_thread")]
 async fn blacklist_delete_rejects_all_with_provider() {
     let bazarr = MemoryBazarr::new();
     let run = bazarr

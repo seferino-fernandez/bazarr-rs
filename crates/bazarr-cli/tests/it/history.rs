@@ -176,16 +176,16 @@ async fn history_stats_prints_typed_csv() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn history_stats_unknown_action_label_sends_no_request() {
+async fn history_stats_unknown_action_label_is_a_usage_error_without_a_request() {
     let bazarr = MemoryBazarr::new();
     let run = bazarr
         .run("table", &["history", "stats", "--action", "nope"])
         .await;
-    assert_eq!(
-        run.failure(),
-        "bazarr: invalid action: unknown action label 'nope' (expected one of: delete, download, manual, \
-         upgrade, upload, sync, translated)\n"
-    );
+    assert!(run.usage_error().starts_with(
+        "error: invalid value 'nope' for '--action <ACTION>': invalid action: unknown action \
+         label 'nope' (expected one of: delete, download, manual, upgrade, upload, sync, \
+         translated)\n"
+    ));
     bazarr.assert_no_request();
 }
 

@@ -5,7 +5,8 @@ use bazarr_core::models::{
     EpisodeHistoryEntry, EpisodeId, HistoryAction, HistoryStats, HistoryStatsOptions,
     HistoryTimeFrame, MediaKind, MovieHistoryEntry, MovieId, Page, Paging,
 };
-use serde::{Deserialize, Serialize};
+use serde::de::Error as _;
+use serde::{Deserialize, Deserializer, Serialize};
 
 use super::kind;
 
@@ -170,8 +171,9 @@ pub struct HistoryStatsParams {
     /// Filter by action label (delete, download, manual, upgrade, upload, sync,
     /// translated). Omit it and Bazarr counts only download, manual and
     /// upgrade.
-    #[serde(default)]
-    pub action: Option<String>,
+    #[serde(default, deserialize_with = "action_label")]
+    #[cfg_attr(feature = "mcp", schemars(with = "Option<String>"))]
+    pub action: Option<HistoryAction>,
     /// Filter by provider name.
     #[serde(default)]
     pub provider: Option<String>,
@@ -180,19 +182,24 @@ pub struct HistoryStatsParams {
     pub language: Option<String>,
 }
 
+/// Reads an action by its label, not by the code and label object history
+/// rows carry.
+fn action_label<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> std::result::Result<Option<HistoryAction>, D::Error> {
+    Option::<String>::deserialize(deserializer)?
+        .map(|label| label.parse().map_err(D::Error::custom))
+        .transpose()
+}
+
 impl Run for GetHistoryStats {
     type Params = HistoryStatsParams;
     type Output = HistoryStats;
 
     async fn call(client: &BazarrClient, params: HistoryStatsParams) -> Result<HistoryStats> {
-        let action = params
-            .action
-            .as_deref()
-            .map(str::parse::<HistoryAction>)
-            .transpose()?;
         let options = HistoryStatsOptions {
             time_frame: params.time_frame,
-            action,
+            action: params.action,
             provider: params.provider,
             language: params.language,
         };
@@ -211,7 +218,7 @@ pub struct HistoryStatsArgs {
     /// sync, translated). Without it, Bazarr counts only download, manual and
     /// upgrade.
     #[arg(long)]
-    action: Option<String>,
+    action: Option<HistoryAction>,
     /// Filter by provider name.
     #[arg(long)]
     provider: Option<String>,
