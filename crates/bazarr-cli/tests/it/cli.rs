@@ -40,7 +40,9 @@ fn man_generates_pages() {
         .args(["man", dir.to_str().unwrap()])
         .assert()
         .success();
-    assert!(dir.join("bazarr.1").exists());
+    let written = dir.join("bazarr.1").exists();
+    std::fs::remove_dir_all(&dir).unwrap();
+    assert!(written);
 }
 
 #[test]
