@@ -1,7 +1,10 @@
 //! The `bazarr-mcp` binary run as a process: its help, completions, man
 //! pages and startup failure.
 
-use crate::common::command;
+use std::io::{BufRead, BufReader, PipeWriter, Write};
+use std::process::Stdio;
+
+use crate::common::{command, process};
 use predicates::prelude::PredicateBooleanExt;
 use predicates::str::{contains, starts_with};
 
@@ -146,4 +149,48 @@ fn a_config_failure_is_one_public_line_and_exit_status_1() {
         assert!(!stderr.contains(leaked), "stderr: {stderr}");
     }
     assert_eq!(output.stdout, b"");
+}
+
+/// A stderr that refuses every write.
+fn refusing_stderr() -> PipeWriter {
+    let (reader, writer) = std::io::pipe().unwrap();
+    drop(reader);
+    writer
+}
+
+#[test]
+fn a_config_failure_exits_with_status_1_when_stderr_cannot_be_written() {
+    let dir = tempfile::tempdir().unwrap();
+    let status = process("bazarr-mcp")
+        .arg("--config")
+        .arg(dir.path().join("missing.toml"))
+        .stderr(refusing_stderr())
+        .status()
+        .unwrap();
+    assert_eq!(status.code(), Some(1));
+}
+
+#[test]
+fn the_server_answers_when_stderr_cannot_be_written() {
+    let mut server = process("bazarr-mcp")
+        .env("BAZARR_API_KEY", "test-key")
+        .env("RUST_LOG", "bazarr_mcp=loud")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(refusing_stderr())
+        .spawn()
+        .unwrap();
+    let mut stdin = server.stdin.take().unwrap();
+    writeln!(
+        stdin,
+        r#"{{"jsonrpc":"2.0","id":1,"method":"initialize","params":{{"protocolVersion":"2025-06-18","capabilities":{{}},"clientInfo":{{"name":"test","version":"1"}}}}}}"#
+    )
+    .unwrap();
+    let mut reply = String::new();
+    BufReader::new(server.stdout.take().unwrap())
+        .read_line(&mut reply)
+        .unwrap();
+    drop(stdin);
+    server.wait().unwrap();
+    assert!(reply.contains("\"serverInfo\""), "reply: {reply:?}");
 }

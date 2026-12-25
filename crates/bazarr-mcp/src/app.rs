@@ -1,7 +1,7 @@
 //! Server startup: completions, man pages, config, logging, then serve.
 
 use std::fmt::Display;
-use std::io::{IsTerminal, stderr, stdout};
+use std::io::{IsTerminal, Write, stderr, stdout};
 use std::process::ExitCode;
 
 use bazarr_core::BazarrClient;
@@ -101,19 +101,17 @@ fn init_logging(filter: EnvFilter) -> Result<(), String> {
     tracing_subscriber::fmt()
         .with_writer(stderr)
         .with_ansi(colour)
+        // Reporting a failed write panics when stderr is what failed.
+        .log_internal_errors(false)
         .with_env_filter(filter)
         .try_init()
         .map_err(|error| format!("could not start logging: {error}"))
 }
 
-/// Writes one `bazarr-mcp: <message>` line to stderr.
-#[expect(
-    clippy::print_stderr,
-    reason = "it runs before the tracing subscriber is installed or after the server \
-              stopped, and stdout carries the MCP protocol"
-)]
+/// Writes one `bazarr-mcp: <message>` line to stderr. A failure is dropped:
+/// stdout carries the MCP protocol, so there is nowhere else to report it.
 fn report(message: impl Display) {
-    eprintln!("bazarr-mcp: {message}");
+    if let Err(_write_error) = writeln!(stderr(), "bazarr-mcp: {message}") {}
 }
 
 #[cfg(test)]
