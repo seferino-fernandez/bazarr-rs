@@ -320,21 +320,6 @@ async fn blacklist_delete_rejects_all_with_provider() {
     bazarr.assert_no_request();
 }
 
-#[tokio::test(flavor = "multi_thread")]
-async fn blacklist_delete_requires_a_selector() {
-    let bazarr = MemoryBazarr::new();
-    let run = bazarr
-        .run("table", &["episodes", "blacklist", "delete"])
-        .await;
-    run.assert_code(2);
-    assert!(
-        contains("specify either all, or both").eval(&run.stderr),
-        "{}",
-        run.stderr
-    );
-    bazarr.assert_no_request();
-}
-
 /// Parameters are built before configuration loads, so arguments they reject
 /// are a usage error even when the configuration cannot be read.
 #[tokio::test(flavor = "multi_thread")]

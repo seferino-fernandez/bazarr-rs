@@ -91,19 +91,6 @@ async fn episodes_blacklist_list_prints_json() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn episodes_blacklist_delete_without_selector_sends_no_request() {
-    let bazarr = MemoryBazarr::new();
-    let run = bazarr
-        .run("table", &["episodes", "blacklist", "delete"])
-        .await;
-    assert!(run.usage_error().starts_with(
-        "error: invalid selector: specify either all, or both a provider and a subtitle id\n\n\
-         Usage: bazarr episodes blacklist delete "
-    ));
-    bazarr.assert_no_request();
-}
-
-#[tokio::test(flavor = "multi_thread")]
 async fn movies_blacklist_list_prints_table() {
     let bazarr = MemoryBazarr::with_response(
         Method::GET,

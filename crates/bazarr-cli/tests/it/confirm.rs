@@ -581,9 +581,15 @@ async fn blacklist_delete_without_selector_fails_validation_before_the_gate() {
     for kind in ["episodes", "movies"] {
         let bazarr = MemoryBazarr::new();
         let run = bazarr.run("table", &[kind, "blacklist", "delete"]).await;
-        assert!(run.usage_error().starts_with(
-            "error: invalid selector: specify either all, or both a provider and a subtitle id\n"
-        ));
+        let refusal = format!(
+            "error: invalid selector: specify either all, or both a provider and a subtitle id\n\n\
+             Usage: bazarr {kind} blacklist delete "
+        );
+        assert!(
+            run.usage_error().starts_with(&refusal),
+            "{kind}: {}",
+            run.stderr
+        );
         bazarr.assert_no_request();
     }
 }
