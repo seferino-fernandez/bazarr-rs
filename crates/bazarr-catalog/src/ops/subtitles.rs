@@ -84,21 +84,30 @@ pub struct SyncSubtitleParams {
     pub quality_max_framerate_deviation: Option<f64>,
 }
 
+/// The ratio given for `option`, checked here rather than while deserializing
+/// so a refusal names the option.
+///
+/// The refusal leaves out the value, which core's own quotes, because the MCP
+/// server never repeats what was submitted.
+fn sync_ratio(option: &'static str, value: Option<f64>) -> Result<Option<SyncRatio>> {
+    value
+        .map(|value| SyncRatio::for_option(option, value))
+        .transpose()
+        .map_err(|_out_of_range| {
+            Failure::input(format!("invalid {option}: must be between 0.0 and 1.0"))
+        })
+}
+
 impl Run for SyncSubtitles {
     type Params = SyncSubtitleParams;
     type Output = Receipt;
 
     async fn call(client: &BazarrClient, params: SyncSubtitleParams) -> Result<Receipt> {
-        // Validated here rather than while deserializing, so a rejection
-        // names the option, before any request is sent.
-        let quality_min_score = params
-            .quality_min_score
-            .map(|value| SyncRatio::for_option("quality_min_score", value))
-            .transpose()?;
-        let quality_max_framerate_deviation = params
-            .quality_max_framerate_deviation
-            .map(|value| SyncRatio::for_option("quality_max_framerate_deviation", value))
-            .transpose()?;
+        let quality_min_score = sync_ratio("quality_min_score", params.quality_min_score)?;
+        let quality_max_framerate_deviation = sync_ratio(
+            "quality_max_framerate_deviation",
+            params.quality_max_framerate_deviation,
+        )?;
         let options = SubtitleSyncOptions {
             flags: SubtitleFlags {
                 forced: params.forced,
@@ -669,7 +678,7 @@ fn cue_window_length(length: Option<u32>) -> Result<usize> {
         Ok(length as usize)
     } else {
         Err(Failure::input(format!(
-            "length must be between 1 and {MAX_CUE_WINDOW}, got {length}"
+            "length must be between 1 and {MAX_CUE_WINDOW}"
         )))
     }
 }

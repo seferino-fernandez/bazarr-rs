@@ -261,10 +261,7 @@ async fn list_subtitles_cues_rejects_an_out_of_range_length_before_any_request()
         .await;
 
     harness.expect_no_requests();
-    assert_eq!(
-        result.error_text(),
-        "length must be between 1 and 1000, got 1001"
-    );
+    assert_eq!(result.error_text(), "length must be between 1 and 1000");
 }
 
 /// The page for `[start, start + length)` cut out of the whole file's cues.

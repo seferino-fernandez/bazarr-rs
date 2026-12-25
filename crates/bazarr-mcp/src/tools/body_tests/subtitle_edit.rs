@@ -412,7 +412,7 @@ async fn sync_subtitles_with_out_of_range_ratio_is_rejected_before_any_request()
     harness.expect_no_requests();
     assert_eq!(
         result.error_text(),
-        "invalid quality_min_score: must be between 0.0 and 1.0, got 1.5"
+        "invalid quality_min_score: must be between 0.0 and 1.0"
     );
 }
 

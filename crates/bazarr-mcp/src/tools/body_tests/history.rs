@@ -253,8 +253,8 @@ async fn get_history_stats_rejects_an_unknown_action_label_before_any_request() 
     harness.expect_no_requests();
     assert_eq!(
         result.error_text(),
-        "invalid_arguments: action: invalid action: unknown action label 'nope' (expected one of: \
-         delete, download, manual, upgrade, upload, sync, translated)"
+        "invalid_arguments: action: unknown variant; expected one of `delete`, `download`, `manual`, \
+         `upgrade`, `upload`, `sync`, `translated`"
     );
 }
 
