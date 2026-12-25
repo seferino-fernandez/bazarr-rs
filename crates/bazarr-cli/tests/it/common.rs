@@ -33,8 +33,9 @@ pub(crate) const UNREACHABLE: &str = "http://127.0.0.1:1";
 /// The environment is cleared, so nothing from the host, such as a
 /// developer's `BAZARR_*` settings, a proxy or `CLICOLOR_FORCE`, reaches the
 /// child. It then holds only `NO_COLOR=1`, `TZ=UTC` and a `BAZARR_CONFIG`
-/// naming an empty file, plus `LLVM_PROFILE_FILE` when set, so a coverage run
-/// still counts what the child executes.
+/// naming an empty file, plus two variables when they are set:
+/// `LLVM_PROFILE_FILE`, so a coverage run still counts what the child executes,
+/// and `SystemRoot`, without which Windows cannot open a socket.
 pub(crate) fn command(bin: &str) -> Command {
     let mut command = Command::cargo_bin(bin).unwrap();
     command
@@ -42,8 +43,10 @@ pub(crate) fn command(bin: &str) -> Command {
         .env("NO_COLOR", "1")
         .env("TZ", "UTC")
         .env("BAZARR_CONFIG", empty_config());
-    if let Some(profile) = std::env::var_os("LLVM_PROFILE_FILE") {
-        command.env("LLVM_PROFILE_FILE", profile);
+    for name in ["LLVM_PROFILE_FILE", "SystemRoot"] {
+        if let Some(value) = std::env::var_os(name) {
+            command.env(name, value);
+        }
     }
     command
 }

@@ -7,8 +7,9 @@ use std::path::{Path, PathBuf};
 /// The environment is cleared, so nothing from the host, such as a
 /// developer's `BAZARR_*` settings or `RUST_BACKTRACE`, reaches the child.
 /// It then holds only `NO_COLOR=1`, `TZ=UTC` and a `BAZARR_CONFIG` naming an
-/// empty file, plus `LLVM_PROFILE_FILE` when set, so a coverage run still
-/// counts what the child executes.
+/// empty file, plus two variables when they are set: `LLVM_PROFILE_FILE`, so a
+/// coverage run still counts what the child executes, and `SystemRoot`, without
+/// which Windows cannot load some system libraries.
 pub(crate) fn command(bin: &str) -> assert_cmd::Command {
     assert_cmd::Command::from_std(process(bin))
 }
@@ -22,8 +23,10 @@ pub(crate) fn process(bin: &str) -> std::process::Command {
         .env("NO_COLOR", "1")
         .env("TZ", "UTC")
         .env("BAZARR_CONFIG", empty_config());
-    if let Some(profile) = std::env::var_os("LLVM_PROFILE_FILE") {
-        command.env("LLVM_PROFILE_FILE", profile);
+    for name in ["LLVM_PROFILE_FILE", "SystemRoot"] {
+        if let Some(value) = std::env::var_os(name) {
+            command.env(name, value);
+        }
     }
     command
 }
