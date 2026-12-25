@@ -1,4 +1,6 @@
+use super::http::is_write;
 use super::{ApiError, ConfigError, DeserializationError, Endpoint, HttpError, TimeoutKind};
+use crate::models::JobId;
 use reqwest::Method;
 use std::borrow::Cow;
 use std::time::Duration;
@@ -31,12 +33,14 @@ fn display_redirected(status: u16, location: Option<&str>) -> String {
 /// # Examples
 ///
 /// ```
-/// use bazarr_core::Error;
+/// use bazarr_core::{Error, Method, error::TimeoutKind};
 ///
-/// let error = Error::NotFound { kind: "backup", id: "nightly.zip".to_owned() };
-/// assert!(error.is_not_found());
+/// let error = Error::Timeout { kind: TimeoutKind::Connect, method: Method::POST };
 /// assert!(!error.outcome_unknown());
-/// assert_eq!(error.public_message(), "backup nightly.zip not found");
+/// assert_eq!(
+///     error.public_message(),
+///     "the connect timeout elapsed before Bazarr answered",
+/// );
 /// ```
 #[derive(Debug, Error)]
 #[non_exhaustive]
@@ -50,6 +54,8 @@ pub enum Error {
     Timeout {
         /// Names the limit that elapsed.
         kind: TimeoutKind,
+        /// Contains the request's HTTP method.
+        method: Method,
     },
 
     /// Reports a 3xx response, which the client never follows.
@@ -69,19 +75,36 @@ pub enum Error {
 
     /// Reports an HTTP 401 response.
     #[error("Bazarr rejected the API key (401)")]
-    Authentication,
+    Authentication {
+        /// Holds what Bazarr answered.
+        response: ApiError,
+    },
 
     /// Reports an HTTP 403 response.
     #[error("Bazarr refused access to this request (403)")]
-    Forbidden,
+    Forbidden {
+        /// Holds what Bazarr answered.
+        response: ApiError,
+    },
 
-    /// Reports that the addressed resource does not exist.
-    #[error("{kind} {id} not found")]
-    NotFound {
-        /// Names the kind of resource, such as `backup`.
-        kind: &'static str,
-        /// Contains the identifier the operation was called with.
-        id: String,
+    /// Reports that Bazarr did not delete a backup. Its answer does not tell a
+    /// missing file from one it could not delete.
+    #[error("backup {filename} does not exist or Bazarr could not delete it")]
+    BackupNotDeleted {
+        /// Names the backup file.
+        filename: String,
+        /// Holds what Bazarr answered.
+        response: ApiError,
+    },
+
+    /// Reports that Bazarr did not delete a job, because the job is not
+    /// waiting in its pending queue.
+    #[error("job {id} is not pending or does not exist")]
+    JobNotPending {
+        /// Identifies the job.
+        id: JobId,
+        /// Holds what Bazarr answered.
+        response: ApiError,
     },
 
     /// Reports a non-success response not covered by another variant.
@@ -94,6 +117,8 @@ pub enum Error {
         /// Contains the delay before retrying: the `Retry-After` value, or
         /// 60 seconds when the header is missing.
         retry_after: Duration,
+        /// Holds what Bazarr answered.
+        response: ApiError,
     },
 
     /// Reports caller input rejected before any request is built.
@@ -120,7 +145,7 @@ pub enum Error {
     #[error("configuration error: {0}")]
     Config(ConfigError),
 
-    /// Reports a failure reading a configuration file.
+    /// Reports a local I/O failure that no other variant describes.
     #[error("I/O error")]
     Io(#[from] std::io::Error),
 
@@ -149,63 +174,84 @@ impl Error {
         }
     }
 
-    /// Returns `true` when Bazarr reported that the addressed resource does not exist.
-    ///
-    /// Matches [`Error::NotFound`] and an HTTP 404 [`Error::Api`].
+    /// Returns what Bazarr answered when it refused the request: the status and
+    /// Bazarr's own text, which [`Error::public_message`] leaves out.
     ///
     /// # Examples
     ///
     /// ```
     /// use bazarr_core::Error;
     ///
-    /// assert!(Error::NotFound { kind: "backup", id: "a.zip".to_owned() }.is_not_found());
-    /// assert!(!Error::Authentication.is_not_found());
+    /// fn text_from_bazarr(error: &Error) -> &str {
+    ///     error.response().map_or("", |response| response.message())
+    /// }
+    ///
+    /// assert_eq!(text_from_bazarr(&Error::MissingApiKey), "");
     /// ```
     #[must_use]
-    pub fn is_not_found(&self) -> bool {
+    pub fn response(&self) -> Option<&ApiError> {
         match self {
-            Self::NotFound { .. } => true,
-            Self::Api(api) => api.status() == 404,
+            Self::Api(response)
+            | Self::Authentication { response }
+            | Self::Forbidden { response }
+            | Self::BackupNotDeleted { response, .. }
+            | Self::JobNotPending { response, .. }
+            | Self::RateLimited { response, .. } => Some(response),
             Self::Http(_)
             | Self::Timeout { .. }
             | Self::Redirected { .. }
-            | Self::Authentication
-            | Self::Forbidden
-            | Self::RateLimited { .. }
             | Self::InvalidInput { .. }
             | Self::Deserialization { .. }
             | Self::Config(_)
             | Self::Io(_)
-            | Self::MissingApiKey => false,
+            | Self::MissingApiKey => None,
         }
     }
 
-    /// Returns `true` when the request may have reached Bazarr without a usable answer.
-    ///
-    /// When this is `true`, a write may or may not have taken effect.
-    /// That covers a transport failure after the request was sent, a request
-    /// or transfer timeout, and a write whose success body did not decode.
+    /// Returns `true` when Bazarr answered with HTTP 404.
     ///
     /// # Examples
     ///
     /// ```
-    /// use bazarr_core::{Error, error::TimeoutKind};
+    /// use bazarr_core::Error;
     ///
-    /// assert!(Error::Timeout { kind: TimeoutKind::Request }.outcome_unknown());
-    /// assert!(!Error::Timeout { kind: TimeoutKind::Connect }.outcome_unknown());
-    /// assert!(!Error::Authentication.outcome_unknown());
+    /// assert!(!Error::MissingApiKey.is_not_found());
+    /// ```
+    #[must_use]
+    pub fn is_not_found(&self) -> bool {
+        self.response()
+            .is_some_and(|response| response.status() == 404)
+    }
+
+    /// Returns `true` when a write failed but may have taken effect in Bazarr.
+    ///
+    /// That covers a transport failure after the request was sent, a request
+    /// or transfer timeout, a 502 or 504 from a proxy in front of Bazarr, and
+    /// a success body that did not decode. It is `false` for every read,
+    /// which changes nothing and can be sent again.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use bazarr_core::{Error, Method, error::TimeoutKind};
+    ///
+    /// let timeout = |kind, method| Error::Timeout { kind, method };
+    /// assert!(timeout(TimeoutKind::Request, Method::POST).outcome_unknown());
+    /// assert!(!timeout(TimeoutKind::Connect, Method::POST).outcome_unknown());
+    /// assert!(!timeout(TimeoutKind::Request, Method::GET).outcome_unknown());
     /// ```
     #[must_use]
     pub fn outcome_unknown(&self) -> bool {
         match self {
             Self::Http(error) => error.outcome_unknown(),
-            Self::Timeout { kind } => *kind != TimeoutKind::Connect,
-            Self::Deserialization { endpoint, .. } => *endpoint.method() != Method::GET,
+            Self::Timeout { kind, method } => is_write(method) && *kind != TimeoutKind::Connect,
+            Self::Api(api) => api.outcome_unknown(),
+            Self::Deserialization { endpoint, .. } => is_write(endpoint.method()),
             Self::Redirected { .. }
-            | Self::Authentication
-            | Self::Forbidden
-            | Self::NotFound { .. }
-            | Self::Api(_)
+            | Self::Authentication { .. }
+            | Self::Forbidden { .. }
+            | Self::BackupNotDeleted { .. }
+            | Self::JobNotPending { .. }
             | Self::RateLimited { .. }
             | Self::InvalidInput { .. }
             | Self::Config(_)
@@ -218,8 +264,8 @@ impl Error {
     ///
     /// It keeps the kind of cause (connection refused, timeout, TLS, DNS,
     /// 401, 403, 404, 429) and never contains a URL, a redirect target, a
-    /// response body, decoder text, or the API key. For [`Error::Api`] it
-    /// names only the status; [`ApiError::message`] holds Bazarr's own text.
+    /// response body, decoder text, or the API key. [`Error::response`] holds
+    /// Bazarr's own text.
     ///
     /// # Examples
     ///
@@ -237,15 +283,16 @@ impl Error {
         match self {
             Self::Http(error) => Cow::Owned(format!("Bazarr request failed: {}", error.cause)),
             Self::Redirected { status, .. } => Cow::Owned(display_redirected(*status, None)),
-            Self::Api(api) => Cow::Owned(format!(
+            Self::Api(response)
+            | Self::BackupNotDeleted { response, .. }
+            | Self::JobNotPending { response, .. } => Cow::Owned(format!(
                 "Bazarr rejected the request (HTTP {})",
-                api.status()
+                response.status()
             )),
             Self::Io(error) => Cow::Owned(format!("I/O error: {}", error.kind())),
             Self::Timeout { .. }
-            | Self::Authentication
-            | Self::Forbidden
-            | Self::NotFound { .. }
+            | Self::Authentication { .. }
+            | Self::Forbidden { .. }
             | Self::RateLimited { .. }
             | Self::InvalidInput { .. }
             | Self::Deserialization { .. }

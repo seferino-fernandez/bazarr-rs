@@ -1,14 +1,15 @@
 //! Checks each endpoint's response decoding without a server: recorded
 //! Bazarr bodies from `tests/fixtures/v1.6.2/` go through the endpoint's own decoder.
 
+use crate::call::Call;
+use crate::models::{EpisodeId, MovieId, Page, Paging};
 use crate::test_support::*;
-use crate::{
-    models::EpisodeId, models::LibraryQuery, models::MovieId, models::Paging, models::SeriesId,
-};
+use crate::wire::Pairs;
+use serde_json::{Value, json};
 
 mod build {
     pub(crate) use crate::history::build::{episodes_history, movies_history};
-    pub(crate) use crate::library::build::{episodes_wanted, movies_wanted, series_list};
+    pub(crate) use crate::library::build::{episodes_wanted, movies_wanted};
     pub(crate) use crate::system::build::{badges, system_ping, system_releases, system_tasks};
 }
 
@@ -48,37 +49,39 @@ fn decodes_system_releases_and_tasks() {
 }
 
 #[test]
-fn id_filtered_wanted_and_history_pages_have_no_total() {
-    // An id filter makes Bazarr ignore paging, so the body's `total` is dropped.
-    let wanted_episodes = decode(
-        &build::episodes_wanted(Paging::default(), &const { [EpisodeId::new(10).unwrap()] }),
-        "episodes_wanted_page",
-    );
-    assert_eq!(wanted_episodes.total, None);
-    assert_eq!(wanted_episodes.data.len(), 1);
-    let wanted_movies = decode(
-        &build::movies_wanted(Paging::default(), &const { [MovieId::new(7).unwrap()] }),
-        "movies_wanted_page",
-    );
-    assert_eq!(wanted_movies.total, None);
-    let episode_history = decode(
-        &build::episodes_history(Paging::default(), Some(EpisodeId::new(42).unwrap())),
-        "episodes_history_page",
-    );
-    assert_eq!(episode_history.total, None);
-    let movie_history = decode(
-        &build::movies_history(Paging::default(), Some(MovieId::new(7).unwrap())),
-        "movies_history_page",
-    );
-    assert_eq!(movie_history.total, None);
+fn lists_filtered_by_id_are_paged_from_every_matching_row() {
+    fn check<T>(call: Call<Page<T>>, query: &[(&'static str, &str)], row: &Value) {
+        let body = json!({ "data": vec![row; 7], "total": 137 }).to_string();
+        let page = call.decode.apply(body.as_bytes()).unwrap();
+        assert_eq!((page.data.len(), page.total), (2, 7), "{query:?}");
+        let query: Pairs = query
+            .iter()
+            .map(|(key, value)| (*key, value.to_string().into()))
+            .collect();
+        assert_eq!(wire(call).query, query);
+    }
 
-    // The library lists page the filtered set, so their total stays.
-    let series = decode(
-        &build::series_list(&LibraryQuery {
-            ids: vec![SeriesId::new(1).unwrap()],
-            ..LibraryQuery::default()
-        }),
-        "series_page_filtered",
+    let paging = Paging::window(5, 3);
+    let episodes = [10, 11].map(|id| EpisodeId::new(id).unwrap());
+    let movies = [7, 8].map(|id| MovieId::new(id).unwrap());
+    check(
+        build::episodes_wanted(paging, &episodes),
+        &[("episodeid[]", "10"), ("episodeid[]", "11")],
+        &json!({ "sonarrSeriesId": 1, "sonarrEpisodeId": 10 }),
     );
-    assert_eq!(series.total, Some(2));
+    check(
+        build::movies_wanted(paging, &movies),
+        &[("radarrid[]", "7"), ("radarrid[]", "8")],
+        &json!({ "radarrId": 7 }),
+    );
+    check(
+        build::episodes_history(paging, Some(episodes[0])),
+        &[("episodeid", "10")],
+        &json!({}),
+    );
+    check(
+        build::movies_history(paging, Some(movies[0])),
+        &[("radarrid", "7")],
+        &json!({}),
+    );
 }

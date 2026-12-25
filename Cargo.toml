@@ -40,7 +40,7 @@ rustix = { version = "1.1.6", features = ["fs"] }
 schemars = { version = "1.2.3", features = ["uuid1"] }
 secrecy = { version = "0.10.3", features = ["serde"] }
 serde = { version = "1.0.230", features = ["derive"] }
-serde_json = "1.0.157"
+serde_json = { version = "1.0.157", features = ["preserve_order"] }
 serde_path_to_error = "0.1.20"
 serde_urlencoded = "0.7.1"
 serde_with = { version = "3.25.0", default-features = false, features = ["macros", "std"] }
@@ -48,7 +48,7 @@ sha2 = "0.11.3"
 stats_alloc = "0.1.10"
 tempfile = "3.27.0"
 thiserror = "2.0.21"
-tokio = { version = "1.55.0", features = ["fs", "io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+tokio = "1.55.0"
 toml = "1.2.3"
 tracing = "0.1.45"
 tracing-subscriber = { version = "0.3.24", features = ["env-filter"] }

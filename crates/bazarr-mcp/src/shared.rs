@@ -2,7 +2,7 @@
 
 use bazarr_core::{ConfigOverrides, SecretString};
 use clap::{Parser, Subcommand};
-use clap_verbosity_flag::Verbosity;
+use clap_verbosity_flag::{InfoLevel, Verbosity};
 
 use crate::commands::completions::CompletionShell;
 
@@ -32,12 +32,12 @@ pub(crate) struct Args {
     #[arg(long, value_name = "PATH")]
     pub config: Option<std::path::PathBuf>,
 
-    /// Logging verbosity. `-v` warn, `-vv` info, `-vvv` debug, `-vvvv` trace;
-    /// `-q` silences output. When passed, overrides the configured `log.level`;
-    /// otherwise that level applies, defaulting to `info`. `RUST_LOG` still
-    /// overrides everything.
+    /// Logging verbosity, counted from `info`: `-v` debug, `-vv` trace; `-q`
+    /// warn, `-qq` error, `-qqq` off. When passed, overrides the configured
+    /// `log.level`; otherwise that level applies, defaulting to `info`.
+    /// `RUST_LOG` still overrides everything.
     #[command(flatten)]
-    pub verbosity: Verbosity,
+    pub verbosity: Verbosity<InfoLevel>,
 
     /// Override the upstream base URL.
     #[arg(long)]
@@ -86,7 +86,23 @@ pub(crate) fn apply_cli_overrides(config: &mut ServerConfig, args: &Args) {
 
 #[cfg(test)]
 mod tests {
+    use tracing::level_filters::LevelFilter;
+
     use super::*;
+
+    #[test]
+    fn each_verbose_or_quiet_flag_steps_away_from_info() {
+        for (flag, level) in [
+            ("-v", LevelFilter::DEBUG),
+            ("-vv", LevelFilter::TRACE),
+            ("-q", LevelFilter::WARN),
+            ("-qq", LevelFilter::ERROR),
+            ("-qqq", LevelFilter::OFF),
+        ] {
+            let args = Args::try_parse_from(["bazarr-mcp", flag]).unwrap();
+            assert_eq!(args.verbosity.tracing_level_filter(), level, "{flag}");
+        }
+    }
 
     #[test]
     fn read_only_flag_overrides_false() {
@@ -104,7 +120,7 @@ mod tests {
             let mut config = ServerConfig::default();
             config.mcp.read_only = enabled;
             apply_cli_overrides(&mut config, &args);
-            assert_eq!(config.mcp.read_only, enabled);
+            assert_eq!(config.mcp.read_only, enabled, "config: {enabled}");
         }
     }
 }

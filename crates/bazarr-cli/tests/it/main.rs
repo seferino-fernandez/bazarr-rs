@@ -30,4 +30,3 @@ mod series;
 mod structure;
 mod subtitles;
 mod system;
-mod write_receipt;

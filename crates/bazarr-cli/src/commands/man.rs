@@ -13,9 +13,10 @@ use clap::Command;
 ///
 /// # Errors
 ///
-/// Returns an error when `out_dir` cannot be created or a man page cannot be
-/// generated or written.
+/// Returns an error naming `out_dir` when it cannot be created or a man page
+/// cannot be generated or written.
 pub(crate) fn run(cmd: Command, out_dir: &Path) -> io::Result<()> {
-    fs::create_dir_all(out_dir)?;
-    clap_mangen::generate_to(cmd, out_dir)
+    fs::create_dir_all(out_dir)
+        .and_then(|()| clap_mangen::generate_to(cmd, out_dir))
+        .map_err(|error| io::Error::other(format!("{}: {error}", out_dir.display())))
 }

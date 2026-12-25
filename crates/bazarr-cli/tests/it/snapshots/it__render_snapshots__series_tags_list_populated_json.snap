@@ -3,8 +3,12 @@ source: crates/bazarr-cli/tests/it/render_snapshots.rs
 expression: "capture(&name, &run)"
 ---
 [
-  "4k",
-  "anime"
+  {
+    "tag": "4k"
+  },
+  {
+    "tag": "anime"
+  }
 ]
 ␄
 ␄

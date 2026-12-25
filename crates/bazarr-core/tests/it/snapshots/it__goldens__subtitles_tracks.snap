@@ -1,31 +1,63 @@
 ---
 source: crates/bazarr-core/tests/it/goldens.rs
-expression: written
+expression: typed.first().unwrap()
 ---
-{
-  "audio_tracks": [
-    {
-      "language": "English",
-      "name": "Surround",
-      "stream": "a:0"
-    }
-  ],
-  "embedded_subtitles_tracks": [
-    {
-      "forced": false,
-      "hearing_impaired": true,
-      "language": "English",
-      "name": "SDH",
-      "stream": "s:0"
-    }
-  ],
-  "external_subtitles_tracks": [
-    {
-      "forced": false,
-      "hearing_impaired": false,
-      "language": "Spanish",
-      "name": "ep.es.srt",
-      "path": "/tv/ep.es.srt"
-    }
-  ]
+SubtitleTracks {
+    audio_tracks: Some(
+        [
+            AudioTrack {
+                stream: Some(
+                    "a:0",
+                ),
+                name: Some(
+                    "Surround",
+                ),
+                language: Some(
+                    "English",
+                ),
+            },
+        ],
+    ),
+    embedded_subtitles_tracks: Some(
+        [
+            EmbeddedSubtitleTrack {
+                stream: Some(
+                    "s:0",
+                ),
+                name: Some(
+                    "SDH",
+                ),
+                language: Some(
+                    "English",
+                ),
+                forced: Some(
+                    false,
+                ),
+                hearing_impaired: Some(
+                    true,
+                ),
+            },
+        ],
+    ),
+    external_subtitles_tracks: Some(
+        [
+            ExternalSubtitleTrack {
+                name: Some(
+                    "ep.es.srt",
+                ),
+                path: Some(
+                    "/tv/ep.es.srt",
+                ),
+                language: Some(
+                    "Spanish",
+                ),
+                forced: Some(
+                    false,
+                ),
+                hearing_impaired: Some(
+                    false,
+                ),
+            },
+        ],
+    ),
 }

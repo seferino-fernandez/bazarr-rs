@@ -1,7 +1,9 @@
 ---
 source: crates/bazarr-core/tests/it/goldens.rs
-expression: written
+expression: typed.first().unwrap()
 ---
-{
-  "status": "OK"
+Ping {
+    status: Some(
+        "OK",
+    ),
 }

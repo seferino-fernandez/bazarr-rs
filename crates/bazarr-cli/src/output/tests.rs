@@ -75,6 +75,13 @@ fn truncates_wide_cell_at_forced_width() {
 }
 
 #[test]
+fn a_terminal_of_no_width_gets_the_full_table() {
+    let headers = ["Name", "Status"];
+    let render = |width| build_table(&headers, sample_rows(), width).to_string();
+    assert_eq!(render(TableWidth::Fixed(0)), render(TableWidth::Full));
+}
+
+#[test]
 fn no_truncation_when_content_fits() {
     let headers = ["Name", "Status"];
     let rows = vec![vec!["Show".to_string(), "Active".to_string()]];
@@ -173,16 +180,18 @@ fn write_table_or_empty_writes_table_for_rows() {
 
 #[test]
 fn paging_footer_names_the_page_the_page_count_and_the_records() {
-    let page = |start, length| Paging {
-        start: Some(start),
-        length: Some(length),
-    };
-    assert_eq!(paging_footer(page(0, 50), 137), "Page 1 of 3 (137 records)");
     assert_eq!(
-        paging_footer(page(100, 50), 137),
+        paging_footer(Paging::window(0, 50), 137),
+        "Page 1 of 3 (137 records)"
+    );
+    assert_eq!(
+        paging_footer(Paging::window(100, 50), 137),
         "Page 3 of 3 (137 records)"
     );
-    assert_eq!(paging_footer(page(10, 10), 0), "Page 2 of 1 (0 records)");
+    assert_eq!(
+        paging_footer(Paging::window(10, 10), 0),
+        "Page 2 of 1 (0 records)"
+    );
     assert_eq!(
         paging_footer(Paging::default(), 7),
         "Page 1 of 1 (7 records)"

@@ -2,15 +2,15 @@
 
 use bazarr_core::BazarrClient;
 use bazarr_core::models::{
-    MediaKind, MediaRef, MediaTarget, ProviderGrabOptions, ProviderSearchResult, ProviderStatus,
-    ProviderSubtitle, SubtitleFlags,
+    AsSent, MediaId, MediaKind, MediaRef, MediaTarget, ProviderGrabOptions, ProviderSearchResult,
+    ProviderStatus, ProviderSubtitle, SeriesId, SubtitleFlags,
 };
 use serde::Deserialize;
 
 #[cfg(feature = "cli")]
 use crate::cli::{
     CliArgs, EpisodeRef, EpisodeTarget, GrabWording, LeafHelp, MediaArgs, MovieTarget,
-    SubtitleFlagArgs, wire_id,
+    SubtitleFlagArgs,
 };
 use crate::macros::operation;
 use crate::{NoArgs, Receipt, ReceiptIds, Result, Run};
@@ -34,18 +34,18 @@ pub struct SearchSubtitleParams {
     /// Media type to search providers for.
     pub media_type: MediaKind,
     /// Sonarr episode id or Radarr movie id.
-    pub id: i32,
+    pub id: MediaId,
 }
 
 impl Run for SearchSubtitles {
     type Params = SearchSubtitleParams;
-    type Output = Vec<ProviderSearchResult>;
+    type Output = Vec<AsSent<ProviderSearchResult>>;
 
     async fn call(
         client: &BazarrClient,
         params: SearchSubtitleParams,
-    ) -> Result<Vec<ProviderSearchResult>> {
-        let media = MediaRef::try_from((params.media_type, i64::from(params.id)))?;
+    ) -> Result<Vec<AsSent<ProviderSearchResult>>> {
+        let media = MediaRef::from((params.media_type, params.id));
         Ok(client.providers().search(media).await?)
     }
 }
@@ -73,7 +73,7 @@ impl CliArgs<SearchSubtitles> for EpisodeRef {
     fn params(self) -> Result<SearchSubtitleParams> {
         Ok(SearchSubtitleParams {
             media_type: MediaKind::Episode,
-            id: wire_id(self.episode_id.get())?,
+            id: self.episode_id.into(),
         })
     }
 }
@@ -87,7 +87,7 @@ impl CliArgs<SearchSubtitles> for MovieTarget {
     fn params(self) -> Result<SearchSubtitleParams> {
         Ok(SearchSubtitleParams {
             media_type: MediaKind::Movie,
-            id: wire_id(self.movie_id.get())?,
+            id: self.movie_id.into(),
         })
     }
 }
@@ -98,9 +98,9 @@ operation! {
         title: "Grab subtitles",
         about: "Downloads a chosen provider subtitle for an episode or movie",
         policy: EXTERNAL_ACTION,
-        queued: false,
+        queued: true,
         cli: [["episodes", "subtitles", "grab"] => GrabArgs<EpisodeTarget>, ["movies", "subtitles", "grab"] => GrabArgs<MovieTarget>],
-        mcp: "Grab a provider subtitle for an episode or movie. Pass `provider` and the opaque `subtitle` id verbatim from bazarr_search_subtitles.",
+        mcp: "Grab a provider subtitle for an episode or movie. Pass `provider` and the opaque `subtitle` id verbatim from bazarr_search_subtitles. An existing subtitle file for the same language can be replaced, and Bazarr keeps no backup. Bazarr queues the download as a job; success means it was queued, so check `bazarr_list_system_jobs` for the result.",
     }
 }
 
@@ -113,11 +113,11 @@ pub struct GrabSubtitleParams {
     /// Media type the subtitle belongs to.
     pub media_type: MediaKind,
     /// Sonarr episode id or Radarr movie id.
-    pub id: i32,
+    pub id: MediaId,
     /// Sonarr series id of the episode. Required when `media_type` is
     /// `episode`; omit it for a movie.
     #[serde(default)]
-    pub series_id: Option<i32>,
+    pub series_id: Option<SeriesId>,
     /// Provider name from the search result.
     pub provider: String,
     /// Opaque subtitle id blob from the search result (pass verbatim).
@@ -133,16 +133,27 @@ pub struct GrabSubtitleParams {
     pub original_format: bool,
 }
 
+impl GrabSubtitleParams {
+    /// The episode or movie the parameters address.
+    fn target(&self) -> Result<MediaTarget> {
+        Ok(MediaTarget::from_parts(
+            self.media_type,
+            self.id,
+            self.series_id,
+        )?)
+    }
+}
+
 impl Run for GrabSubtitles {
     type Params = GrabSubtitleParams;
     type Output = Receipt;
 
+    fn check(params: &GrabSubtitleParams) -> Result<()> {
+        params.target().map(drop)
+    }
+
     async fn call(client: &BazarrClient, params: GrabSubtitleParams) -> Result<Receipt> {
-        let target = MediaTarget::from_parts(
-            params.media_type,
-            i64::from(params.id),
-            params.series_id.map(i64::from),
-        )?;
+        let target = params.target()?;
         client
             .providers()
             .grab(
@@ -191,7 +202,9 @@ impl<T: MediaArgs + Send + 'static> CliArgs<GrabSubtitles> for GrabArgs<T> {
         Some(LeafHelp {
             long_about: Some(format!(
                 "{about}.\n\nPass `--provider` and `--subtitle` verbatim from `{} \
-                 subtitles search --output json`.",
+                 subtitles search --output json`. An existing subtitle file for the same \
+                 language can be replaced, and Bazarr keeps no backup. Bazarr queues the download \
+                 as a job; check `bazarr system jobs list` for the result.",
                 T::GROUP
             )),
             about,
@@ -199,7 +212,7 @@ impl<T: MediaArgs + Send + 'static> CliArgs<GrabSubtitles> for GrabArgs<T> {
     }
 
     fn params(self) -> Result<GrabSubtitleParams> {
-        let (id, series_id) = self.target.wire_ids()?;
+        let (id, series_id) = self.target.ids();
         let flags = SubtitleFlags::from(self.flags);
         Ok(GrabSubtitleParams {
             media_type: T::KIND,
@@ -237,12 +250,12 @@ pub struct ListProvidersParams {
 
 impl Run for ListProviders {
     type Params = ListProvidersParams;
-    type Output = Vec<ProviderStatus>;
+    type Output = Vec<AsSent<ProviderStatus>>;
 
     async fn call(
         client: &BazarrClient,
         params: ListProvidersParams,
-    ) -> Result<Vec<ProviderStatus>> {
+    ) -> Result<Vec<AsSent<ProviderStatus>>> {
         let providers = if params.history {
             client.providers().in_history().await?
         } else {
@@ -301,7 +314,7 @@ pub use tool::{ListProvidersToolArgs, ProviderResultView, SearchSubtitlesToolArg
 /// result.
 #[cfg(feature = "mcp")]
 mod tool {
-    use bazarr_core::models::{MediaKind, ProviderSearchResult, ProviderStatus};
+    use bazarr_core::models::{AsSent, MediaId, MediaKind, ProviderSearchResult, ProviderStatus};
     use schemars::JsonSchema;
     use serde::{Deserialize, Serialize};
 
@@ -316,7 +329,7 @@ mod tool {
         /// Media type to search providers for.
         pub media_type: MediaKind,
         /// Sonarr episode id or Radarr movie id.
-        pub id: i32,
+        pub id: MediaId,
         /// One-based page number (default 1).
         #[serde(default)]
         pub page: Option<PageNumber>,
@@ -331,7 +344,7 @@ mod tool {
     impl McpOperation for SearchSubtitles {
         type Args = SearchSubtitlesToolArgs;
         type Shape = (Window, bool);
-        type Result = Items<Record<ProviderSearchResult>>;
+        type Result = Items<Record<AsSent<ProviderSearchResult>>>;
 
         fn params(args: SearchSubtitlesToolArgs) -> Result<(SearchSubtitleParams, (Window, bool))> {
             let window = Window::new(args.page, args.page_size);
@@ -343,7 +356,7 @@ mod tool {
         }
 
         fn result(
-            results: Vec<ProviderSearchResult>,
+            results: Vec<AsSent<ProviderSearchResult>>,
             (window, verbose): (Window, bool),
         ) -> Self::Result {
             window.slice(results).records(verbose)
@@ -410,7 +423,7 @@ mod tool {
     impl McpOperation for ListProviders {
         type Args = ListProvidersToolArgs;
         type Shape = Window;
-        type Result = Items<ProviderStatus>;
+        type Result = Items<AsSent<ProviderStatus>>;
 
         fn params(args: ListProvidersToolArgs) -> Result<(ListProvidersParams, Window)> {
             let params = ListProvidersParams {
@@ -419,7 +432,10 @@ mod tool {
             Ok((params, Window::new(args.page, args.page_size)))
         }
 
-        fn result(providers: Vec<ProviderStatus>, window: Window) -> Items<ProviderStatus> {
+        fn result(
+            providers: Vec<AsSent<ProviderStatus>>,
+            window: Window,
+        ) -> Items<AsSent<ProviderStatus>> {
             window.slice(providers)
         }
     }

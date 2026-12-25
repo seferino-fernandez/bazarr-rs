@@ -2,7 +2,7 @@
 
 use bazarr_catalog::NoArgs;
 use bazarr_catalog::ops::system;
-use bazarr_core::models::Announcement;
+use bazarr_core::models::{Announcement, AsSent};
 
 use crate::output::Outcome;
 use crate::output::{self, ListView};
@@ -10,21 +10,21 @@ use crate::views::{View, receipt_views};
 
 const ANNOUNCEMENT_HEADERS: [&str; 5] = ["When", "Dismissible", "Text", "Link", "Hash"];
 
-const ANNOUNCEMENT_VIEW: ListView<[Announcement], 5> = ListView {
+const ANNOUNCEMENT_VIEW: ListView<[AsSent<Announcement>], 5> = ListView {
     headers: ANNOUNCEMENT_HEADERS,
     rows: announcement_rows,
     empty: "No announcements.",
 };
 
 impl View for system::ListSystemAnnouncements {
-    fn outcome(output: Vec<Announcement>, _params: &NoArgs) -> Outcome {
-        Outcome::list(&ANNOUNCEMENT_VIEW, output, |items| items, None)
+    fn outcome(output: Vec<AsSent<Announcement>>, _params: &NoArgs) -> Outcome {
+        Outcome::list(&ANNOUNCEMENT_VIEW, output, |items| items)
     }
 }
 
 receipt_views!(system::DismissSystemAnnouncement);
 
-fn announcement_rows(announcements: &[Announcement]) -> Vec<[String; 5]> {
+fn announcement_rows(announcements: &[AsSent<Announcement>]) -> Vec<[String; 5]> {
     announcements
         .iter()
         .map(|a| {
@@ -42,9 +42,10 @@ fn announcement_rows(announcements: &[Announcement]) -> Vec<[String; 5]> {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use crate::test_support::sent;
 
-    fn announcements() -> Vec<Announcement> {
-        vec![
+    fn announcements() -> Vec<AsSent<Announcement>> {
+        sent(&[
             Announcement {
                 text: Some("Bazarr v1.6.2 is out.".to_string()),
                 link: Some("https://www.bazarr.media/".to_string()),
@@ -65,7 +66,7 @@ pub(crate) mod tests {
                     "b5b48c39cf396db0ebb565fbcfd36c7336058051698b0dbbbf1b1c9687fc8889".to_string(),
                 ),
             },
-        ]
+        ])
     }
 
     #[test]

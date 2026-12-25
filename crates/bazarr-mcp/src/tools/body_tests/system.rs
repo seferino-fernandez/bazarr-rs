@@ -223,7 +223,7 @@ async fn run_system_task_passes_the_taskid() {
         .await;
 
     harness.expect_request(request_of(async |c| c.tasks().run("update_series").await).await);
-    result.assert_receipt(&json!({"operation": "run_system_task", "taskIds": ["update_series"], "count": 1, "queued": false}));
+    result.assert_receipt(&json!({"operation": "run_system_task", "taskIds": ["update_series"], "count": 1, "queued": true}));
 }
 
 #[tokio::test]
@@ -547,8 +547,9 @@ async fn delete_system_backup_explains_a_400() {
     );
     assert_eq!(
         result.error_text(),
-        "backup bazarr_backup_v1.6.2.missing.zip not found, or Bazarr could not delete it; \
-         use a filename from bazarr_list_system_backups"
+        "Bazarr rejected the request (HTTP 400): Filename not provided; backup \
+         bazarr_backup_v1.6.2.missing.zip does not exist or Bazarr could not delete it; use a \
+         filename from bazarr_list_system_backups"
     );
 }
 

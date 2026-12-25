@@ -7,13 +7,13 @@ use std::marker::PhantomData;
 use std::str::FromStr;
 
 use bazarr_core::models::{
-    EpisodeId, LibraryKind, LibraryQuery, LibrarySort, MediaKind, MediaTarget, MovieId, MovieSort,
-    Paging, ProfileFilter, SeriesId, SeriesSort, SortOrder, SubtitleFlags,
+    EpisodeId, LibraryKind, LibraryQuery, LibrarySort, MediaId, MediaKind, MediaTarget, MovieId,
+    MovieSort, Paging, ProfileFilter, SeriesId, SeriesSort, SortOrder, SubtitleFlags,
 };
 use clap::{Arg, ArgAction, ArgMatches, Args, Command, FromArgMatches};
 
+use crate::Result;
 use crate::ops::library::LibrarySortColumn;
-use crate::{Failure, Result};
 
 /// Addresses one Sonarr series by its id.
 #[derive(Debug, Clone, Copy, Args)]
@@ -78,26 +78,7 @@ pub trait MediaArgs: Args + Into<MediaTarget> {
     const HISTORY_ROW: &'static str;
 
     /// Returns the episode or movie id, and the episode's series id.
-    fn ids(&self) -> (u32, Option<u32>);
-
-    /// Returns [`MediaArgs::ids`] as the parameters' wire integers.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Failure::Input`] for an id past `i32::MAX`.
-    fn wire_ids(&self) -> Result<(i32, Option<i32>)> {
-        let (id, series_id) = self.ids();
-        Ok((wire_id(id)?, series_id.map(wire_id).transpose()?))
-    }
-}
-
-/// Converts a validated id into the parameters' wire integer.
-///
-/// # Errors
-///
-/// Returns [`Failure::Input`] for an id past `i32::MAX`.
-pub(crate) fn wire_id(id: u32) -> Result<i32> {
-    i32::try_from(id).map_err(|_overflow| Failure::input(format!("id {id} is out of range")))
+    fn ids(&self) -> (MediaId, Option<SeriesId>);
 }
 
 impl MediaArgs for EpisodeTarget {
@@ -106,8 +87,8 @@ impl MediaArgs for EpisodeTarget {
     const GROUP: &'static str = "episodes";
     const HISTORY_ROW: &'static str = "an `episodes history list` row";
 
-    fn ids(&self) -> (u32, Option<u32>) {
-        (self.episode_id.get(), Some(self.series_id.get()))
+    fn ids(&self) -> (MediaId, Option<SeriesId>) {
+        (self.episode_id.into(), Some(self.series_id))
     }
 }
 
@@ -117,8 +98,8 @@ impl MediaArgs for MovieTarget {
     const GROUP: &'static str = "movies";
     const HISTORY_ROW: &'static str = "a `movies history list` row";
 
-    fn ids(&self) -> (u32, Option<u32>) {
-        (self.movie_id.get(), None)
+    fn ids(&self) -> (MediaId, Option<SeriesId>) {
+        (self.movie_id.into(), None)
     }
 }
 
@@ -206,14 +187,42 @@ const MAX_PAGE_SIZE: u32 = 1000;
 /// use bazarr_core::models::Paging;
 ///
 /// let paging = Paging::from(PagingArgs { page: 3, page_size: 25 });
-/// assert_eq!(paging, Paging { start: Some(50), length: Some(25) });
+/// assert_eq!(paging, Paging::window(50, 25));
 /// ```
 impl From<PagingArgs> for Paging {
     fn from(args: PagingArgs) -> Self {
-        Self {
-            start: Some(args.page.saturating_sub(1).saturating_mul(args.page_size)),
-            length: Some(args.page_size),
+        let start = args.page.saturating_sub(1).saturating_mul(args.page_size);
+        Self::window(start, args.page_size)
+    }
+}
+
+/// Pages a list that an id filter can narrow, with `--page` and `--page-size`.
+#[derive(Debug, Clone, Copy, Args)]
+pub struct IdFilterPagingArgs {
+    /// 1-based page number to return, 1 when omitted. A list filtered by id is
+    /// paged only when `--page` or `--page-size` is given.
+    #[arg(long, value_parser = clap::value_parser!(u32).range(1..))]
+    page: Option<u32>,
+    /// Number of rows per page, from 1 to 1000, 50 when omitted.
+    #[arg(
+        long = "page-size",
+        value_parser = clap::value_parser!(u32).range(1..=i64::from(MAX_PAGE_SIZE))
+    )]
+    page_size: Option<u32>,
+}
+
+impl IdFilterPagingArgs {
+    /// Returns the page asked for: with neither flag, every match when the list
+    /// is `filtered` by id, or else the first page.
+    pub(crate) fn paging(self, filtered: bool) -> Paging {
+        if filtered && self.page.is_none() && self.page_size.is_none() {
+            return Paging::default();
         }
+        PagingArgs {
+            page: self.page.unwrap_or(1),
+            page_size: self.page_size.unwrap_or(DEFAULT_PAGE_SIZE),
+        }
+        .into()
     }
 }
 
@@ -350,7 +359,7 @@ pub trait LibraryListKind:
     const KIND: LibraryKind;
 
     /// Places the id filter in the list parameters' series or movie ids.
-    fn split_ids(ids: Vec<Self::Id>) -> (Option<Vec<SeriesId>>, Option<Vec<MovieId>>);
+    fn split_ids(ids: Option<Vec<Self::Id>>) -> (Option<Vec<SeriesId>>, Option<Vec<MovieId>>);
 
     /// Converts the sort column into a [`LibrarySortColumn`].
     fn column(self) -> LibrarySortColumn;
@@ -363,8 +372,8 @@ impl LibraryListKind for SeriesSort {
     const IDS_HELP: &'static str = "Filter to specific Sonarr series ids (repeatable)";
     const KIND: LibraryKind = LibraryKind::Series;
 
-    fn split_ids(ids: Vec<SeriesId>) -> (Option<Vec<SeriesId>>, Option<Vec<MovieId>>) {
-        (Some(ids), None)
+    fn split_ids(ids: Option<Vec<SeriesId>>) -> (Option<Vec<SeriesId>>, Option<Vec<MovieId>>) {
+        (ids, None)
     }
 
     fn column(self) -> LibrarySortColumn {
@@ -379,8 +388,8 @@ impl LibraryListKind for MovieSort {
     const IDS_HELP: &'static str = "Filter to specific Radarr movie ids (repeatable)";
     const KIND: LibraryKind = LibraryKind::Movie;
 
-    fn split_ids(ids: Vec<MovieId>) -> (Option<Vec<SeriesId>>, Option<Vec<MovieId>>) {
-        (None, Some(ids))
+    fn split_ids(ids: Option<Vec<MovieId>>) -> (Option<Vec<SeriesId>>, Option<Vec<MovieId>>) {
+        (None, ids)
     }
 
     fn column(self) -> LibrarySortColumn {
@@ -497,7 +506,8 @@ mod tests {
                     unmonitored,
                 }
                 .filter(),
-                expected
+                expected,
+                "--monitored {monitored}, --unmonitored {unmonitored}"
             );
         }
     }

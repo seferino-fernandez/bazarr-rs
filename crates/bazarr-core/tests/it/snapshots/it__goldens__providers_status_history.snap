@@ -1,11 +1,17 @@
 ---
 source: crates/bazarr-core/tests/it/goldens.rs
-expression: written
+expression: typed.first().unwrap()
 ---
 [
-  {
-    "name": "opensubtitlescom",
-    "retry": "-",
-    "status": "History"
-  }
+    ProviderStatus {
+        name: Some(
+            "opensubtitlescom",
+        ),
+        status: Some(
+            "History",
+        ),
+        retry: Some(
+            "-",
+        ),
+    },
 ]

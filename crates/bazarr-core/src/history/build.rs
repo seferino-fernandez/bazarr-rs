@@ -9,35 +9,37 @@ use crate::pagination::Page;
 use crate::pagination::Paging;
 use crate::wire::Query;
 use crate::{
-    models::EpisodeHistoryEntry, models::EpisodeId, models::HistoryAction, models::HistoryStats,
-    models::HistoryStatsOptions, models::HistoryTimeFrame, models::MovieHistoryEntry,
-    models::MovieId,
+    models::AsSent, models::EpisodeHistoryEntry, models::EpisodeId, models::HistoryAction,
+    models::HistoryStats, models::HistoryStatsOptions, models::HistoryTimeFrame,
+    models::MovieHistoryEntry, models::MovieId,
 };
 use reqwest::Method;
 
 pub(crate) fn episodes_history(
     paging: Paging,
     episode_id: Option<EpisodeId>,
-) -> Call<Page<EpisodeHistoryEntry>> {
-    let mut q = Query::new();
-    paging.write(&mut q).opt_int("episodeid", episode_id);
-    Call::page(&["api", "episodes", "history"])
-        .query(q)
-        .id_filtered(episode_id.is_some())
+) -> Call<Page<AsSent<EpisodeHistoryEntry>>> {
+    Call::page_of_ids(
+        &["api", "episodes", "history"],
+        paging,
+        "episodeid",
+        episode_id.as_slice(),
+    )
 }
 
 pub(crate) fn movies_history(
     paging: Paging,
     radarr_id: Option<MovieId>,
-) -> Call<Page<MovieHistoryEntry>> {
-    let mut q = Query::new();
-    paging.write(&mut q).opt_int("radarrid", radarr_id);
-    Call::page(&["api", "movies", "history"])
-        .query(q)
-        .id_filtered(radarr_id.is_some())
+) -> Call<Page<AsSent<MovieHistoryEntry>>> {
+    Call::page_of_ids(
+        &["api", "movies", "history"],
+        paging,
+        "radarrid",
+        radarr_id.as_slice(),
+    )
 }
 
-pub(crate) fn history_stats(options: &HistoryStatsOptions) -> Call<HistoryStats> {
+pub(crate) fn history_stats(options: &HistoryStatsOptions) -> Call<AsSent<HistoryStats>> {
     let mut q = Query::new();
     q.opt_fixed(
         "timeFrame",

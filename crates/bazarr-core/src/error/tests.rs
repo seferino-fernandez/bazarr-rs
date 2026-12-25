@@ -1,4 +1,5 @@
 use super::*;
+use crate::models::JobId;
 use reqwest::Method;
 use secrecy::SecretString;
 use std::borrow::Cow;
@@ -14,7 +15,7 @@ fn http_error() -> Error {
         .get("http://u:p@host:99999/x?apikey=test-key")
         .build()
         .expect_err("an out-of-range port fails to build");
-    crate::transport::http_error(source)
+    crate::transport::http_error(source, Some(Method::POST))
 }
 
 /// Builds a decoder failure on a body that quotes [`SECRET_URL`].
@@ -25,6 +26,11 @@ fn deserialization(endpoint: Endpoint) -> Error {
             .expect_err("a string is not a u32")
             .into(),
     }
+}
+
+/// Builds what Bazarr answered with `status`.
+fn refusal(status: u16) -> ApiError {
+    ApiError::from_body(Method::DELETE, status, b"from Bazarr", None)
 }
 
 /// One row per variant: the error, its Display, whether it has a source,
@@ -47,6 +53,7 @@ fn rows() -> Vec<(Error, &'static str, bool, &'static str, bool, bool)> {
         (
             Error::Timeout {
                 kind: TimeoutKind::Transfer,
+                method: Method::POST,
             },
             "the transfer timeout elapsed before Bazarr answered",
             false,
@@ -66,34 +73,50 @@ fn rows() -> Vec<(Error, &'static str, bool, &'static str, bool, bool)> {
             false,
         ),
         (
-            Error::Authentication,
-            "Bazarr rejected the API key (401)",
-            false,
-            "Bazarr rejected the API key (401)",
-            false,
-            false,
-        ),
-        (
-            Error::Forbidden,
-            "Bazarr refused access to this request (403)",
-            false,
-            "Bazarr refused access to this request (403)",
-            false,
-            false,
-        ),
-        (
-            Error::NotFound {
-                kind: "backup",
-                id: "nightly.zip".to_owned(),
+            Error::Authentication {
+                response: refusal(401),
             },
-            "backup nightly.zip not found",
+            "Bazarr rejected the API key (401)",
             false,
-            "backup nightly.zip not found",
-            true,
+            "Bazarr rejected the API key (401)",
+            false,
+            false,
+        ),
+        (
+            Error::Forbidden {
+                response: refusal(403),
+            },
+            "Bazarr refused access to this request (403)",
+            false,
+            "Bazarr refused access to this request (403)",
+            false,
+            false,
+        ),
+        (
+            Error::BackupNotDeleted {
+                filename: "nightly.zip".to_owned(),
+                response: refusal(400),
+            },
+            "backup nightly.zip does not exist or Bazarr could not delete it",
+            false,
+            "Bazarr rejected the request (HTTP 400)",
+            false,
+            false,
+        ),
+        (
+            Error::JobNotPending {
+                id: JobId::new(5).unwrap(),
+                response: refusal(400),
+            },
+            "job 5 is not pending or does not exist",
+            false,
+            "Bazarr rejected the request (HTTP 400)",
+            false,
             false,
         ),
         (
             Error::Api(ApiError::from_body(
+                Method::DELETE,
                 404,
                 format!("{SECRET_URL} missing {API_KEY}").as_bytes(),
                 Some(&key),
@@ -107,6 +130,7 @@ fn rows() -> Vec<(Error, &'static str, bool, &'static str, bool, bool)> {
         (
             Error::RateLimited {
                 retry_after: Duration::from_secs(30),
+                response: refusal(429),
             },
             "Bazarr rate limited the request; retry after 30s",
             false,
@@ -165,30 +189,44 @@ fn rows() -> Vec<(Error, &'static str, bool, &'static str, bool, bool)> {
     ]
 }
 
-/// Names a variant, so a variant without a row fails to compile here.
-fn variant(error: &Error) -> &'static str {
-    match error {
-        Error::Http(_) => "Http",
-        Error::Timeout { .. } => "Timeout",
-        Error::Redirected { .. } => "Redirected",
-        Error::Authentication => "Authentication",
-        Error::Forbidden => "Forbidden",
-        Error::NotFound { .. } => "NotFound",
-        Error::Api(_) => "Api",
-        Error::RateLimited { .. } => "RateLimited",
-        Error::InvalidInput { .. } => "InvalidInput",
-        Error::Deserialization { .. } => "Deserialization",
-        Error::Config(_) => "Config",
-        Error::Io(_) => "Io",
-        Error::MissingApiKey => "MissingApiKey",
-    }
+/// Lists the variants once, for both the exhaustive match and the names the
+/// rows must cover: a new variant does not compile until it is listed, and
+/// then needs a row.
+macro_rules! variants {
+    ($($name:ident),+ $(,)?) => {
+        const VARIANTS: &[&str] = &[$(stringify!($name)),+];
+
+        /// Names the variant of `error`.
+        fn variant(error: &Error) -> &'static str {
+            match error {
+                $(Error::$name { .. } => stringify!($name),)+
+            }
+        }
+    };
+}
+
+variants! {
+    Http,
+    Timeout,
+    Redirected,
+    Authentication,
+    Forbidden,
+    BackupNotDeleted,
+    JobNotPending,
+    Api,
+    RateLimited,
+    InvalidInput,
+    Deserialization,
+    Config,
+    Io,
+    MissingApiKey,
 }
 
 #[test]
 fn every_variant_has_one_row() {
-    let names: std::collections::BTreeSet<_> = rows().iter().map(|row| variant(&row.0)).collect();
-    assert_eq!(names.len(), 13, "{names:?}");
-    assert_eq!(rows().len(), 13);
+    let rows = rows();
+    let covered: Vec<_> = rows.iter().map(|row| variant(&row.0)).collect();
+    assert_eq!(covered, VARIANTS);
 }
 
 #[test]
@@ -242,30 +280,59 @@ fn transport_error_source_holds_no_url() {
     assert!(!text.contains(API_KEY), "{text}");
 }
 
-#[test]
-fn a_read_that_does_not_decode_has_a_known_outcome() {
-    assert!(!deserialization(Endpoint::new(Method::GET, &["api", "series"])).outcome_unknown());
+/// Lists the failures of a `method` request, each with whether a write that
+/// failed this way may have taken effect.
+fn failures(method: &Method) -> Vec<(Error, bool)> {
+    let http = |cause| {
+        let Error::Http(error) = http_error() else {
+            panic!("expected a transport error")
+        };
+        Error::Http(HttpError {
+            method: Some(method.clone()),
+            cause,
+            ..error
+        })
+    };
+    let timeout = |kind| Error::Timeout {
+        kind,
+        method: method.clone(),
+    };
+    let api = |status| Error::Api(ApiError::from_body(method.clone(), status, b"", None));
+    vec![
+        (http(HttpCause::Refused), false),
+        (http(HttpCause::Dns), false),
+        (http(HttpCause::Tls), false),
+        (http(HttpCause::Connect), false),
+        (http(HttpCause::Body), true),
+        (http(HttpCause::Other), true),
+        (timeout(TimeoutKind::Connect), false),
+        (timeout(TimeoutKind::Request), true),
+        (timeout(TimeoutKind::Transfer), true),
+        (api(400), false),
+        (api(500), false),
+        (api(502), true),
+        (api(503), false),
+        (api(504), true),
+        (
+            deserialization(Endpoint::new(method.clone(), &["api", "subtitles"])),
+            true,
+        ),
+    ]
 }
 
 #[test]
-fn connect_timeout_has_a_known_outcome() {
-    assert!(
-        !Error::Timeout {
-            kind: TimeoutKind::Connect
-        }
-        .outcome_unknown()
-    );
-    assert!(
-        Error::Timeout {
-            kind: TimeoutKind::Request
-        }
-        .outcome_unknown()
-    );
+fn only_a_write_that_may_have_reached_bazarr_has_an_unknown_outcome() {
+    for (error, unknown) in failures(&Method::PATCH) {
+        assert_eq!(error.outcome_unknown(), unknown, "PATCH: {error:?}");
+    }
+    for (error, _) in failures(&Method::GET) {
+        assert!(!error.outcome_unknown(), "GET: {error:?}");
+    }
 }
 
 #[test]
 fn api_error_other_than_404_is_not_not_found() {
-    assert!(!Error::Api(ApiError::from_body(400, b"", None)).is_not_found());
+    assert!(!Error::Api(ApiError::from_body(Method::GET, 400, b"", None)).is_not_found());
 }
 
 #[test]
@@ -292,15 +359,59 @@ fn api_error_masks_the_api_key_and_keeps_the_other_text() {
     ];
     for (key, body, expected) in rows {
         let key = key.map(SecretString::from);
-        let error = ApiError::from_body(500, body.as_bytes(), key.as_ref());
+        let error = ApiError::from_body(Method::GET, 500, body.as_bytes(), key.as_ref());
         assert_eq!(error.message(), expected, "{body}");
+    }
+}
+
+#[test]
+fn api_error_reads_a_lone_text_out_of_json_and_keeps_any_other_body_whole() {
+    let invalid = r#"{"errors": {"id": "not a valid int"}, "message": "Input payload failed"}"#;
+    for (body, message) in [
+        // Bazarr answers most refusals with a bare JSON string and a newline.
+        (
+            "\"Episode \\\"Pilot\\\" not found\"\n",
+            "Episode \"Pilot\" not found",
+        ),
+        (r#"{"message": "a"}"#, "a"),
+        (r#"{"detail": "b"}"#, "b"),
+        (r#"{"error": {"message": "c"}}"#, "c"),
+        (invalid, invalid),
+        (r#"{"message": ""}"#, r#"{"message": ""}"#),
+        (r#"{"reason": "d"}"#, r#"{"reason": "d"}"#),
+        ("  two\n\tlines\n", "  two\n\tlines\n"),
+    ] {
+        let error = ApiError::from_body(Method::GET, 400, body.as_bytes(), None);
+        assert_eq!(error.message(), message);
+    }
+}
+
+#[test]
+fn api_error_drops_a_key_the_cap_cuts_in_two() {
+    let key = SecretString::from("k3y/+vabcdef");
+    for written in ["k3y/+vabcdef", "k3y%2F%2Bvabcdef"] {
+        for kept in 1..written.len() {
+            let text = "x".repeat(MAX_ERROR_BODY_BYTES - kept);
+            let error = ApiError::from_body(
+                Method::GET,
+                500,
+                format!("{text}{written}").as_bytes(),
+                Some(&key),
+            );
+            assert_eq!(error.message(), format!("{text}…"), "{kept} of {written}");
+        }
     }
 }
 
 #[test]
 fn api_error_stays_capped_when_masking_lengthens_the_text() {
     let body = "k".repeat(8192);
-    let error = ApiError::from_body(500, body.as_bytes(), Some(&SecretString::from("k")));
+    let error = ApiError::from_body(
+        Method::GET,
+        500,
+        body.as_bytes(),
+        Some(&SecretString::from("k")),
+    );
     assert_eq!(error.message(), format!("{}…", "*".repeat(8192)));
 }
 
@@ -335,6 +446,18 @@ fn deserialization_error_masks_unknown_variant_names() {
 fn deserialization_error_keeps_syntax_text() {
     let error = DeserializationError::from(serde_json::from_str::<Vec<u8>>("[1 x]").unwrap_err());
     assert_eq!(error.to_string(), "expected `,` or `]` at line 1 column 4");
+}
+
+#[test]
+fn file_config_error_names_the_file_and_the_failure_kind() {
+    let error = ConfigError::File {
+        path: "/etc/bazarr.toml".into(),
+        kind: std::io::ErrorKind::PermissionDenied,
+    };
+    assert_eq!(
+        error.to_string(),
+        "could not read the config file /etc/bazarr.toml: permission denied"
+    );
 }
 
 #[test]

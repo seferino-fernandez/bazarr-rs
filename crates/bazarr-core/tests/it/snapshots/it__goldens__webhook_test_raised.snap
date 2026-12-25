@@ -1,8 +1,12 @@
 ---
 source: crates/bazarr-core/tests/it/goldens.rs
-expression: written
+expression: typed.first().unwrap()
 ---
-{
-  "message": "Failed to test webhook: boom",
-  "success": false
+WebhookTestResult {
+    success: Some(
+        false,
+    ),
+    message: Some(
+        "Failed to test webhook: boom",
+    ),
 }

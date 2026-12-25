@@ -1,6 +1,7 @@
 use super::contract::id_contract;
 use crate::{
-    Error, models::EpisodeId, models::JobId, models::MovieId, models::ProfileId, models::SeriesId,
+    Error, models::EpisodeId, models::JobId, models::MediaId, models::MovieId, models::ProfileId,
+    models::SeriesId,
 };
 use serde::Deserialize;
 use serde_json::json;
@@ -8,6 +9,7 @@ use serde_json::json;
 id_contract!(series_id, SeriesId, "series_id");
 id_contract!(episode_id, EpisodeId, "episode_id");
 id_contract!(movie_id, MovieId, "movie_id");
+id_contract!(media_id, MediaId, "id");
 id_contract!(profile_id, ProfileId, "profile_id");
 id_contract!(job_id, JobId, "job_id");
 

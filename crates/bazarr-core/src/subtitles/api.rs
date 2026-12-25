@@ -2,7 +2,7 @@ use super::build;
 use crate::Result;
 use crate::client::Subtitles;
 use crate::models::{
-    GuessitInfo, SubtitleCue, SubtitleCueWindow, SubtitleDeleteOptions, SubtitleModOptions,
+    AsSent, GuessitInfo, SubtitleCue, SubtitleCueWindow, SubtitleDeleteOptions, SubtitleModOptions,
     SubtitleSyncOptions, SubtitleTracks, SubtitleTranslateOptions, SubtitleUpload, TranslateSource,
 };
 use crate::models::{MediaRef, MediaTarget, SubtitleFlags};
@@ -12,7 +12,8 @@ impl Subtitles<'_> {
     ///
     /// Sends `PATCH /api/{episodes|movies}/subtitles` with the ISO 639-1
     /// `language` code.
-    /// Bazarr searches providers synchronously, so the request can take time.
+    /// Bazarr queues the search as a job, so success means it was queued, not
+    /// that a subtitle was found.
     ///
     /// # Errors
     ///
@@ -67,7 +68,8 @@ impl Subtitles<'_> {
     ///
     /// Sends `POST /api/{episodes|movies}/subtitles` as multipart form data. A
     /// [`SubtitleUpload`] keeps a subtitle extension Bazarr accepts in its
-    /// filename.
+    /// filename. Bazarr saves the file in a queued job, so success means it
+    /// received the file.
     ///
     /// # Errors
     ///
@@ -204,17 +206,22 @@ impl Subtitles<'_> {
     /// Applies a named modification to an external subtitle.
     ///
     /// Sends `PATCH /api/subtitles` with `options.mod_name` as the action.
-    /// Supported names include `remove_HI`, `OCR_fixes`, and `common`.
+    /// Its type, [`SubtitleMod`](crate::models::SubtitleMod), accepts only the
+    /// modifications Bazarr has.
     /// `target` identifies the episode or movie owning the subtitle.
+    ///
+    /// Bazarr rewrites the file at `options.path`. For `remove_HI` it deletes
+    /// that file instead and writes the result as the language's normal
+    /// subtitle, replacing that file if it exists. It keeps no copy.
     ///
     /// # Errors
     ///
     /// Returns [`crate::Error::Http`] or [`crate::Error::Timeout`] on transport failure,
     /// [`crate::Error::Redirected`] on a 3xx response, [`crate::Error::Authentication`] or
     /// [`crate::Error::Forbidden`] on auth failure, [`crate::Error::RateLimited`] on HTTP 429,
-    /// and [`crate::Error::Api`] when Bazarr rejects `options.mod_name` or returns another
-    /// non-success response. When [`crate::Error::outcome_unknown`] is `true`, Bazarr may already
-    /// have rewritten the subtitle on disk; inspect it before retrying.
+    /// and [`crate::Error::Api`] for any other non-success response. When
+    /// [`crate::Error::outcome_unknown`] is `true`, Bazarr may already have rewritten the subtitle
+    /// on disk; inspect it before retrying.
     ///
     /// # Cancel safety
     ///
@@ -249,7 +256,7 @@ impl Subtitles<'_> {
         self,
         subtitles_path: &str,
         media: Option<MediaRef>,
-    ) -> Result<SubtitleTracks> {
+    ) -> Result<AsSent<SubtitleTracks>> {
         self.client
             .send(build::subtitles_tracks(subtitles_path, media))
             .await
@@ -275,7 +282,7 @@ impl Subtitles<'_> {
     pub async fn info(
         self,
         filenames: impl IntoIterator<Item: AsRef<str>>,
-    ) -> Result<Vec<GuessitInfo>> {
+    ) -> Result<Vec<AsSent<GuessitInfo>>> {
         self.client.send(build::subtitles_info(filenames)).await
     }
 
@@ -296,7 +303,7 @@ impl Subtitles<'_> {
     ///
     /// This method is cancel safe. Dropping the future aborts the in-flight HTTP request with no
     /// server-side effect.
-    pub async fn contents(self, subtitle_path: &str) -> Result<Vec<SubtitleCue>> {
+    pub async fn contents(self, subtitle_path: &str) -> Result<Vec<AsSent<SubtitleCue>>> {
         self.client
             .send(build::subtitles_contents(subtitle_path))
             .await

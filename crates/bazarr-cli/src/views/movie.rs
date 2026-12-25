@@ -1,6 +1,6 @@
 //! How movies render: the tables of `movies list` and `movies tags list`.
 
-use bazarr_core::models::{Movie, Page, Paging};
+use bazarr_core::models::{AsSent, Movie, Page, Paging, Tag};
 
 use crate::output::Outcome;
 use crate::output::{self, ListView, format};
@@ -16,7 +16,7 @@ const HEADERS: [&str; 7] = [
     "Monitored",
 ];
 
-const VIEW: ListView<[Movie], 7> = ListView {
+const VIEW: ListView<[AsSent<Movie>], 7> = ListView {
     headers: HEADERS,
     rows,
     empty: "No movies in the library.",
@@ -25,20 +25,19 @@ const VIEW: ListView<[Movie], 7> = ListView {
 /// Column header for `movies tags list`, shared by table and CSV output.
 const TAG_HEADERS: [&str; 1] = ["Tag"];
 
-pub(super) const TAGS_VIEW: ListView<[String], 1> = ListView {
+pub(super) const TAGS_VIEW: ListView<[AsSent<Tag>], 1> = ListView {
     headers: TAG_HEADERS,
     rows: tag_rows,
     empty: "No movie tags.",
 };
 
-pub(super) fn render(page: Page<Movie>, paging: Paging) -> Outcome {
+pub(super) fn render(page: Page<AsSent<Movie>>, paging: Paging, filtered: bool) -> Outcome {
     // `total` counts the filtered rows on Bazarr 1.6.2, so the footer holds
     // under any filter.
-    let footer = output::page_footer(&page, paging);
-    Outcome::list(&VIEW, page, |page| &page.data, footer)
+    Outcome::page(&VIEW, page, paging, filtered)
 }
 
-fn rows(movies: &[Movie]) -> Vec<[String; 7]> {
+fn rows(movies: &[AsSent<Movie>]) -> Vec<[String; 7]> {
     movies
         .iter()
         .map(|m| {
@@ -55,8 +54,8 @@ fn rows(movies: &[Movie]) -> Vec<[String; 7]> {
         .collect()
 }
 
-fn tag_rows(tags: &[String]) -> Vec<[String; 1]> {
-    tags.iter().map(|tag| [tag.clone()]).collect()
+fn tag_rows(tags: &[AsSent<Tag>]) -> Vec<[String; 1]> {
+    tags.iter().map(|tag| [tag.tag.clone()]).collect()
 }
 
 #[cfg(test)]
@@ -66,11 +65,11 @@ pub(crate) mod tests {
     use bazarr_core::models::{MovieId, ProfileId};
 
     use super::*;
-    use crate::test_support::bare;
+    use crate::test_support::{bare, sent};
     use serde_json::json;
 
-    fn movies() -> Vec<Movie> {
-        vec![
+    fn movies() -> Vec<AsSent<Movie>> {
+        sent(&[
             Movie {
                 radarr_id: MovieId::new(3).unwrap(),
                 title: Some("Film".to_string()),
@@ -89,7 +88,7 @@ pub(crate) mod tests {
                 ..bare::<Movie>(json!({ "radarrId": 1 }))
             },
             bare::<Movie>(json!({ "radarrId": 1 })),
-        ]
+        ])
     }
 
     #[test]

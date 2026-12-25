@@ -1,6 +1,6 @@
 //! How series render: the tables of `series list` and `series tags list`.
 
-use bazarr_core::models::{Page, Paging, Series};
+use bazarr_core::models::{AsSent, Page, Paging, Series, Tag};
 
 use crate::output::Outcome;
 use crate::output::{self, ListView};
@@ -16,7 +16,7 @@ const HEADERS: [&str; 7] = [
     "Monitored",
 ];
 
-const VIEW: ListView<[Series], 7> = ListView {
+const VIEW: ListView<[AsSent<Series>], 7> = ListView {
     headers: HEADERS,
     rows,
     empty: "No series in the library.",
@@ -25,20 +25,19 @@ const VIEW: ListView<[Series], 7> = ListView {
 /// Column header for `series tags list`, shared by table and CSV output.
 const TAG_HEADERS: [&str; 1] = ["Tag"];
 
-pub(super) const TAGS_VIEW: ListView<[String], 1> = ListView {
+pub(super) const TAGS_VIEW: ListView<[AsSent<Tag>], 1> = ListView {
     headers: TAG_HEADERS,
     rows: tag_rows,
     empty: "No series tags.",
 };
 
-pub(super) fn render(page: Page<Series>, paging: Paging) -> Outcome {
+pub(super) fn render(page: Page<AsSent<Series>>, paging: Paging, filtered: bool) -> Outcome {
     // `total` counts the filtered rows on Bazarr 1.6.2, so the footer holds
     // under any filter.
-    let footer = output::page_footer(&page, paging);
-    Outcome::list(&VIEW, page, |page| &page.data, footer)
+    Outcome::page(&VIEW, page, paging, filtered)
 }
 
-fn rows(series: &[Series]) -> Vec<[String; 7]> {
+fn rows(series: &[AsSent<Series>]) -> Vec<[String; 7]> {
     series
         .iter()
         .map(|s| {
@@ -55,8 +54,8 @@ fn rows(series: &[Series]) -> Vec<[String; 7]> {
         .collect()
 }
 
-fn tag_rows(tags: &[String]) -> Vec<[String; 1]> {
-    tags.iter().map(|tag| [tag.clone()]).collect()
+fn tag_rows(tags: &[AsSent<Tag>]) -> Vec<[String; 1]> {
+    tags.iter().map(|tag| [tag.tag.clone()]).collect()
 }
 
 #[cfg(test)]
@@ -64,11 +63,11 @@ pub(crate) mod tests {
     use bazarr_core::models::{ProfileId, SeriesId};
 
     use super::*;
-    use crate::test_support::bare;
+    use crate::test_support::{bare, sent};
     use serde_json::json;
 
-    fn series() -> Vec<Series> {
-        vec![
+    fn series() -> Vec<AsSent<Series>> {
+        sent(&[
             Series {
                 sonarr_series_id: SeriesId::new(5).unwrap(),
                 title: Some("Show".to_string()),
@@ -80,7 +79,7 @@ pub(crate) mod tests {
                 ..bare::<Series>(json!({ "sonarrSeriesId": 1 }))
             },
             bare::<Series>(json!({ "sonarrSeriesId": 1 })),
-        ]
+        ])
     }
 
     #[test]

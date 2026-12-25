@@ -17,8 +17,8 @@ ship as prebuilt binaries for macOS, Linux and Windows. Underneath is
 
 ![bazarr listing movies that are missing subtitles, uploading one, then piping JSON into jq](assets/demo.gif)
 
-**Scope.** Speaks the HTTP API of Bazarr 1.6; the test fixtures were recorded
-from 1.6.2. The MCP server speaks stdio only. The CLI and MCP server cover the
+**Scope.** Speaks the HTTP API of Bazarr 1.6; the test fixtures follow
+1.6.2. The MCP server speaks stdio only. The CLI and MCP server cover the
 operations [listed below](#crates), not every endpoint; the library's raw
 request reaches the rest. Bazarr's settings, including languages and provider
 accounts, are still changed in its web UI.
@@ -146,7 +146,7 @@ async fn run() -> bazarr_core::Result<()> {
         println!("Bazarr {version}");
     }
 
-    let paging = Paging { start: None, length: Some(25) };
+    let paging = Paging::window(0, 25);
     let wanted = client.wanted().episodes(paging, &[]).await?;
     for episode in &wanted.data {
         println!("{:?} is missing subtitles", episode.episode_title);
@@ -171,18 +171,21 @@ sends it through one private path that owns authentication, status handling
 and decoding. Redirects are never followed, so
 the API key never reaches another origin.
 
+Each record comes back as `AsSent<T>`: read its typed fields directly, or
+serialize it to get the JSON Bazarr sent, unknown fields included.
+
 The client is hand-written: an exact-request table and JSON fixtures cover
 every endpoint, and a small wiremock suite covers the real transport.
 
 Every call returns `bazarr_core::Result<T>`. `Error` is `#[non_exhaustive]`
 and separates transport failures (`Http`, `Timeout`), authentication
 (`Authentication`, `Forbidden`, `MissingApiKey`), other API responses (`Api`,
-`NotFound`, `RateLimited`, `Redirected`), input rejected before sending
-(`InvalidInput`), `Deserialization`, `Config` and `Io`. `Error::is_not_found`,
-`Error::outcome_unknown` (the request may have reached Bazarr) and
-`Error::public_message` (text safe to show a user or an agent) answer the
-common questions without matching on variants. Error text never contains the
-API key.
+`BackupNotDeleted`, `JobNotPending`, `RateLimited`, `Redirected`), input rejected
+before sending (`InvalidInput`), `Deserialization`, `Config` and `Io`.
+`Error::is_not_found`, `Error::outcome_unknown` (a failed write may have taken
+effect), `Error::public_message` (text safe to show a user or an agent) and
+`Error::response` (what Bazarr answered, in its own words) answer the common
+questions without matching on variants. Error text never contains the API key.
 
 ## CLI
 
@@ -206,15 +209,15 @@ The `bazarr` binary is organised by resource:
 Global options are `-o`/`--output table|json|csv` (default `table`, also when
 piped), `--config`, `--base-url`, `--api-key`, `-y`/`--yes` and `-v`/`-q`.
 Every command accepts them, and its `--help` lists them under "Global options",
-each naming the variable that also sets it. The most-used commands end their
-`--help` with examples. Data goes to stdout and logs and errors to stderr, so
+each naming the variable that also sets it, if there is one. The most-used
+commands end their `--help` with examples. Data goes to stdout and logs and errors to stderr, so
 JSON and CSV output is safe to pipe.
 
 Destructive commands (deleting subtitles, blacklist changes, subtitle sync and
-mods, clearing logs, emptying or deleting jobs, deleting a backup,
-clearing a language profile) ask `Proceed? [y/N]` on stderr when stdin is a
-terminal. Without a terminal they refuse to run unless `--yes` is given. See the
-[CLI crate README](crates/bazarr-cli/README.md) for every command.
+mods, running a system task, clearing logs, emptying or deleting jobs, deleting
+a backup, clearing a language profile) ask `Proceed? [y/N]` when both stdin and
+stderr are a terminal. Otherwise they refuse to run unless `--yes` is given. See
+the [CLI crate README](crates/bazarr-cli/README.md) for every command.
 
 ### Exit codes
 
@@ -224,7 +227,7 @@ terminal. Without a terminal they refuse to run unless `--yes` is given. See the
 | `1` | Runtime failure: configuration, transport, authentication or API error, or an interactive confirmation declined |
 | `2` | Usage error: unknown command, missing or invalid argument, an output format the command cannot write, or a destructive command run non-interactively without `--yes` |
 | `3` | A check reported failure: `system webhooks test` when Bazarr reports the webhook failed |
-| `4` | Bazarr only queued the write (`"queued": true` in its receipt); check `bazarr system jobs list` |
+| `4` | Bazarr accepted the write but has not done it yet (`"queued": true` in its receipt); see `bazarr system jobs list` |
 
 Errors print as one `bazarr: <message>` line on stderr, after any output on
 stdout, followed by a `bazarr: hint: ...` line when there is a next step, such
@@ -294,10 +297,10 @@ For Claude Code, pass the same variables with `-e`, as in
 [Quick start](#quick-start).
 
 Tool names are prefixed `bazarr_`, every tool has a closed input schema
-(`additionalProperties: false`) and rejects unknown arguments, and results are
-capped at `max_response_bytes`. Destructive tools ask the user to confirm
-through form elicitation when the client supports it. With the default
-`confirm_destructive = "auto"`, clients without it run them directly;
+(`additionalProperties: false`) and rejects unknown arguments, and the results
+of read-only tools are capped at `max_response_bytes`. Destructive tools ask the
+user to confirm through form elicitation when the client supports it. With the
+default `confirm_destructive = "auto"`, clients without it run them directly;
 `"require"` refuses them instead and `"off"` never asks. `--read-only` (or
 `BAZARR_MCP_READ_ONLY=true`) hides and refuses every write tool. See the
 [MCP crate README](crates/bazarr-mcp/README.md) for the tool groups and the
@@ -318,8 +321,9 @@ highest first:
 
 The config file is `--config <path>`, else `BAZARR_CONFIG`, else `config.toml`
 under `bazarr/` in the platform configuration directory when it exists, else
-`~/.config/bazarr/config.toml`. See
-[`config.toml.example`](config.toml.example) for a commented example.
+`~/.config/bazarr/config.toml`. A default file may be missing, but one you name
+must exist. See [`config.toml.example`](config.toml.example) for a commented
+example.
 
 | Key | Environment variable | Default |
 | --- | --- | --- |
@@ -345,16 +349,19 @@ except a subtitle upload, which `transfer_timeout_secs` bounds. Opening a
 connection is limited to a fixed 10 seconds.
 
 A malformed environment value, such as `BAZARR_HTTP_TIMEOUT_SECS=fast`, is an
-error naming the variable rather than a silent fall-through, and an invalid
-`config.toml` is reported by line and column without quoting the file. Unknown
-keys in the file are ignored.
+error naming the variable rather than a silent fall-through; only a log level is
+ignored with a warning, see [Logging](#logging). An invalid `config.toml` is
+reported by line and column without quoting the file. An unknown key is an error
+too, so a misspelled setting is never skipped. `bazarr` accepts the `[mcp]`
+table without checking what it holds.
 
 ## Logging
 
 Both binaries log to stderr, never stdout. `-v`/`--verbose` and `-q`/`--quiet`
-adjust the level: `-q` silences logging, and each `-v` steps up (`-v` warn,
-`-vv` info, `-vvv` debug, `-vvvv` trace). Place the flags before the
-subcommand: `bazarr -v status`.
+adjust the level. For `bazarr`, `-q` silences logging, and each `-v` steps up
+(`-v` warn, `-vv` info, `-vvv` debug, `-vvvv` trace). `bazarr-mcp` steps from
+`info` (`-v` debug, `-vv` trace; `-q` warn, `-qq` error, `-qqq` off). Place the
+flags before the subcommand: `bazarr -v status`.
 
 The level resolves the same way in both binaries, highest first:
 
@@ -363,11 +370,13 @@ The level resolves the same way in both binaries, highest first:
 The default is errors only for `bazarr` and `info` for `bazarr-mcp`.
 `BAZARR_LOG_LEVEL` and `[log] level` accept `trace`, `debug`, `info`, `warn`,
 `error` or `off`; any other value is ignored with a one-line warning on stderr.
-`bazarr` applies the resolved level to `bazarr_core`, `bazarr_catalog` and
-`bazarr_cli`, and colours its log lines only when stderr is a terminal and
-`NO_COLOR` is unset. `RUST_LOG` replaces that whole filter and uses the
+An invalid `RUST_LOG` is ignored with a warning too, and an empty one counts as
+unset. Log lines are coloured only when stderr is a terminal and `NO_COLOR` is
+unset. `bazarr` applies the resolved level to `bazarr_core`, `bazarr_catalog`
+and `bazarr_cli`. `RUST_LOG` replaces that whole filter and uses the
 [`tracing-subscriber` filter syntax](https://docs.rs/tracing-subscriber/latest/tracing_subscriber/filter/struct.EnvFilter.html),
-for example `RUST_LOG=bazarr_core=debug`.
+for example `RUST_LOG=bazarr_core=debug`. A word on its own must be a level:
+write `bazarr_core=trace`, not `bazarr_core`.
 
 ## License
 

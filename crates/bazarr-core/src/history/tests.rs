@@ -4,6 +4,7 @@ use crate::models::{EpisodeId, MovieId};
 use crate::pagination::Paging;
 use crate::test_support::*;
 use serde_json::json;
+use std::assert_matches;
 
 #[test]
 fn history_time_frame_display_matches_every_wire_value() {
@@ -20,7 +21,7 @@ fn history_time_frame_display_matches_every_wire_value() {
 }
 
 #[test]
-fn history_action_serializes_every_code_as_code_and_label() {
+fn history_action_keeps_every_code_and_labels_it() {
     for (code, label) in [
         (0, "Delete"),
         (1, "Download"),
@@ -33,10 +34,8 @@ fn history_action_serializes_every_code_as_code_and_label() {
         (-1, "Unknown"),
     ] {
         let action: HistoryAction = serde_json::from_value(json!(code)).unwrap();
-        assert_eq!(
-            serde_json::to_value(action).unwrap(),
-            json!({ "code": code, "label": label })
-        );
+        assert_eq!(action.label(), label);
+        assert_eq!(serde_json::to_value(action).unwrap(), json!(code));
     }
     assert_eq!(HistoryAction::from_code(99), HistoryAction::Other(99));
 }
@@ -69,13 +68,13 @@ fn history_action_parses_each_label_case_insensitively() {
 #[test]
 fn history_action_rejects_an_unknown_label() {
     let err = "nope".parse::<HistoryAction>().unwrap_err();
-    assert!(matches!(
+    assert_matches!(
         err,
         Error::InvalidInput {
             field: "action",
             ..
         }
-    ));
+    );
     assert_eq!(
         err.to_string(),
         "invalid action: unknown action label 'nope' (expected one of: delete, download, manual, \
@@ -91,7 +90,7 @@ fn decodes_episode_history_and_action_labels() {
         &build::episodes_history(Paging::default(), None),
         "episodes_history_page",
     );
-    assert_eq!(page.total, Some(137));
+    assert_eq!(page.total, 137);
     let row = &page.data[0];
     assert_eq!(row.action, Some(HistoryAction::Download));
     assert_eq!(row.series_title.as_deref(), Some("Breaking Bad"));
@@ -123,7 +122,7 @@ fn decodes_movie_history() {
         &build::movies_history(Paging::default(), None),
         "movies_history_page",
     );
-    assert_eq!(page.total, Some(3));
+    assert_eq!(page.total, 3);
     let row = &page.data[0];
     assert_eq!(row.action, Some(HistoryAction::Upload));
     assert_eq!(row.radarr_id, Some(MovieId::new(7).unwrap()));

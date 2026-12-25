@@ -5,62 +5,63 @@
 //! without a server.
 
 use crate::call::Call;
-use crate::call::Decode;
-use crate::call::decode_envelope;
 use crate::pagination::Page;
 use crate::pagination::Paging;
 use crate::wire::Query;
 use crate::{
-    models::Episode, models::EpisodeId, models::EpisodeSelector, models::LanguageProfile,
-    models::LibraryKind, models::LibraryQuery, models::LibraryRef, models::LibrarySort,
-    models::Movie, models::MovieId, models::MovieSort, models::ProfileFilter, models::ProfileId,
-    models::Series, models::SeriesId, models::SeriesSort, models::SortOrder,
-    models::TargetedAction, models::WantedEpisode, models::WantedMovie,
+    models::AsSent, models::Episode, models::EpisodeId, models::EpisodeSelector,
+    models::LanguageProfile, models::LibraryKind, models::LibraryQuery, models::LibraryRef,
+    models::LibrarySort, models::Movie, models::MovieId, models::MovieSort, models::ProfileFilter,
+    models::ProfileId, models::Series, models::SeriesId, models::SeriesSort, models::SortOrder,
+    models::Tag, models::TargetedAction, models::WantedEpisode, models::WantedMovie,
 };
 use reqwest::Method;
 
-use super::Tag;
-
-pub(crate) fn series_list(query: &LibraryQuery<SeriesSort>) -> Call<Page<Series>> {
+pub(crate) fn series_list(query: &LibraryQuery<SeriesSort>) -> Call<Page<AsSent<Series>>> {
     Call::page(&["api", "series"]).query(library_query(query, "seriesid[]", SeriesSort::as_str))
 }
 
-pub(crate) fn library_tags(kind: LibraryKind) -> Call<Vec<String>> {
+pub(crate) fn library_tags(kind: LibraryKind) -> Call<Vec<AsSent<Tag>>> {
     let path: &'static [&'static str] = match kind {
         LibraryKind::Series => &["api", "series", "tags"],
         LibraryKind::Movie => &["api", "movies", "tags"],
     };
-    Call::new(Method::GET, path, Decode::Envelope(decode_tag_names))
+    Call::envelope(Method::GET, path)
 }
 
-pub(crate) fn episodes_list(selector: &EpisodeSelector) -> Call<Vec<Episode>> {
+pub(crate) fn episodes_list(selector: &EpisodeSelector) -> Call<Vec<AsSent<Episode>>> {
     let mut q = Query::new();
     q.id_list("seriesid[]", selector.series_ids())
         .id_list("episodeid[]", selector.episode_ids());
     Call::envelope(Method::GET, &["api", "episodes"]).query(q)
 }
 
-pub(crate) fn movies_list(query: &LibraryQuery<MovieSort>) -> Call<Page<Movie>> {
+pub(crate) fn movies_list(query: &LibraryQuery<MovieSort>) -> Call<Page<AsSent<Movie>>> {
     Call::page(&["api", "movies"]).query(library_query(query, "radarrid[]", MovieSort::as_str))
 }
 
 pub(crate) fn episodes_wanted(
     paging: Paging,
     episode_ids: &[EpisodeId],
-) -> Call<Page<WantedEpisode>> {
-    let mut q = Query::new();
-    paging.write(&mut q).id_list("episodeid[]", episode_ids);
-    Call::page(&["api", "episodes", "wanted"])
-        .query(q)
-        .id_filtered(!episode_ids.is_empty())
+) -> Call<Page<AsSent<WantedEpisode>>> {
+    Call::page_of_ids(
+        &["api", "episodes", "wanted"],
+        paging,
+        "episodeid[]",
+        episode_ids,
+    )
 }
 
-pub(crate) fn movies_wanted(paging: Paging, radarr_ids: &[MovieId]) -> Call<Page<WantedMovie>> {
-    let mut q = Query::new();
-    paging.write(&mut q).id_list("radarrid[]", radarr_ids);
-    Call::page(&["api", "movies", "wanted"])
-        .query(q)
-        .id_filtered(!radarr_ids.is_empty())
+pub(crate) fn movies_wanted(
+    paging: Paging,
+    radarr_ids: &[MovieId],
+) -> Call<Page<AsSent<WantedMovie>>> {
+    Call::page_of_ids(
+        &["api", "movies", "wanted"],
+        paging,
+        "radarrid[]",
+        radarr_ids,
+    )
 }
 
 pub(crate) fn library_action(target: LibraryRef, action: TargetedAction) -> Call<()> {
@@ -83,7 +84,7 @@ fn library_path(kind: LibraryKind) -> &'static [&'static str] {
     }
 }
 
-pub(crate) fn language_profiles() -> Call<Vec<LanguageProfile>> {
+pub(crate) fn language_profiles() -> Call<Vec<AsSent<LanguageProfile>>> {
     Call::bare(Method::GET, &["api", "system", "languages", "profiles"])
 }
 
@@ -101,13 +102,6 @@ pub(crate) fn movies_set_profile(
 ) -> Call<()> {
     Call::empty(Method::POST, &["api", "movies"])
         .query(set_profile_query("radarrid", radarr_ids, profile_id))
-}
-
-/// Decodes a tags envelope, `{"data": [{"tag": "..."}]}`, into tag names
-/// in server order.
-fn decode_tag_names(body: &[u8]) -> serde_json::Result<Vec<String>> {
-    let tags: Vec<Tag> = decode_envelope(body)?;
-    Ok(tags.into_iter().map(|t| t.tag).collect())
 }
 
 /// Pairs one `profileid` with each id under `id_key`, interleaved, and

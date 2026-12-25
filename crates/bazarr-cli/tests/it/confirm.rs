@@ -2,27 +2,25 @@
 //!
 //! The injected empty stdin is never a terminal here.
 //! Without `--yes` a destructive command must fail closed and send nothing;
-//! with `--yes` (or `-y`) it sends its request. Non-destructive
-//! writes never need the flag.
+//! with `--yes` (or `-y`) it sends its request. The other modules run every
+//! non-destructive write without the flag.
 //!
 //! The shared harness lives in `common`; see `tests/it/common.rs`.
 
 use crate::gate_tests::gate_tests;
-use bazarr_catalog::ops::{blacklist, library, subtitles, system};
 use bazarr_catalog::{Operation, Visitor, visit};
 use bazarr_core::testing::request_of;
 use bazarr_core::{
     BazarrClient, models::BlacklistAddOptions, models::BlacklistSelector, models::EpisodeId,
-    models::JobAction, models::JobId, models::JobQueue, models::MediaKind, models::MediaRef,
-    models::MediaTarget, models::MovieId, models::ProfileId, models::ProviderSubtitle,
-    models::SeriesId, models::SubtitleDeleteOptions, models::SubtitleFlags,
-    models::SubtitleModOptions, models::SubtitleSyncOptions, models::SubtitleTranslateOptions,
-    models::TranslateSource,
+    models::JobId, models::JobQueue, models::MediaKind, models::MediaRef, models::MediaTarget,
+    models::MovieId, models::ProviderSubtitle, models::SeriesId, models::SubtitleDeleteOptions,
+    models::SubtitleFlags, models::SubtitleModOptions, models::SubtitleSyncOptions,
 };
 
-use std::collections::HashSet;
+use std::collections::BTreeSet;
 
 use crate::common::{MemoryBazarr, assert_write};
+use crate::structure::leaf_path;
 use predicates::prelude::{Predicate, PredicateBooleanExt};
 use predicates::str::contains;
 use serde_json::{Value, json};
@@ -31,8 +29,6 @@ use std::pin::Pin;
 
 /// One destructive invocation and the request it sends once confirmed.
 struct Case {
-    /// The catalogue name of the operation the command performs.
-    operation: &'static str,
     /// Arguments after the global flags, without `--yes`.
     args: &'static [&'static str],
     /// What the gate names in its messages.
@@ -69,7 +65,6 @@ async fn assert_proceeds_with(flag: &str, case: &Case) {
 }
 
 const EPISODES_DELETE_SUBTITLES: Case = Case {
-    operation: subtitles::DeleteSubtitles::SPEC.name,
     args: &[
         "episodes",
         "subtitles",
@@ -109,7 +104,6 @@ const EPISODES_DELETE_SUBTITLES: Case = Case {
 };
 
 const MOVIES_DELETE_SUBTITLES: Case = Case {
-    operation: subtitles::DeleteSubtitles::SPEC.name,
     args: &[
         "movies",
         "subtitles",
@@ -144,7 +138,6 @@ const MOVIES_DELETE_SUBTITLES: Case = Case {
 };
 
 const EPISODES_BLACKLIST_ADD: Case = Case {
-    operation: blacklist::AddBlacklist::SPEC.name,
     args: &[
         "episodes",
         "blacklist",
@@ -188,7 +181,6 @@ const EPISODES_BLACKLIST_ADD: Case = Case {
 };
 
 const MOVIES_BLACKLIST_ADD: Case = Case {
-    operation: blacklist::AddBlacklist::SPEC.name,
     args: &[
         "movies",
         "blacklist",
@@ -227,7 +219,6 @@ const MOVIES_BLACKLIST_ADD: Case = Case {
 };
 
 const EPISODES_BLACKLIST_DELETE_ALL: Case = Case {
-    operation: blacklist::DeleteBlacklist::SPEC.name,
     args: &["episodes", "blacklist", "delete", "--all"],
     description: "delete the entire episode blacklist",
     core: |c| {
@@ -243,7 +234,6 @@ const EPISODES_BLACKLIST_DELETE_ALL: Case = Case {
 };
 
 const EPISODES_BLACKLIST_DELETE_ENTRY: Case = Case {
-    operation: blacklist::DeleteBlacklist::SPEC.name,
     args: &[
         "episodes",
         "blacklist",
@@ -273,7 +263,6 @@ const EPISODES_BLACKLIST_DELETE_ENTRY: Case = Case {
 };
 
 const MOVIES_BLACKLIST_DELETE_ALL: Case = Case {
-    operation: blacklist::DeleteBlacklist::SPEC.name,
     args: &["movies", "blacklist", "delete", "--all"],
     description: "delete the entire movie blacklist",
     core: |c| {
@@ -289,7 +278,6 @@ const MOVIES_BLACKLIST_DELETE_ALL: Case = Case {
 };
 
 const MOVIES_BLACKLIST_DELETE_ENTRY: Case = Case {
-    operation: blacklist::DeleteBlacklist::SPEC.name,
     args: &[
         "movies",
         "blacklist",
@@ -319,7 +307,6 @@ const MOVIES_BLACKLIST_DELETE_ENTRY: Case = Case {
 };
 
 const SUBTITLES_SYNC: Case = Case {
-    operation: subtitles::SyncSubtitles::SPEC.name,
     args: &[
         "subtitles",
         "sync",
@@ -357,7 +344,6 @@ const SUBTITLES_SYNC: Case = Case {
 };
 
 const SUBTITLES_APPLY_MOD: Case = Case {
-    operation: subtitles::ApplySubtitlesMod::SPEC.name,
     args: &[
         "subtitles",
         "apply-mod",
@@ -371,7 +357,7 @@ const SUBTITLES_APPLY_MOD: Case = Case {
         "--path",
         "/movies/Arrival.en.srt",
     ],
-    description: "apply mod remove_HI to subtitles /movies/Arrival.en.srt in place",
+    description: "apply mod remove_HI to subtitles /movies/Arrival.en.srt",
     core: |c| {
         Box::pin(async move {
             let _result = c
@@ -379,7 +365,7 @@ const SUBTITLES_APPLY_MOD: Case = Case {
                 .apply_mod(
                     MediaRef::Movie(const { MovieId::new(3).unwrap() }),
                     &SubtitleModOptions {
-                        mod_name: "remove_HI".to_owned(),
+                        mod_name: "remove_HI".parse().unwrap(),
                         language: "en".to_owned(),
                         path: "/movies/Arrival.en.srt".to_owned(),
                     },
@@ -391,8 +377,19 @@ const SUBTITLES_APPLY_MOD: Case = Case {
     line: "Done apply_subtitles_mod for movie 3",
 };
 
+const SYSTEM_TASKS_RUN: Case = Case {
+    args: &["system", "tasks", "run", "update_series"],
+    description: "run system task update_series",
+    core: |c| {
+        Box::pin(async move {
+            let _result = c.tasks().run("update_series").await;
+        })
+    },
+    receipt: || json!({"operation": "run_system_task", "taskIds": ["update_series"], "count": 1, "queued": true}),
+    line: "Queued run_system_task for task update_series",
+};
+
 const SYSTEM_LOGS_CLEAR: Case = Case {
-    operation: system::ClearSystemLogs::SPEC.name,
     args: &["system", "logs", "clear"],
     description: "clear the Bazarr log",
     core: |c| {
@@ -405,7 +402,6 @@ const SYSTEM_LOGS_CLEAR: Case = Case {
 };
 
 const SYSTEM_JOBS_EMPTY: Case = Case {
-    operation: system::EmptySystemJobQueue::SPEC.name,
     args: &["system", "jobs", "empty", "failed"],
     description: "empty the failed jobs queue",
     core: |c| {
@@ -418,7 +414,6 @@ const SYSTEM_JOBS_EMPTY: Case = Case {
 };
 
 const SYSTEM_JOBS_DELETE: Case = Case {
-    operation: system::DeleteSystemJob::SPEC.name,
     args: &["system", "jobs", "delete", "42"],
     description: "delete job 42",
     core: |c| {
@@ -431,7 +426,6 @@ const SYSTEM_JOBS_DELETE: Case = Case {
 };
 
 const SYSTEM_BACKUPS_DELETE: Case = Case {
-    operation: system::DeleteSystemBackup::SPEC.name,
     args: &[
         "system",
         "backups",
@@ -452,7 +446,6 @@ const SYSTEM_BACKUPS_DELETE: Case = Case {
 };
 
 const SERIES_CLEAR_PROFILE: Case = Case {
-    operation: library::ClearProfile::SPEC.name,
     args: &["series", "clear-profile", "5", "6"],
     description: "clear the language profile of series 5, 6",
     core: |c| {
@@ -471,7 +464,6 @@ const SERIES_CLEAR_PROFILE: Case = Case {
 };
 
 const MOVIES_CLEAR_PROFILE: Case = Case {
-    operation: library::ClearProfile::SPEC.name,
     args: &["movies", "clear-profile", "3"],
     description: "clear the language profile of movie 3",
     core: |c| {
@@ -486,42 +478,35 @@ const MOVIES_CLEAR_PROFILE: Case = Case {
     line: "Done clear_profile for movie 3",
 };
 
-/// Every destructive invocation above.
-const CASES: [&Case; 16] = [
-    &EPISODES_DELETE_SUBTITLES,
-    &MOVIES_DELETE_SUBTITLES,
-    &EPISODES_BLACKLIST_ADD,
-    &MOVIES_BLACKLIST_ADD,
-    &EPISODES_BLACKLIST_DELETE_ALL,
-    &EPISODES_BLACKLIST_DELETE_ENTRY,
-    &MOVIES_BLACKLIST_DELETE_ALL,
-    &MOVIES_BLACKLIST_DELETE_ENTRY,
-    &SUBTITLES_SYNC,
-    &SUBTITLES_APPLY_MOD,
-    &SYSTEM_LOGS_CLEAR,
-    &SYSTEM_JOBS_EMPTY,
-    &SYSTEM_JOBS_DELETE,
-    &SYSTEM_BACKUPS_DELETE,
-    &SERIES_CLEAR_PROFILE,
-    &MOVIES_CLEAR_PROFILE,
-];
-
-/// The gate prompts because the catalogue says an operation is destructive,
-/// so the cases must cover exactly the catalogue's destructive operations.
-#[test]
-fn cases_cover_exactly_the_destructive_operations() {
-    struct Destructive(HashSet<&'static str>);
+/// Returns the path of every command that runs a destructive operation.
+fn destructive_leaves() -> BTreeSet<Vec<&'static str>> {
+    struct Destructive(BTreeSet<Vec<&'static str>>);
     impl Visitor for Destructive {
         fn operation<O: Operation>(&mut self) {
-            if O::SPEC.policy.destructive == Some(true) {
-                self.0.insert(O::SPEC.name);
+            if O::SPEC.policy.is_destructive() {
+                let paths = O::SPEC.cli.map_or_default(|face| face.paths);
+                self.0.extend(paths.iter().map(|path| path.to_vec()));
             }
         }
     }
-    let mut destructive = Destructive(HashSet::new());
+    let mut destructive = Destructive(BTreeSet::new());
     visit(&mut destructive);
-    let covered: HashSet<&str> = CASES.iter().map(|case| case.operation).collect();
-    assert_eq!(covered, destructive.0);
+    destructive.0
+}
+
+/// The gate asks because the catalogue says an operation is destructive, so
+/// the cases must run every command of the destructive operations, and no other.
+#[test]
+fn cases_run_exactly_the_destructive_commands() {
+    let matches: Vec<_> = CASES
+        .iter()
+        .map(|case| {
+            let argv = std::iter::once("bazarr").chain(case.args.iter().copied());
+            bazarr_cli::command().try_get_matches_from(argv).unwrap()
+        })
+        .collect();
+    let covered: BTreeSet<Vec<&str>> = matches.iter().map(leaf_path).collect();
+    assert_eq!(covered, destructive_leaves());
 }
 
 gate_tests! {
@@ -535,6 +520,7 @@ gate_tests! {
     movies_blacklist_delete_entry => MOVIES_BLACKLIST_DELETE_ENTRY,
     subtitles_sync => SUBTITLES_SYNC,
     subtitles_apply_mod => SUBTITLES_APPLY_MOD,
+    system_tasks_run => SYSTEM_TASKS_RUN,
     system_logs_clear => SYSTEM_LOGS_CLEAR,
     system_jobs_empty => SYSTEM_JOBS_EMPTY,
     system_jobs_delete => SYSTEM_JOBS_DELETE,
@@ -558,74 +544,6 @@ async fn yes_is_accepted_before_the_subcommand() {
         &args,
         &(SYSTEM_LOGS_CLEAR.receipt)(),
         SYSTEM_LOGS_CLEAR.line,
-    )
-    .await;
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn series_set_profile_sends_without_yes() {
-    let expected = request_of(async |c| {
-        c.series()
-            .set_profile(
-                &const { [SeriesId::new(5).unwrap()] },
-                Some(ProfileId::new(2).unwrap()),
-            )
-            .await
-    })
-    .await;
-    assert_write(
-        expected,
-        &["series", "set-profile", "5", "--profile-id", "2"],
-        &json!({"operation": "set_profile", "seriesIds": [5], "count": 1, "queued": false}),
-        "Done set_profile for series 5",
-    )
-    .await;
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn movies_set_profile_sends_without_yes() {
-    let expected = request_of(async |c| {
-        c.movies()
-            .set_profile(
-                &const { [MovieId::new(3).unwrap()] },
-                Some(ProfileId::new(1).unwrap()),
-            )
-            .await
-    })
-    .await;
-    assert_write(
-        expected,
-        &["movies", "set-profile", "3", "--profile-id", "1"],
-        &json!({"operation": "set_profile", "movieIds": [3], "count": 1, "queued": false}),
-        "Done set_profile for movie 3",
-    )
-    .await;
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn subtitles_extract_sends_without_yes() {
-    let expected = request_of(async |c| {
-        c.subtitles()
-            .extract(MediaRef::Movie(MovieId::new(3).unwrap()), 42, "en")
-            .await
-    })
-    .await;
-    assert_write(
-        expected,
-        &[
-            "subtitles",
-            "extract",
-            "--type",
-            "movie",
-            "--id",
-            "3",
-            "--subtitles-id",
-            "42",
-            "--language",
-            "en",
-        ],
-        &json!({"operation": "extract_subtitles", "movieIds": [3], "count": 1, "queued": true}),
-        "Queued extract_subtitles for movie 3",
     )
     .await;
 }
@@ -659,68 +577,19 @@ async fn subtitles_sync_out_of_range_ratio_fails_validation_before_the_gate() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn subtitles_translate_sends_without_yes() {
-    let expected = request_of(async |c| {
-        c.subtitles()
-            .translate(
-                MediaRef::Episode(EpisodeId::new(10).unwrap()),
-                "es",
-                &TranslateSource::Path("/tv/ep.en.srt".to_owned()),
-                &SubtitleTranslateOptions {
-                    flags: SubtitleFlags {
-                        forced: false,
-                        hi: false,
-                    },
-                    original_format: false,
-                },
-            )
-            .await
-    })
-    .await;
-    assert_write(
-        expected,
-        &[
-            "subtitles",
-            "translate",
-            "--type",
-            "episode",
-            "--id",
-            "10",
-            "--language",
-            "es",
-            "--path",
-            "/tv/ep.en.srt",
-        ],
-        &json!({"operation": "translate_subtitles", "episodeIds": [10], "count": 1, "queued": true}), "Queued translate_subtitles for episode 10",
-    )
-    .await;
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn system_jobs_force_start_sends_without_yes() {
-    let expected = request_of(async |c| {
-        c.jobs()
-            .control(JobId::new(42).unwrap(), JobAction::ForceStart)
-            .await
-    })
-    .await;
-    assert_write(
-        expected,
-        &["system", "jobs", "force-start", "42"],
-        &json!({"operation": "control_system_job", "jobIds": [42], "count": 1, "queued": false}),
-        "Done control_system_job for job 42",
-    )
-    .await;
-}
-
-#[tokio::test(flavor = "multi_thread")]
 async fn blacklist_delete_without_selector_fails_validation_before_the_gate() {
     for kind in ["episodes", "movies"] {
         let bazarr = MemoryBazarr::new();
         let run = bazarr.run("table", &[kind, "blacklist", "delete"]).await;
-        assert!(run.usage_error().starts_with(
-            "error: invalid selector: specify all, or both a provider and a subtitle id\n"
-        ));
+        let refusal = format!(
+            "error: invalid selector: specify either all, or both a provider and a subtitle id\n\n\
+             Usage: bazarr {kind} blacklist delete "
+        );
+        assert!(
+            run.usage_error().starts_with(&refusal),
+            "{kind}: {}",
+            run.stderr
+        );
         bazarr.assert_no_request();
     }
 }
@@ -735,11 +604,14 @@ async fn blacklist_delete_partial_selector_fails_validation_without_mentioning_y
                 &[kind, "blacklist", "delete", "--provider", "opensubtitles"],
             )
             .await;
-        run.assert_code(2);
-        assert_eq!(run.stdout, "");
-        assert!(contains("the following required arguments were not provided").eval(&run.stderr));
-        assert!(contains("--subs-id").eval(&run.stderr));
-        assert!(contains("--yes").not().eval(&run.stderr));
+        assert!(
+            contains("the following required arguments were not provided")
+                .and(contains("--subs-id"))
+                .and(contains("--yes").not())
+                .eval(run.usage_error()),
+            "{kind}: {}",
+            run.stderr
+        );
         bazarr.assert_no_request();
     }
 }
@@ -753,29 +625,12 @@ async fn top_level_help_lists_yes() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn destructive_command_help_says_yes_skips_confirmation() {
-    let commands: [&[&str]; 14] = [
-        &["episodes", "subtitles", "delete"],
-        &["movies", "subtitles", "delete"],
-        &["episodes", "blacklist", "add"],
-        &["movies", "blacklist", "add"],
-        &["episodes", "blacklist", "delete"],
-        &["movies", "blacklist", "delete"],
-        &["subtitles", "sync"],
-        &["subtitles", "apply-mod"],
-        &["system", "logs", "clear"],
-        &["system", "jobs", "empty"],
-        &["system", "jobs", "delete"],
-        &["system", "backups", "delete"],
-        &["series", "clear-profile"],
-        &["movies", "clear-profile"],
-    ];
-    for command in commands {
-        let bazarr = MemoryBazarr::new();
-        let mut args = command.to_vec();
+    for mut args in destructive_leaves() {
         args.push("--help");
-        let run = bazarr.run("table", &args).await;
+        let run = MemoryBazarr::new().run("table", &args).await;
         assert!(
-            contains("Asks for confirmation before sending; `--yes` skips it.").eval(run.success())
+            contains("Asks for confirmation before sending; `--yes` skips it.").eval(run.success()),
+            "{args:?}"
         );
     }
 }

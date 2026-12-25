@@ -47,15 +47,16 @@ impl ConfirmDestructive {
 
 /// MCP-server-specific settings.
 #[derive(Debug, Clone, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub(crate) struct McpConfig {
     /// Expose and allow only tools advertised as read-only.
     pub read_only: bool,
     /// When destructive tools ask the client for confirmation.
     pub confirm_destructive: ConfirmDestructive,
-    /// Maximum size of a tool result: the whole result serialized as JSON, in
-    /// bytes. A larger result is replaced with a `response_too_large` tool
-    /// error. Defaults to 65536.
+    /// Maximum size of a read-only tool's result: the whole result serialized
+    /// as JSON, in bytes. A larger result is replaced with a
+    /// `response_too_large` tool error. A write's result is never replaced.
+    /// Defaults to 65536.
     pub max_response_bytes: usize,
 }
 
@@ -111,7 +112,8 @@ impl ServerConfig {
         overrides: ConfigOverrides,
         env: &impl Env,
     ) -> bazarr_core::Result<Self> {
-        let (core, McpConfigFile { mut mcp }) = Config::load_with_extension(overrides, env)?;
+        let (core, McpConfigFile { mut mcp }) =
+            Config::load_with_extension(overrides, env, &["mcp"])?;
         apply_mcp_env(&mut mcp, env).map_err(Error::Config)?;
         Ok(Self { core, mcp })
     }
@@ -124,7 +126,7 @@ fn apply_mcp_env(
     if let Some(read_only) = env_non_empty_bool(env, ENV_MCP_READ_ONLY)? {
         mcp.read_only = read_only;
     }
-    if let Some(value) = env_non_empty(env, ENV_MCP_CONFIRM_DESTRUCTIVE) {
+    if let Some(value) = env_non_empty(env, ENV_MCP_CONFIRM_DESTRUCTIVE)? {
         mcp.confirm_destructive = ConfirmDestructive::from_env(&value).ok_or(
             bazarr_core::error::ConfigError::InvalidEnv {
                 var: ENV_MCP_CONFIRM_DESTRUCTIVE,
@@ -145,6 +147,7 @@ mod tests {
     use super::*;
     use bazarr_core::env::MapEnv;
     use bazarr_core::{ExposeSecret, SecretString, error::ConfigError};
+    use std::assert_matches;
     use std::path::Path;
 
     fn at(path: &Path) -> ConfigOverrides {
@@ -155,8 +158,11 @@ mod tests {
     }
 
     /// Keeps the developer's own config file out of a test.
-    fn missing_config() -> ConfigOverrides {
-        at(Path::new("/nonexistent/bazarr/config.toml"))
+    fn empty_config() -> ConfigOverrides {
+        at(Path::new(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/it/empty.toml"
+        )))
     }
 
     /// Loads a configuration file holding `text` with no environment.
@@ -177,7 +183,7 @@ mod tests {
     fn api_key_override_wins_without_opening_the_env_key_file() {
         let overrides = ConfigOverrides {
             api_key: Some(SecretString::from("cli-key")),
-            ..missing_config()
+            ..empty_config()
         };
         let env = MapEnv::new().with("BAZARR_API_KEY_FILE", "/nonexistent");
         let config = ServerConfig::load_with_env(overrides, &env).unwrap();
@@ -222,7 +228,7 @@ mod tests {
                 load_text(&format!("[mcp]\nconfirm_destructive = \"{spelling}\"\n")).unwrap();
             assert_eq!(file.mcp.confirm_destructive, mode, "{spelling}");
             let env = MapEnv::new().with(ENV_MCP_CONFIRM_DESTRUCTIVE, spelling);
-            let config = ServerConfig::load_with_env(missing_config(), &env).unwrap();
+            let config = ServerConfig::load_with_env(empty_config(), &env).unwrap();
             assert_eq!(config.mcp.confirm_destructive, mode, "{spelling}");
         }
     }
@@ -234,14 +240,11 @@ mod tests {
             "[mcp]\nconfirm_destructive = false\n",
         ] {
             let error = load_text(text).unwrap_err();
-            assert!(
-                matches!(error, Error::Config(ConfigError::Toml { .. })),
-                "{text:?}: {error:?}"
-            );
+            assert_matches!(error, Error::Config(ConfigError::Toml { .. }), "{text:?}");
         }
         for value in ["true", "false", "1", "0"] {
             let env = MapEnv::new().with(ENV_MCP_CONFIRM_DESTRUCTIVE, value);
-            let error = ServerConfig::load_with_env(missing_config(), &env).unwrap_err();
+            let error = ServerConfig::load_with_env(empty_config(), &env).unwrap_err();
             assert_eq!(
                 invalid_env_var(&error),
                 ENV_MCP_CONFIRM_DESTRUCTIVE,
@@ -273,11 +276,23 @@ mod tests {
     }
 
     #[test]
-    fn missing_file_and_absent_mcp_section_preserve_defaults_and_env() {
+    fn a_misspelled_setting_is_an_error_with_its_position() {
+        let error = load_text("[mcp]\nread_onyl = true\n").unwrap_err();
+        assert!(
+            error.to_string().ends_with(
+                " at line 2, column 1: unknown key, expected one of `read_only`, \
+                 `confirm_destructive`, `max_response_bytes`"
+            ),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn an_empty_file_and_an_absent_mcp_section_preserve_defaults_and_env() {
         let dir = crate::test_support::TempDir::new();
         let written = dir.write("config.toml", "[log]\nlevel = \"warn\"\n");
-        let missing = written.with_file_name("missing.toml");
-        for path in [&written, &missing] {
+        let empty = dir.write("empty.toml", "");
+        for path in [&written, &empty] {
             let defaults = ServerConfig::load_with_env(at(path), &MapEnv::new()).unwrap();
             assert!(!defaults.mcp.read_only);
             assert_eq!(defaults.mcp.confirm_destructive, ConfirmDestructive::Auto);
@@ -328,7 +343,7 @@ mod tests {
             let path = dir.write("config.toml", &format!("[mcp]\nread_only = {file_value}"));
             let env = MapEnv::new().with(ENV_MCP_READ_ONLY, (!file_value).to_string());
             let config = ServerConfig::load_with_env(at(&path), &env).unwrap();
-            assert_eq!(config.mcp.read_only, !file_value);
+            assert_eq!(config.mcp.read_only, !file_value, "file: {file_value}");
         }
     }
 
@@ -341,11 +356,12 @@ mod tests {
             for value in values {
                 let env = MapEnv::new().with(ENV_MCP_READ_ONLY, value);
                 assert_eq!(
-                    ServerConfig::load_with_env(missing_config(), &env)
+                    ServerConfig::load_with_env(empty_config(), &env)
                         .unwrap()
                         .mcp
                         .read_only,
-                    expected
+                    expected,
+                    "{value:?}"
                 );
             }
         }
@@ -375,7 +391,7 @@ mod tests {
             (ENV_MCP_MAX_RESPONSE_BYTES, "18446744073709551616"),
         ] {
             let env = MapEnv::new().with(variable, raw);
-            let error = ServerConfig::load_with_env(missing_config(), &env).unwrap_err();
+            let error = ServerConfig::load_with_env(empty_config(), &env).unwrap_err();
             assert_eq!(invalid_env_var(&error), variable, "{raw}");
         }
     }
@@ -387,7 +403,7 @@ mod tests {
             "config.toml",
             "[mcp]\nconfirm_destructive = \"off\"\nmax_response_bytes = 2048",
         );
-        let missing = path.with_file_name("missing.toml");
+        let empty = dir.write("empty.toml", "");
         for env in [
             MapEnv::new(),
             MapEnv::new()
@@ -397,7 +413,7 @@ mod tests {
             let configured = ServerConfig::load_with_env(at(&path), &env).unwrap();
             assert_eq!(configured.mcp.confirm_destructive, ConfirmDestructive::Off);
             assert_eq!(configured.mcp.max_response_bytes, 2048);
-            let defaults = ServerConfig::load_with_env(at(&missing), &env).unwrap();
+            let defaults = ServerConfig::load_with_env(at(&empty), &env).unwrap();
             assert_eq!(defaults.mcp.confirm_destructive, ConfirmDestructive::Auto);
             assert_eq!(defaults.mcp.max_response_bytes, DEFAULT_MAX_RESPONSE_BYTES);
         }
@@ -406,14 +422,14 @@ mod tests {
     #[test]
     fn max_response_bytes_env_override_applies() {
         let env = MapEnv::new().with("BAZARR_MCP_MAX_RESPONSE_BYTES", "4096");
-        let config = ServerConfig::load_with_env(missing_config(), &env).unwrap();
+        let config = ServerConfig::load_with_env(empty_config(), &env).unwrap();
         assert_eq!(config.mcp.max_response_bytes, 4096);
     }
 
     #[test]
     fn confirm_destructive_env_off_disables_confirmation() {
         let env = MapEnv::default().with("BAZARR_MCP_CONFIRM_DESTRUCTIVE", " Off ");
-        let config = ServerConfig::load_with_env(missing_config(), &env)
+        let config = ServerConfig::load_with_env(empty_config(), &env)
             .expect("config loads with destructive confirmation disabled");
         assert_eq!(config.mcp.confirm_destructive, ConfirmDestructive::Off);
     }

@@ -1,137 +1,345 @@
 ---
 source: crates/bazarr-core/tests/it/goldens.rs
-expression: written
+expression: typed.first().unwrap()
 ---
 [
-  {
-    "content": "Line 1",
-    "end": {
-      "hours": 0,
-      "microseconds": 500000,
-      "minutes": 0,
-      "seconds": 2,
-      "total_seconds": 2
+    SubtitleCue {
+        index: Some(
+            1,
+        ),
+        content: Some(
+            "Line 1",
+        ),
+        proprietary: Some(
+            "",
+        ),
+        start: Some(
+            SubtitleTime {
+                hours: Some(
+                    0,
+                ),
+                minutes: Some(
+                    0,
+                ),
+                seconds: Some(
+                    1,
+                ),
+                total_seconds: Some(
+                    1,
+                ),
+                microseconds: Some(
+                    0,
+                ),
+            },
+        ),
+        end: Some(
+            SubtitleTime {
+                hours: Some(
+                    0,
+                ),
+                minutes: Some(
+                    0,
+                ),
+                seconds: Some(
+                    2,
+                ),
+                total_seconds: Some(
+                    2,
+                ),
+                microseconds: Some(
+                    500000,
+                ),
+            },
+        ),
     },
-    "index": 1,
-    "proprietary": "",
-    "start": {
-      "hours": 0,
-      "microseconds": 0,
-      "minutes": 0,
-      "seconds": 1,
-      "total_seconds": 1
-    }
-  },
-  {
-    "content": "Line 2",
-    "end": {
-      "hours": 0,
-      "microseconds": 500000,
-      "minutes": 0,
-      "seconds": 4,
-      "total_seconds": 4
+    SubtitleCue {
+        index: Some(
+            2,
+        ),
+        content: Some(
+            "Line 2",
+        ),
+        proprietary: Some(
+            "",
+        ),
+        start: Some(
+            SubtitleTime {
+                hours: Some(
+                    0,
+                ),
+                minutes: Some(
+                    0,
+                ),
+                seconds: Some(
+                    3,
+                ),
+                total_seconds: Some(
+                    3,
+                ),
+                microseconds: Some(
+                    0,
+                ),
+            },
+        ),
+        end: Some(
+            SubtitleTime {
+                hours: Some(
+                    0,
+                ),
+                minutes: Some(
+                    0,
+                ),
+                seconds: Some(
+                    4,
+                ),
+                total_seconds: Some(
+                    4,
+                ),
+                microseconds: Some(
+                    500000,
+                ),
+            },
+        ),
     },
-    "index": 2,
-    "proprietary": "",
-    "start": {
-      "hours": 0,
-      "microseconds": 0,
-      "minutes": 0,
-      "seconds": 3,
-      "total_seconds": 3
-    }
-  },
-  {
-    "content": "Line 3",
-    "end": {
-      "hours": 0,
-      "microseconds": 500000,
-      "minutes": 0,
-      "seconds": 6,
-      "total_seconds": 6
+    SubtitleCue {
+        index: Some(
+            3,
+        ),
+        content: Some(
+            "Line 3",
+        ),
+        proprietary: Some(
+            "",
+        ),
+        start: Some(
+            SubtitleTime {
+                hours: Some(
+                    0,
+                ),
+                minutes: Some(
+                    0,
+                ),
+                seconds: Some(
+                    5,
+                ),
+                total_seconds: Some(
+                    5,
+                ),
+                microseconds: Some(
+                    0,
+                ),
+            },
+        ),
+        end: Some(
+            SubtitleTime {
+                hours: Some(
+                    0,
+                ),
+                minutes: Some(
+                    0,
+                ),
+                seconds: Some(
+                    6,
+                ),
+                total_seconds: Some(
+                    6,
+                ),
+                microseconds: Some(
+                    500000,
+                ),
+            },
+        ),
     },
-    "index": 3,
-    "proprietary": "",
-    "start": {
-      "hours": 0,
-      "microseconds": 0,
-      "minutes": 0,
-      "seconds": 5,
-      "total_seconds": 5
-    }
-  },
-  {
-    "end": {
-      "hours": 0,
-      "microseconds": 500000,
-      "minutes": 0,
-      "seconds": 8,
-      "total_seconds": 8
+    SubtitleCue {
+        index: Some(
+            4,
+        ),
+        content: None,
+        proprietary: Some(
+            "",
+        ),
+        start: Some(
+            SubtitleTime {
+                hours: Some(
+                    0,
+                ),
+                minutes: Some(
+                    0,
+                ),
+                seconds: Some(
+                    7,
+                ),
+                total_seconds: Some(
+                    7,
+                ),
+                microseconds: Some(
+                    0,
+                ),
+            },
+        ),
+        end: Some(
+            SubtitleTime {
+                hours: Some(
+                    0,
+                ),
+                minutes: Some(
+                    0,
+                ),
+                seconds: Some(
+                    8,
+                ),
+                total_seconds: Some(
+                    8,
+                ),
+                microseconds: Some(
+                    500000,
+                ),
+            },
+        ),
     },
-    "index": 4,
-    "proprietary": "",
-    "start": {
-      "hours": 0,
-      "microseconds": 0,
-      "minutes": 0,
-      "seconds": 7,
-      "total_seconds": 7
-    }
-  },
-  {
-    "content": "Line 5",
-    "end": {
-      "hours": 0,
-      "microseconds": 500000,
-      "minutes": 0,
-      "seconds": 10,
-      "total_seconds": 10
+    SubtitleCue {
+        index: Some(
+            5,
+        ),
+        content: Some(
+            "Line 5",
+        ),
+        proprietary: Some(
+            "",
+        ),
+        start: Some(
+            SubtitleTime {
+                hours: Some(
+                    0,
+                ),
+                minutes: Some(
+                    0,
+                ),
+                seconds: Some(
+                    9,
+                ),
+                total_seconds: Some(
+                    9,
+                ),
+                microseconds: Some(
+                    0,
+                ),
+            },
+        ),
+        end: Some(
+            SubtitleTime {
+                hours: Some(
+                    0,
+                ),
+                minutes: Some(
+                    0,
+                ),
+                seconds: Some(
+                    10,
+                ),
+                total_seconds: Some(
+                    10,
+                ),
+                microseconds: Some(
+                    500000,
+                ),
+            },
+        ),
     },
-    "index": 5,
-    "proprietary": "",
-    "start": {
-      "hours": 0,
-      "microseconds": 0,
-      "minutes": 0,
-      "seconds": 9,
-      "total_seconds": 9
-    }
-  },
-  {
-    "content": "Line 6\nwith a second line",
-    "end": {
-      "hours": 0,
-      "microseconds": 500000,
-      "minutes": 0,
-      "seconds": 12,
-      "total_seconds": 12
+    SubtitleCue {
+        index: Some(
+            6,
+        ),
+        content: Some(
+            "Line 6\nwith a second line",
+        ),
+        proprietary: None,
+        start: Some(
+            SubtitleTime {
+                hours: Some(
+                    0,
+                ),
+                minutes: Some(
+                    0,
+                ),
+                seconds: Some(
+                    11,
+                ),
+                total_seconds: Some(
+                    11,
+                ),
+                microseconds: Some(
+                    0,
+                ),
+            },
+        ),
+        end: Some(
+            SubtitleTime {
+                hours: Some(
+                    0,
+                ),
+                minutes: Some(
+                    0,
+                ),
+                seconds: Some(
+                    12,
+                ),
+                total_seconds: Some(
+                    12,
+                ),
+                microseconds: Some(
+                    500000,
+                ),
+            },
+        ),
     },
-    "index": 6,
-    "start": {
-      "hours": 0,
-      "microseconds": 0,
-      "minutes": 0,
-      "seconds": 11,
-      "total_seconds": 11
-    }
-  },
-  {
-    "content": "Line 7",
-    "end": {
-      "hours": 0,
-      "microseconds": 500000,
-      "minutes": 0,
-      "seconds": 14,
-      "total_seconds": 14
+    SubtitleCue {
+        index: Some(
+            7,
+        ),
+        content: Some(
+            "Line 7",
+        ),
+        proprietary: Some(
+            "",
+        ),
+        start: Some(
+            SubtitleTime {
+                hours: Some(
+                    0,
+                ),
+                minutes: Some(
+                    0,
+                ),
+                seconds: Some(
+                    13,
+                ),
+                total_seconds: Some(
+                    13,
+                ),
+                microseconds: Some(
+                    0,
+                ),
+            },
+        ),
+        end: Some(
+            SubtitleTime {
+                hours: Some(
+                    0,
+                ),
+                minutes: Some(
+                    0,
+                ),
+                seconds: Some(
+                    14,
+                ),
+                total_seconds: Some(
+                    14,
+                ),
+                microseconds: Some(
+                    500000,
+                ),
+            },
+        ),
     },
-    "index": 7,
-    "proprietary": "",
-    "start": {
-      "hours": 0,
-      "microseconds": 0,
-      "minutes": 0,
-      "seconds": 13,
-      "total_seconds": 13
-    }
-  }
 ]

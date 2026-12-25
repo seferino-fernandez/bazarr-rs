@@ -5,8 +5,12 @@ expression: "capture(&name, &run)"
 {
   "data": [
     {
-      "episode_number": "1x02",
+      "sonarrSeriesId": 1,
+      "sonarrEpisodeId": 10,
+      "seriesTitle": "Breaking Bad",
       "episodeTitle": "Cat's in the Bag...",
+      "episode_number": "1x02",
+      "seriesType": "standard",
       "missing_subtitles": [
         {
           "name": "French",
@@ -16,10 +20,6 @@ expression: "capture(&name, &run)"
           "hi": false
         }
       ],
-      "seriesTitle": "Breaking Bad",
-      "seriesType": "standard",
-      "sonarrEpisodeId": 10,
-      "sonarrSeriesId": 1,
       "tags": []
     }
   ],

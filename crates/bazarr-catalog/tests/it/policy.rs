@@ -7,7 +7,7 @@ use bazarr_catalog::{Operation, Policy};
 
 use bazarr_catalog::Spec;
 
-use crate::common::names;
+use crate::common::{names, specs};
 
 /// One row: the operation's name, its expected preset and queued flag, and
 /// its spec.
@@ -27,7 +27,7 @@ fn policy_table() -> Vec<Row> {
         row::<system::ListSystemReleases>(Policy::READ, false),
         row::<system::GetSystemBadges>(Policy::READ, false),
         row::<system::ListSystemTasks>(Policy::READ, false),
-        row::<system::RunSystemTask>(Policy::CLOSED_UPDATE, false),
+        row::<system::RunSystemTask>(Policy::DESTRUCTIVE_EXTERNAL_ACTION, true),
         row::<system::ListSystemLogs>(Policy::READ, false),
         row::<system::ClearSystemLogs>(Policy::DELETE, false),
         row::<system::ListSystemJobs>(Policy::READ, false),
@@ -40,13 +40,13 @@ fn policy_table() -> Vec<Row> {
         row::<system::ListSystemAnnouncements>(Policy::READ, false),
         row::<system::DismissSystemAnnouncement>(Policy::CLOSED_UPDATE, false),
         row::<system::TestSystemWebhook>(Policy::EXTERNAL_ACTION, false),
-        row::<system::BrowseSystemFilesystem>(Policy::READ, false),
+        row::<system::BrowseSystemFilesystem>(Policy::SEARCH, false),
         row::<library::ScanDisk>(Policy::CLOSED_UPDATE, false),
-        row::<library::SearchMissing>(Policy::EXTERNAL_ACTION, false),
-        row::<library::SyncMetadata>(Policy::CLOSED_UPDATE, false),
-        row::<library::SearchWanted>(Policy::EXTERNAL_ACTION, false),
+        row::<library::SearchMissing>(Policy::EXTERNAL_ACTION, true),
+        row::<library::SyncMetadata>(Policy::EXTERNAL_ACTION, false),
+        row::<library::SearchWanted>(Policy::EXTERNAL_ACTION, true),
         row::<blacklist::ListBlacklist>(Policy::READ, false),
-        row::<blacklist::AddBlacklist>(Policy::DELETE, false),
+        row::<blacklist::AddBlacklist>(Policy::DESTRUCTIVE_EXTERNAL_ACTION, false),
         row::<blacklist::DeleteBlacklist>(Policy::DELETE, false),
         row::<history::ListHistory>(Policy::READ, false),
         row::<history::GetHistoryStats>(Policy::READ, false),
@@ -59,19 +59,19 @@ fn policy_table() -> Vec<Row> {
         row::<library::SetProfile>(Policy::CLOSED_UPDATE, false),
         row::<library::ClearProfile>(Policy::DESTRUCTIVE_UPDATE, false),
         row::<providers::SearchSubtitles>(Policy::SEARCH, false),
-        row::<providers::GrabSubtitles>(Policy::EXTERNAL_ACTION, false),
+        row::<providers::GrabSubtitles>(Policy::EXTERNAL_ACTION, true),
         row::<providers::ListProviders>(Policy::READ, false),
         row::<providers::ResetProviders>(Policy::CLOSED_UPDATE, false),
         row::<subtitles::SyncSubtitles>(Policy::DESTRUCTIVE_EXTERNAL_ACTION, true),
         row::<subtitles::TranslateSubtitles>(Policy::EXTERNAL_ACTION, true),
         row::<subtitles::ExtractSubtitles>(Policy::EXTERNAL_ACTION, true),
-        row::<subtitles::ApplySubtitlesMod>(Policy::DESTRUCTIVE_UPDATE, false),
+        row::<subtitles::ApplySubtitlesMod>(Policy::DESTRUCTIVE_EDIT, false),
         row::<subtitles::ListMediaTracks>(Policy::READ, false),
         row::<subtitles::GuessSubtitlesInfo>(Policy::READ, false),
         row::<subtitles::ListSubtitlesCues>(Policy::READ, false),
-        row::<subtitles::DownloadSubtitles>(Policy::EXTERNAL_ACTION, false),
+        row::<subtitles::DownloadSubtitles>(Policy::EXTERNAL_ACTION, true),
         row::<subtitles::DeleteSubtitles>(Policy::DELETE, false),
-        row::<subtitles::UploadSubtitles>(Policy::CLOSED_UPDATE, false),
+        row::<subtitles::UploadSubtitles>(Policy::EXTERNAL_ACTION, true),
         row::<library::ListWanted>(Policy::READ, false),
     ]
 }
@@ -96,13 +96,14 @@ fn the_policy_table_covers_every_operation() {
 }
 
 #[test]
-fn the_destructive_operations_are_the_ten_that_remove_or_rewrite_data() {
+fn the_destructive_operations_are_the_eleven_meant_to_remove_or_rewrite_data() {
     let destructive: BTreeSet<&str> = policy_table()
         .into_iter()
         .filter(|(_, _, spec)| spec.policy.destructive == Some(true))
         .map(|(name, ..)| name)
         .collect();
     let expected = BTreeSet::from([
+        system::RunSystemTask::SPEC.name,
         system::ClearSystemLogs::SPEC.name,
         system::EmptySystemJobQueue::SPEC.name,
         system::DeleteSystemJob::SPEC.name,
@@ -114,12 +115,46 @@ fn the_destructive_operations_are_the_ten_that_remove_or_rewrite_data() {
         subtitles::ApplySubtitlesMod::SPEC.name,
         subtitles::DeleteSubtitles::SPEC.name,
     ]);
-    assert_eq!(expected.len(), 10);
+    assert_eq!(expected.len(), 11);
     assert_eq!(destructive, expected);
 }
 
 #[test]
-fn the_queued_operations_are_sync_translate_extract_and_backup_create() {
+fn a_destructive_operation_and_no_other_states_its_consequence() {
+    for spec in specs() {
+        assert_eq!(
+            spec.consequence.is_some(),
+            spec.policy.is_destructive(),
+            "{}",
+            spec.name
+        );
+    }
+}
+
+#[test]
+fn only_what_bazarr_cannot_restore_is_said_to_be_final() {
+    let is_final: BTreeSet<&str> = specs()
+        .iter()
+        .filter(|spec| {
+            spec.consequence
+                .is_some_and(|text| text.contains("cannot be"))
+        })
+        .map(|spec| spec.name)
+        .collect();
+    assert_eq!(
+        is_final,
+        BTreeSet::from([
+            blacklist::AddBlacklist::SPEC.name,
+            subtitles::SyncSubtitles::SPEC.name,
+            subtitles::ApplySubtitlesMod::SPEC.name,
+            subtitles::DeleteSubtitles::SPEC.name,
+            system::DeleteSystemBackup::SPEC.name,
+        ])
+    );
+}
+
+#[test]
+fn the_queued_operations_are_the_ones_bazarr_answers_before_doing() {
     let queued: BTreeSet<&str> = policy_table()
         .into_iter()
         .filter(|(_, _, spec)| spec.queued)
@@ -128,10 +163,16 @@ fn the_queued_operations_are_sync_translate_extract_and_backup_create() {
     assert_eq!(
         queued,
         BTreeSet::from([
+            library::SearchMissing::SPEC.name,
+            library::SearchWanted::SPEC.name,
+            providers::GrabSubtitles::SPEC.name,
+            subtitles::DownloadSubtitles::SPEC.name,
+            subtitles::UploadSubtitles::SPEC.name,
             subtitles::SyncSubtitles::SPEC.name,
             subtitles::TranslateSubtitles::SPEC.name,
             subtitles::ExtractSubtitles::SPEC.name,
             system::CreateSystemBackup::SPEC.name,
+            system::RunSystemTask::SPEC.name,
         ])
     );
 }
@@ -163,109 +204,12 @@ fn each_preset_sets_its_four_hints() {
         (false, Some(true), true, false)
     );
     assert_eq!(
+        hints(Policy::DESTRUCTIVE_EDIT),
+        (false, Some(true), false, false)
+    );
+    assert_eq!(
         hints(Policy::DESTRUCTIVE_EXTERNAL_ACTION),
         (false, Some(true), false, true)
     );
     assert_eq!(hints(Policy::DELETE), (false, Some(true), true, false));
-}
-
-/// Each operation that serves both media kinds, paired with the per-kind
-/// policy presets that must match. Operations share one entry only where their
-/// safety policy is identical across kinds.
-const MERGED_TWINS: [(&str, [(&str, Policy); 2]); 11] = [
-    (
-        "bazarr_scan_disk",
-        [
-            ("bazarr_scan_series_disk", Policy::CLOSED_UPDATE),
-            ("bazarr_scan_movie_disk", Policy::CLOSED_UPDATE),
-        ],
-    ),
-    (
-        "bazarr_search_missing",
-        [
-            ("bazarr_search_series_missing", Policy::EXTERNAL_ACTION),
-            ("bazarr_search_movie_missing", Policy::EXTERNAL_ACTION),
-        ],
-    ),
-    (
-        "bazarr_sync_metadata",
-        [
-            ("bazarr_sync_series", Policy::CLOSED_UPDATE),
-            ("bazarr_sync_movie", Policy::CLOSED_UPDATE),
-        ],
-    ),
-    (
-        "bazarr_search_wanted",
-        [
-            ("bazarr_search_series_wanted", Policy::EXTERNAL_ACTION),
-            ("bazarr_search_movies_wanted", Policy::EXTERNAL_ACTION),
-        ],
-    ),
-    (
-        "bazarr_set_profile",
-        [
-            ("bazarr_set_series_profile", Policy::CLOSED_UPDATE),
-            ("bazarr_set_movie_profile", Policy::CLOSED_UPDATE),
-        ],
-    ),
-    (
-        "bazarr_clear_profile",
-        [
-            ("bazarr_clear_series_profile", Policy::DESTRUCTIVE_UPDATE),
-            ("bazarr_clear_movie_profile", Policy::DESTRUCTIVE_UPDATE),
-        ],
-    ),
-    (
-        "bazarr_list_tags",
-        [
-            ("bazarr_list_series_tags", Policy::READ),
-            ("bazarr_list_movie_tags", Policy::READ),
-        ],
-    ),
-    (
-        "bazarr_list_library",
-        [
-            ("bazarr_list_series", Policy::READ),
-            ("bazarr_list_movies", Policy::READ),
-        ],
-    ),
-    (
-        "bazarr_list_blacklist",
-        [
-            ("bazarr_list_episode_blacklist", Policy::READ),
-            ("bazarr_list_movie_blacklist", Policy::READ),
-        ],
-    ),
-    (
-        "bazarr_list_history",
-        [
-            ("bazarr_list_episode_history", Policy::READ),
-            ("bazarr_list_movie_history", Policy::READ),
-        ],
-    ),
-    (
-        "bazarr_list_wanted",
-        [
-            ("bazarr_list_episodes_wanted", Policy::READ),
-            ("bazarr_list_movies_wanted", Policy::READ),
-        ],
-    ),
-];
-
-#[test]
-fn each_merged_operation_has_the_preset_both_of_its_twins_had() {
-    let table = policy_table();
-    for (merged, twins) in MERGED_TWINS {
-        let (_, _, spec) = table
-            .iter()
-            .find(|(name, ..)| *name == merged)
-            .unwrap_or_else(|| panic!("{merged} is in the catalogue"));
-        for (twin, preset) in twins {
-            assert_eq!(preset, spec.policy, "{twin} merged into {merged}");
-            assert!(
-                !names().contains(twin),
-                "{twin} is still an operation besides {merged}"
-            );
-        }
-    }
 }

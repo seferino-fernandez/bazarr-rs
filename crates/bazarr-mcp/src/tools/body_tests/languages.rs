@@ -307,26 +307,26 @@ async fn profile_tools_refuse_an_empty_id_list_before_any_request() {
         (
             "bazarr_set_profile",
             json!({"media_type": "series", "series_ids": [], "profile_id": 3}),
-            "series_ids must contain at least one id",
+            "invalid_arguments: series_ids must contain at least one id",
         ),
         (
             "bazarr_set_profile",
             json!({"media_type": "movie", "movie_ids": [], "profile_id": 3}),
-            "movie_ids must contain at least one id",
+            "invalid_arguments: movie_ids must contain at least one id",
         ),
         (
             "bazarr_clear_profile",
             json!({"media_type": "series", "series_ids": []}),
-            "series_ids must contain at least one id",
+            "invalid_arguments: series_ids must contain at least one id",
         ),
         (
             "bazarr_clear_profile",
             json!({"media_type": "movie", "movie_ids": []}),
-            "movie_ids must contain at least one id",
+            "invalid_arguments: movie_ids must contain at least one id",
         ),
     ] {
-        let result = harness.call(tool, arguments).await;
-        assert_eq!(result.error_text(), message, "{tool}");
+        let result = harness.call(tool, arguments.clone()).await;
+        assert_eq!(result.error_text(), message, "{tool} {arguments}");
     }
     harness.expect_no_requests();
 }
@@ -338,21 +338,21 @@ async fn profile_tools_refuse_the_other_kinds_ids_before_any_request() {
         (
             "bazarr_set_profile",
             json!({"media_type": "series", "series_ids": [1], "movie_ids": [4], "profile_id": 3}),
-            "invalid movie_ids: media_type series takes no movie_ids",
+            "invalid_arguments: invalid movie_ids: media_type series takes no movie_ids",
         ),
         (
             "bazarr_clear_profile",
             json!({"media_type": "movie", "series_ids": [1]}),
-            "invalid series_ids: media_type movie takes no series_ids",
+            "invalid_arguments: invalid series_ids: media_type movie takes no series_ids",
         ),
         (
             "bazarr_clear_profile",
             json!({"media_type": "movie"}),
-            "movie_ids must contain at least one id",
+            "invalid_arguments: movie_ids must contain at least one id",
         ),
     ] {
-        let result = harness.call(tool, arguments).await;
-        assert_eq!(result.error_text(), message, "{tool}");
+        let result = harness.call(tool, arguments.clone()).await;
+        assert_eq!(result.error_text(), message, "{tool} {arguments}");
     }
     harness.expect_no_requests();
 }

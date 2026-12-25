@@ -10,29 +10,32 @@ zero-sized type implementing `Operation`, whose `Spec` carries:
 
 - its MCP tool name (`bazarr_<verb>_<noun>`), sentence-case title, and help;
 - its safety `Policy`, one of the presets below;
-- whether Bazarr only queues a job for it (`queued`);
+- for a destructive operation, the `consequence` to state when asking for
+  confirmation;
+- whether Bazarr answers before it has done the work (`queued`);
 - its CLI face (`cli` feature): every leaf command path that runs it, and
   any top-level shortcut with its help;
 - its MCP face (`mcp` feature): the tool description.
 
 Each operation also implements `Run`: its `Params` (`NoArgs` when it takes
-none), its `Output` and an async `call` that runs it against a
-`BazarrClient`. A list returns a `Vec`, or a core `Page` when Bazarr pages
-it, and a write returns a `Receipt`.
+none), its `Output`, a `check` that refuses `Params` that do not fit together
+before anyone is asked to confirm them, and an async `call` that runs it
+against a `BazarrClient`. A list returns a `Vec`, or a core `Page` when Bazarr
+pages it, and a write returns a `Receipt`.
 
 `visit` walks every operation in one list, so tests and adapters can check
 both surfaces against the same set. With the `mcp` feature it also hands each
 operation to `Visitor::mcp` as an `McpOperation`: the tool's arguments (which
 reject unknown keys), how they become the `Params`, and the tool's result.
-Every list tool takes `page` and `page_size`, returns one `Items` page, and
-returns each record's `Compact` view unless the caller passes `verbose`.
+Every list tool except those for media tracks and subtitle cues takes `page` and
+`page_size` and returns one `Items` page. When its records have a `Compact` view,
+it returns that view unless the caller passes `verbose`.
 
 ## Policy presets
 
 The presets are the only source of the MCP tool hints (`readOnlyHint`,
-`destructiveHint`, `idempotentHint`, `openWorldHint`) and of the CLI's
-confirmation prompt, which asks before any operation whose `destructive` is
-`Some(true)`.
+`destructiveHint`, `idempotentHint`, `openWorldHint`) and of the confirmation
+both adapters ask for before any operation whose `destructive` is `Some(true)`.
 
 | Preset | read only | destructive | idempotent | open world |
 |---|---|---|---|---|
@@ -41,6 +44,7 @@ confirmation prompt, which asks before any operation whose `destructive` is
 | `CLOSED_UPDATE` | | | yes | |
 | `EXTERNAL_ACTION` | | | | yes |
 | `DESTRUCTIVE_UPDATE` | | yes | yes | |
+| `DESTRUCTIVE_EDIT` | | yes | | |
 | `DESTRUCTIVE_EXTERNAL_ACTION` | | yes | | yes |
 | `DELETE` | | yes | yes | |
 
@@ -48,8 +52,8 @@ confirmation prompt, which asks before any operation whose `destructive` is
 
 Every write returns a `Receipt` in both adapters:
 `{"operation": "set_profile", "seriesIds": [1, 2], "count": 2,
-"queued": false}`. `queued: true` means Bazarr only queued a job; each
-adapter points at its jobs list.
+"queued": false}`. `queued: true` means what was asked for has not
+happened yet; each adapter points at its jobs list.
 
 ## Features
 

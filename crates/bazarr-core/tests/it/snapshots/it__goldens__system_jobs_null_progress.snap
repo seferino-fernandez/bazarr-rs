@@ -1,13 +1,27 @@
 ---
 source: crates/bazarr-core/tests/it/goldens.rs
-expression: written
+expression: typed.first().unwrap()
 ---
 [
-  {
-    "is_progress": false,
-    "is_signalr": false,
-    "job_id": 1,
-    "job_name": "Update Movies",
-    "status": "pending"
-  }
+    SystemJob {
+        job_id: JobId(
+            1,
+        ),
+        job_name: Some(
+            "Update Movies",
+        ),
+        status: Some(
+            Pending,
+        ),
+        last_run_time: None,
+        is_progress: Some(
+            false,
+        ),
+        is_signalr: Some(
+            false,
+        ),
+        progress_value: None,
+        progress_max: None,
+        progress_message: None,
+    },
 ]

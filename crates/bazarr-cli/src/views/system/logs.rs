@@ -2,7 +2,7 @@
 
 use bazarr_catalog::NoArgs;
 use bazarr_catalog::ops::system::{self, ListLogsParams};
-use bazarr_core::models::{Page, SystemLogEntry};
+use bazarr_core::models::{AsSent, Page, SystemLogEntry};
 
 use crate::output::Outcome;
 use crate::output::{self, ListView};
@@ -10,15 +10,15 @@ use crate::views::{View, receipt_views};
 
 const LOG_HEADERS: [&str; 3] = ["Timestamp", "Type", "Message"];
 
-const LOG_VIEW: ListView<[SystemLogEntry], 3> = ListView {
+const LOG_VIEW: ListView<[AsSent<SystemLogEntry>], 3> = ListView {
     headers: LOG_HEADERS,
     rows: log_rows,
     empty: "No log entries.",
 };
 
 impl View for system::ListSystemLogs {
-    fn outcome(output: Page<SystemLogEntry>, _params: &ListLogsParams) -> Outcome {
-        Outcome::list(&LOG_VIEW, output.data, |items| items, None)
+    fn outcome(output: Page<AsSent<SystemLogEntry>>, _params: &ListLogsParams) -> Outcome {
+        Outcome::list(&LOG_VIEW, output.data, |items| items)
     }
 }
 
@@ -26,7 +26,7 @@ receipt_views!(system::ClearSystemLogs => |_params: &NoArgs| "clear the Bazarr l
 
 /// Table/CSV rows: timestamp, level, and message. The `exception` trace is
 /// elided from the table (kept scannable) and shown only in `--output json`.
-fn log_rows(entries: &[SystemLogEntry]) -> Vec<[String; 3]> {
+fn log_rows(entries: &[AsSent<SystemLogEntry>]) -> Vec<[String; 3]> {
     entries
         .iter()
         .map(|e| {
@@ -42,24 +42,25 @@ fn log_rows(entries: &[SystemLogEntry]) -> Vec<[String; 3]> {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use crate::test_support::sent;
 
-    fn log_entries() -> Vec<SystemLogEntry> {
-        vec![SystemLogEntry {
+    fn log_entries() -> Vec<AsSent<SystemLogEntry>> {
+        sent(&[SystemLogEntry {
             timestamp: Some("2026-07-12 10:00:00".to_string()),
             kind: Some("INFO".to_string()),
             message: Some(String::new()),
             exception: None,
-        }]
+        }])
     }
 
     #[test]
     fn log_rows_elide_exception() {
-        let entries = vec![SystemLogEntry {
+        let entries: Vec<AsSent<SystemLogEntry>> = sent(&[SystemLogEntry {
             timestamp: Some("2026-07-12 10:00:00".to_string()),
             kind: Some("ERROR".to_string()),
             message: Some("Boom".to_string()),
             exception: Some("Traceback".to_string()),
-        }];
+        }]);
         let rows = log_rows(&entries);
         assert_eq!(rows[0], ["2026-07-12 10:00:00", "ERROR", "Boom"]);
         assert_eq!(rows[0].len(), 3);
@@ -70,13 +71,13 @@ pub(crate) mod tests {
         use crate::output::{OutputFormat, emit};
         use crate::test_support::plain;
 
-        let entries = vec![SystemLogEntry {
+        let entries: Vec<AsSent<SystemLogEntry>> = sent(&[SystemLogEntry {
             timestamp: Some("t".to_string()),
             kind: Some("ERROR".to_string()),
             message: Some("Secret: /media/tv/Secret/Season 01".to_string()),
             exception: Some("password: swordfish".to_string()),
-        }];
-        let outcome = Outcome::list(&LOG_VIEW, entries, |items| items, None);
+        }]);
+        let outcome = Outcome::list(&LOG_VIEW, entries, |items| items);
         let render = |format| {
             let mut out = Vec::new();
             emit(&outcome, plain(format), &mut out).unwrap();

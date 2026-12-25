@@ -1,29 +1,69 @@
 ---
 source: crates/bazarr-core/tests/it/goldens.rs
-expression: written
+expression: typed.first().unwrap()
 ---
-{
-  "data": [
-    {
-      "audio_language": [
-        {
-          "code2": "en",
-          "code3": "eng",
-          "name": "English"
-        }
-      ],
-      "episodeFileCount": 62,
-      "episodeMissingCount": 3,
-      "monitored": true,
-      "profileId": 4,
-      "sonarrSeriesId": 1,
-      "tags": [
-        "favorite"
-      ],
-      "title": "Breaking Bad",
-      "tvdbId": 81189,
-      "year": "2008"
-    }
-  ],
-  "total": 137
+Page {
+    data: [
+        Series {
+            alternative_titles: None,
+            audio_language: Some(
+                [
+                    AudioLanguage {
+                        name: Some(
+                            "English",
+                        ),
+                        code2: Some(
+                            "en",
+                        ),
+                        code3: Some(
+                            "eng",
+                        ),
+                    },
+                ],
+            ),
+            created_at_timestamp: Some(
+                "2026-01-02 03:04:05.678901",
+            ),
+            ended: None,
+            episode_file_count: Some(
+                62,
+            ),
+            episode_missing_count: Some(
+                3,
+            ),
+            fanart: None,
+            poster: None,
+            overview: None,
+            path: None,
+            imdb_id: None,
+            last_aired: None,
+            monitored: Some(
+                true,
+            ),
+            profile_id: Some(
+                ProfileId(
+                    4,
+                ),
+            ),
+            series_type: None,
+            sonarr_series_id: SeriesId(
+                1,
+            ),
+            tags: Some(
+                [
+                    "favorite",
+                ],
+            ),
+            title: Some(
+                "Breaking Bad",
+            ),
+            tvdb_id: Some(
+                81189,
+            ),
+            year: Some(
+                "2008",
+            ),
+        },
+    ],
+    total: 137,
 }

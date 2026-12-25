@@ -7,9 +7,9 @@
 
 use bazarr_core::BazarrClient;
 use bazarr_core::models::{
-    Episode, EpisodeId, EpisodeSelector, LanguageProfile, LibraryKind, LibraryQuery, LibraryRef,
-    LibrarySearchResult, LibrarySort, MediaKind, Movie, MovieId, MovieSort, Page, Paging,
-    ProfileFilter, ProfileId, Series, SeriesId, SeriesSort, SortOrder, TargetedAction,
+    AsSent, Episode, EpisodeId, EpisodeSelector, LanguageProfile, LibraryKind, LibraryQuery,
+    LibraryRef, LibrarySearchResult, LibrarySort, MediaKind, Movie, MovieId, MovieSort, Page,
+    Paging, ProfileFilter, ProfileId, Series, SeriesId, SeriesSort, SortOrder, Tag, TargetedAction,
     WantedEpisode, WantedMovie,
 };
 use serde::{Deserialize, Serialize};
@@ -19,8 +19,8 @@ use super::kind;
 use super::macros::action_args;
 #[cfg(feature = "cli")]
 use crate::cli::{
-    CliArgs, KindLeaf, LeafHelp, LeafKind, LibraryListArgs, LibraryListKind, MovieKind,
-    MovieTarget, PagingArgs, SeriesKind, SeriesTarget,
+    CliArgs, IdFilterPagingArgs, KindLeaf, LeafHelp, LeafKind, LibraryListArgs, LibraryListKind,
+    MovieKind, MovieTarget, SeriesKind, SeriesTarget, rejected,
 };
 use crate::macros::operation;
 use crate::{Failure, NoArgs, Receipt, ReceiptIds, Result, Run};
@@ -117,6 +117,10 @@ impl Run for ScanDisk {
     type Params = LibraryActionParams;
     type Output = Receipt;
 
+    fn check(params: &LibraryActionParams) -> Result<()> {
+        params.target().map(drop)
+    }
+
     async fn call(client: &BazarrClient, params: LibraryActionParams) -> Result<Receipt> {
         library_action::<Self>(client, params, TargetedAction::ScanDisk).await
     }
@@ -128,15 +132,19 @@ operation! {
         title: "Search missing subtitles",
         about: "Search providers for a series' or movie's missing subtitles",
         policy: EXTERNAL_ACTION,
-        queued: false,
+        queued: true,
         cli: [["series", "search-missing"] => SeriesTarget, ["movies", "search-missing"] => MovieTarget],
-        mcp: "Search providers for a series' or movie's missing subtitles and download the best (Bazarr search-missing). Targets one Sonarr series (`series_id`) or Radarr movie (`movie_id`); reaches subtitle providers and can block while Bazarr searches.",
+        mcp: "Search providers for a series' or movie's missing subtitles and download the best (Bazarr search-missing). Targets one Sonarr series (`series_id`) or Radarr movie (`movie_id`). Bazarr queues the search as a job; success means it was queued, so check `bazarr_list_system_jobs` for the result.",
     }
 }
 
 impl Run for SearchMissing {
     type Params = LibraryActionParams;
     type Output = Receipt;
+
+    fn check(params: &LibraryActionParams) -> Result<()> {
+        params.target().map(drop)
+    }
 
     async fn call(client: &BazarrClient, params: LibraryActionParams) -> Result<Receipt> {
         library_action::<Self>(client, params, TargetedAction::SearchMissing).await
@@ -148,7 +156,7 @@ operation! {
         name: "bazarr_sync_metadata",
         title: "Sync metadata",
         about: "Re-sync a series' or movie's metadata from Sonarr or Radarr (not subtitle sync)",
-        policy: CLOSED_UPDATE,
+        policy: EXTERNAL_ACTION,
         queued: false,
         cli: [["series", "sync"] => SeriesTarget, ["movies", "sync"] => MovieTarget],
         mcp: "Re-sync a series' metadata from Sonarr or a movie's from Radarr (Bazarr sync). This refreshes the library record; it is NOT subtitle sync (see bazarr_sync_subtitles). Targets one Sonarr series (`series_id`) or Radarr movie (`movie_id`).",
@@ -159,6 +167,10 @@ impl Run for SyncMetadata {
     type Params = LibraryActionParams;
     type Output = Receipt;
 
+    fn check(params: &LibraryActionParams) -> Result<()> {
+        params.target().map(drop)
+    }
+
     async fn call(client: &BazarrClient, params: LibraryActionParams) -> Result<Receipt> {
         library_action::<Self>(client, params, TargetedAction::Sync).await
     }
@@ -167,13 +179,15 @@ impl Run for SyncMetadata {
 #[cfg(feature = "cli")]
 action_args!(SeriesTarget, Series, series_id = series_id:
     ScanDisk => "Scan the series directory for subtitle files already on disk",
-    SearchMissing => "Search providers for this series' missing subtitles",
+    SearchMissing => "Search providers for this series' missing subtitles"
+        + "Bazarr queues the search as a job; check `bazarr system jobs list` for the result.",
     SyncMetadata => "Re-sync this series' metadata from Sonarr (not subtitle sync)",
 );
 #[cfg(feature = "cli")]
 action_args!(MovieTarget, Movie, movie_id = movie_id:
     ScanDisk => "Scan the movie directory for subtitle files already on disk",
-    SearchMissing => "Search providers for this movie's missing subtitles",
+    SearchMissing => "Search providers for this movie's missing subtitles"
+        + "Bazarr queues the search as a job; check `bazarr system jobs list` for the result.",
     SyncMetadata => "Re-sync this movie's metadata from Radarr (not subtitle sync)",
 );
 
@@ -184,11 +198,11 @@ operation! {
         about: "Search providers for every wanted subtitle across the whole library",
         long_about: "Search providers for every wanted subtitle across the whole library.
 
-Library-wide: takes no id.",
+Library-wide: takes no id. Bazarr queues the search as a job; check `bazarr system jobs list` for the result.",
         policy: EXTERNAL_ACTION,
-        queued: false,
+        queued: true,
         cli: [["series", "search-wanted"] => KindLeaf<SeriesKind, NoArgs>, ["movies", "search-wanted"] => KindLeaf<MovieKind, NoArgs>],
-        mcp: "Search providers for EVERY episode (`media_type` series) or movie (`media_type` movie) missing subtitles across the whole library (Bazarr search-wanted). Library-wide; takes no id, reaches subtitle providers and can block.",
+        mcp: "Search providers for EVERY episode (`media_type` series) or movie (`media_type` movie) missing subtitles across the whole library (Bazarr search-wanted). Library-wide; takes no id. Bazarr queues the search as a job; success means it was queued, so check `bazarr_list_system_jobs` for the result.",
     }
 }
 
@@ -211,6 +225,16 @@ impl<K: LeafKind<LibraryKind> + Send + 'static> CliArgs<SearchWanted> for KindLe
     }
 }
 
+/// The ids a list is filtered to, none without a filter. An empty filter is
+/// refused, because it would count as no filter at all.
+fn id_filter<I>(field: &str, ids: Option<Vec<I>>) -> Result<Vec<I>> {
+    let Some(ids) = ids else {
+        return Ok(Vec::new());
+    };
+    require_ids(field, &ids)?;
+    Ok(ids)
+}
+
 operation! {
     ListLibrary {
         name: "bazarr_list_library",
@@ -225,10 +249,15 @@ operation! {
 }
 
 /// A library sort column. Columns of both kinds are accepted here and
-/// checked against the `media_type` when the list runs.
+/// checked against the `media_type` before the list runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[cfg_attr(feature = "mcp", derive(schemars::JsonSchema))]
-#[serde(untagged)]
+#[serde(
+    untagged,
+    expecting = "expected a series column (title, year, episodeFileCount, episodeMissingCount, \
+                 profileId, createdAtTimestamp) or a movie column (title, year, profileId, \
+                 audio_language, createdAtTimestamp)"
+)]
 pub enum LibrarySortColumn {
     /// A series column.
     Series(SeriesSort),
@@ -292,7 +321,38 @@ pub struct ListLibraryParams {
     pub tags: Vec<String>,
 }
 
+/// The library query of one media type.
+enum KindQuery {
+    Series(LibraryQuery<SeriesSort>),
+    Movies(LibraryQuery<MovieSort>),
+}
+
 impl ListLibraryParams {
+    /// The query of `media_type`, refusing the other kind's ids and sort
+    /// columns, an empty id list and two profile filters.
+    fn into_query(mut self) -> Result<KindQuery> {
+        let media_type = self.media_type;
+        let sort_by = self.sort_by.take();
+        match media_type {
+            LibraryKind::Series => {
+                kind::refuses(media_type, "movie_ids", self.movie_ids.is_some())?;
+                let sort_by = sort_by
+                    .map(|column| column.to_sort(media_type))
+                    .transpose()?;
+                let ids = id_filter("series_ids", self.series_ids.take())?;
+                self.query(ids, sort_by).map(KindQuery::Series)
+            }
+            LibraryKind::Movie => {
+                kind::refuses(media_type, "series_ids", self.series_ids.is_some())?;
+                let sort_by = sort_by
+                    .map(|column| column.to_sort(media_type))
+                    .transpose()?;
+                let ids = id_filter("movie_ids", self.movie_ids.take())?;
+                self.query(ids, sort_by).map(KindQuery::Movies)
+            }
+        }
+    }
+
     /// The query of sort type `S`, given the ids and sort already checked
     /// against the media type.
     fn query<S: LibrarySort>(self, ids: Vec<S::Id>, sort_by: Option<S>) -> Result<LibraryQuery<S>> {
@@ -318,13 +378,13 @@ pub enum LibraryPage {
     Series {
         /// The page.
         #[serde(flatten)]
-        page: Page<Series>,
+        page: Page<AsSent<Series>>,
     },
     /// A page of movies.
     Movie {
         /// The page.
         #[serde(flatten)]
-        page: Page<Movie>,
+        page: Page<AsSent<Movie>>,
     },
 }
 
@@ -332,33 +392,19 @@ impl Run for ListLibrary {
     type Params = ListLibraryParams;
     type Output = LibraryPage;
 
-    async fn call(client: &BazarrClient, mut params: ListLibraryParams) -> Result<LibraryPage> {
-        let media_type = params.media_type;
-        let sort_by = params.sort_by.take();
-        match media_type {
-            LibraryKind::Series => {
-                kind::refuses(media_type, "movie_ids", params.movie_ids.is_some())?;
-                let sort_by = sort_by
-                    .map(|column| column.to_sort(media_type))
-                    .transpose()?;
-                let ids = params.series_ids.take().unwrap_or_default();
-                let query = params.query::<SeriesSort>(ids, sort_by)?;
-                Ok(LibraryPage::Series {
-                    page: client.series().list(&query).await?,
-                })
-            }
-            LibraryKind::Movie => {
-                kind::refuses(media_type, "series_ids", params.series_ids.is_some())?;
-                let sort_by = sort_by
-                    .map(|column| column.to_sort(media_type))
-                    .transpose()?;
-                let ids = params.movie_ids.take().unwrap_or_default();
-                let query = params.query::<MovieSort>(ids, sort_by)?;
-                Ok(LibraryPage::Movie {
-                    page: client.movies().list(&query).await?,
-                })
-            }
-        }
+    fn check(params: &ListLibraryParams) -> Result<()> {
+        params.clone().into_query().map(drop)
+    }
+
+    async fn call(client: &BazarrClient, params: ListLibraryParams) -> Result<LibraryPage> {
+        Ok(match params.into_query()? {
+            KindQuery::Series(query) => LibraryPage::Series {
+                page: client.series().list(&query).await?,
+            },
+            KindQuery::Movies(query) => LibraryPage::Movie {
+                page: client.movies().list(&query).await?,
+            },
+        })
     }
 }
 
@@ -383,7 +429,8 @@ where
     fn params(self) -> Result<ListLibraryParams> {
         let query = LibraryQuery::from(self);
         let (profile_id, no_profile) = profile_parts(query.profile);
-        let (series_ids, movie_ids) = S::split_ids(query.ids);
+        let ids = (!query.ids.is_empty()).then_some(query.ids);
+        let (series_ids, movie_ids) = S::split_ids(ids);
         Ok(ListLibraryParams {
             media_type: S::KIND,
             paging: query.paging,
@@ -415,35 +462,32 @@ operation! {
     ListEpisodes {
         name: "bazarr_list_episodes",
         title: "List episodes",
-        about: "List episodes for one or more series and/or specific episodes",
-        long_about: "List episodes for one or more series and/or specific episodes.\n\nAt least one `--series-id` or `--episode-id` is required; Bazarr rejects an unfiltered query.",
+        about: "List the episodes of one or more series, or specific episodes",
+        long_about: "List the episodes of one or more series, or specific episodes.\n\nPass either `--series-id` or `--episode-id`, not both; each can be repeated.",
         policy: READ,
         queued: false,
         cli: [["episodes", "list"] => ListEpisodesArgs],
         examples: ["bazarr episodes list --series-id 12", "bazarr episodes list --series-id 12 --series-id 13", "bazarr -o csv episodes list --episode-id 345"],
-        mcp: "List episodes for the given Sonarr series and/or episode ids (at least one id is required)",
+        mcp: "List the episodes of the given Sonarr series, or the given episodes. Pass either `series_ids` or `episode_ids`, not both.",
     }
 }
 
 /// Parameters for `bazarr_list_episodes`.
-///
-/// At least one of `series_ids` / `episode_ids` must be non-empty; Bazarr
-/// returns 404 for an unfiltered query.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ListEpisodesParams {
-    /// Sonarr series ids to list episodes for.
-    pub series_ids: Vec<SeriesId>,
-    /// Specific Sonarr episode ids.
-    pub episode_ids: Vec<EpisodeId>,
+    /// The series or episodes to list.
+    pub selector: EpisodeSelector,
 }
 
 impl Run for ListEpisodes {
     type Params = ListEpisodesParams;
-    type Output = Vec<Episode>;
+    type Output = Vec<AsSent<Episode>>;
 
-    async fn call(client: &BazarrClient, params: ListEpisodesParams) -> Result<Vec<Episode>> {
-        let selector = EpisodeSelector::new(params.series_ids, params.episode_ids)?;
-        Ok(client.episodes().list(&selector).await?)
+    async fn call(
+        client: &BazarrClient,
+        params: ListEpisodesParams,
+    ) -> Result<Vec<AsSent<Episode>>> {
+        Ok(client.episodes().list(&params.selector).await?)
     }
 }
 
@@ -453,7 +497,6 @@ impl Run for ListEpisodes {
 #[command(group(
     clap::ArgGroup::new("episode_filter")
         .required(true)
-        .multiple(true)
         .args(["series_id", "episode_id"])
 ))]
 pub struct ListEpisodesArgs {
@@ -468,10 +511,9 @@ pub struct ListEpisodesArgs {
 #[cfg(feature = "cli")]
 impl CliArgs<ListEpisodes> for ListEpisodesArgs {
     fn params(self) -> Result<ListEpisodesParams> {
-        Ok(ListEpisodesParams {
-            series_ids: self.series_id,
-            episode_ids: self.episode_id,
-        })
+        let selector = EpisodeSelector::from_parts(self.series_id, self.episode_id)
+            .map_err(|error| rejected(&error))?;
+        Ok(ListEpisodesParams { selector })
     }
 }
 
@@ -489,9 +531,9 @@ operation! {
 
 impl Run for ListTags {
     type Params = LibraryKindParams;
-    type Output = Vec<String>;
+    type Output = Vec<AsSent<Tag>>;
 
-    async fn call(client: &BazarrClient, params: LibraryKindParams) -> Result<Vec<String>> {
+    async fn call(client: &BazarrClient, params: LibraryKindParams) -> Result<Vec<AsSent<Tag>>> {
         Ok(client.library().tags(params.media_type).await?)
     }
 }
@@ -535,12 +577,12 @@ pub struct SearchLibraryParams {
 
 impl Run for SearchLibrary {
     type Params = SearchLibraryParams;
-    type Output = Vec<LibrarySearchResult>;
+    type Output = Vec<AsSent<LibrarySearchResult>>;
 
     async fn call(
         client: &BazarrClient,
         params: SearchLibraryParams,
-    ) -> Result<Vec<LibrarySearchResult>> {
+    ) -> Result<Vec<AsSent<LibrarySearchResult>>> {
         Ok(client.system().search(&params.query).await?)
     }
 }
@@ -575,9 +617,9 @@ operation! {
 
 impl Run for ListLanguageProfiles {
     type Params = NoArgs;
-    type Output = Vec<LanguageProfile>;
+    type Output = Vec<AsSent<LanguageProfile>>;
 
-    async fn call(client: &BazarrClient, _: NoArgs) -> Result<Vec<LanguageProfile>> {
+    async fn call(client: &BazarrClient, _: NoArgs) -> Result<Vec<AsSent<LanguageProfile>>> {
         Ok(client.languages().profiles().await?)
     }
 }
@@ -670,6 +712,11 @@ impl Run for SetProfile {
     type Params = SetProfileParams;
     type Output = Receipt;
 
+    fn check(params: &SetProfileParams) -> Result<()> {
+        let params = params.clone();
+        ProfileTargets::select(params.media_type, params.series_ids, params.movie_ids).map(drop)
+    }
+
     async fn call(client: &BazarrClient, params: SetProfileParams) -> Result<Receipt> {
         let targets =
             ProfileTargets::select(params.media_type, params.series_ids, params.movie_ids)?;
@@ -746,6 +793,7 @@ operation! {
         title: "Clear language profile",
         about: "Clear the language profile on one or more series or movies",
         policy: DESTRUCTIVE_UPDATE,
+        consequence: "Removes the language profile of these items, so Bazarr stops looking for their subtitles until a profile is assigned again.",
         queued: false,
         cli: [["series", "clear-profile"] => ClearSeriesProfileArgs, ["movies", "clear-profile"] => ClearMovieProfileArgs],
         mcp: "Clear the language profile from one or more series (`series_ids`) or movies (`movie_ids`). This REMOVES their profile, so Bazarr stops wanting subtitles for them until a profile is assigned again.",
@@ -774,6 +822,11 @@ pub struct ClearProfileParams {
 impl Run for ClearProfile {
     type Params = ClearProfileParams;
     type Output = Receipt;
+
+    fn check(params: &ClearProfileParams) -> Result<()> {
+        let params = params.clone();
+        ProfileTargets::select(params.media_type, params.series_ids, params.movie_ids).map(drop)
+    }
 
     async fn call(client: &BazarrClient, params: ClearProfileParams) -> Result<Receipt> {
         let targets =
@@ -862,13 +915,9 @@ pub struct ListWantedParams {
     pub media_type: MediaKind,
     /// The rows to return.
     pub paging: Paging,
-    /// Episodes only: filter to these Sonarr episode ids. When non-empty,
-    /// Bazarr ignores the paging and returns every matching wanted row, and
-    /// the page has no total.
+    /// Episodes only: filter to these Sonarr episode ids.
     pub episode_ids: Option<Vec<EpisodeId>>,
-    /// Movies only: filter to these Radarr movie ids. When non-empty, Bazarr
-    /// ignores the paging and returns every matching wanted row, and the page
-    /// has no total.
+    /// Movies only: filter to these Radarr movie ids.
     pub movie_ids: Option<Vec<MovieId>>,
 }
 
@@ -880,13 +929,13 @@ pub enum WantedPage {
     Episode {
         /// The page.
         #[serde(flatten)]
-        page: Page<WantedEpisode>,
+        page: Page<AsSent<WantedEpisode>>,
     },
     /// Wanted movies.
     Movie {
         /// The page.
         #[serde(flatten)]
-        page: Page<WantedMovie>,
+        page: Page<AsSent<WantedMovie>>,
     },
 }
 
@@ -894,25 +943,37 @@ impl Run for ListWanted {
     type Params = ListWantedParams;
     type Output = WantedPage;
 
-    async fn call(client: &BazarrClient, params: ListWantedParams) -> Result<WantedPage> {
+    fn check(params: &ListWantedParams) -> Result<()> {
         let media_type = params.media_type;
-        let paging = params.paging;
         match media_type {
             MediaKind::Episode => {
                 kind::refuses(media_type, "movie_ids", params.movie_ids.is_some())?;
-                let ids = params.episode_ids.unwrap_or_default();
-                Ok(WantedPage::Episode {
-                    page: client.wanted().episodes(paging, &ids).await?,
-                })
+                id_filter("episode_ids", params.episode_ids.clone()).map(drop)
             }
             MediaKind::Movie => {
                 kind::refuses(media_type, "episode_ids", params.episode_ids.is_some())?;
-                let ids = params.movie_ids.unwrap_or_default();
-                Ok(WantedPage::Movie {
-                    page: client.wanted().movies(paging, &ids).await?,
-                })
+                id_filter("movie_ids", params.movie_ids.clone()).map(drop)
             }
         }
+    }
+
+    async fn call(client: &BazarrClient, params: ListWantedParams) -> Result<WantedPage> {
+        Self::check(&params)?;
+        let paging = params.paging;
+        Ok(match params.media_type {
+            MediaKind::Episode => WantedPage::Episode {
+                page: client
+                    .wanted()
+                    .episodes(paging, &params.episode_ids.unwrap_or_default())
+                    .await?,
+            },
+            MediaKind::Movie => WantedPage::Movie {
+                page: client
+                    .wanted()
+                    .movies(paging, &params.movie_ids.unwrap_or_default())
+                    .await?,
+            },
+        })
     }
 }
 
@@ -930,11 +991,10 @@ fn list_wanted_help(items: &str) -> LeafHelp {
 #[derive(Debug, clap::Args)]
 pub struct EpisodesWantedArgs {
     #[command(flatten)]
-    paging: PagingArgs,
-    /// Filter to specific Sonarr episode ids (repeatable). Bazarr ignores
-    /// `--page` / `--page-size` when set and returns every match.
+    paging: IdFilterPagingArgs,
+    /// Filter to specific Sonarr episode ids (repeatable).
     #[arg(long = "episode-id")]
-    episode_id: Vec<EpisodeId>,
+    episode_id: Option<Vec<EpisodeId>>,
 }
 
 #[cfg(feature = "cli")]
@@ -946,8 +1006,8 @@ impl CliArgs<ListWanted> for EpisodesWantedArgs {
     fn params(self) -> Result<ListWantedParams> {
         Ok(ListWantedParams {
             media_type: MediaKind::Episode,
-            paging: self.paging.into(),
-            episode_ids: Some(self.episode_id),
+            paging: self.paging.paging(self.episode_id.is_some()),
+            episode_ids: self.episode_id,
             movie_ids: None,
         })
     }
@@ -958,11 +1018,10 @@ impl CliArgs<ListWanted> for EpisodesWantedArgs {
 #[derive(Debug, clap::Args)]
 pub struct MoviesWantedArgs {
     #[command(flatten)]
-    paging: PagingArgs,
-    /// Filter to specific Radarr movie ids (repeatable). Bazarr ignores
-    /// `--page` / `--page-size` when set and returns every match.
+    paging: IdFilterPagingArgs,
+    /// Filter to specific Radarr movie ids (repeatable).
     #[arg(long = "movie-id")]
-    movie_id: Vec<MovieId>,
+    movie_id: Option<Vec<MovieId>>,
 }
 
 #[cfg(feature = "cli")]
@@ -974,9 +1033,9 @@ impl CliArgs<ListWanted> for MoviesWantedArgs {
     fn params(self) -> Result<ListWantedParams> {
         Ok(ListWantedParams {
             media_type: MediaKind::Movie,
-            paging: self.paging.into(),
+            paging: self.paging.paging(self.movie_id.is_some()),
             episode_ids: None,
-            movie_ids: Some(self.movie_id),
+            movie_ids: self.movie_id,
         })
     }
 }
@@ -992,9 +1051,9 @@ pub use tool::{
 #[cfg(feature = "mcp")]
 mod tool {
     use bazarr_core::models::{
-        Episode, EpisodeId, LanguageProfile, LibraryKind, LibrarySearchResult, MediaKind, Movie,
-        MovieId, ProfileId, Series, SeriesId, SortOrder, SubtitleLanguage, WantedEpisode,
-        WantedMovie,
+        AsSent, Episode, EpisodeId, EpisodeSelector, LanguageProfile, LibraryKind,
+        LibrarySearchResult, MediaKind, Movie, MovieId, ProfileId, Series, SeriesId, SortOrder,
+        SubtitleLanguage, Tag, WantedEpisode, WantedMovie,
     };
     use schemars::JsonSchema;
     use serde::{Deserialize, Serialize};
@@ -1002,7 +1061,7 @@ mod tool {
     use super::{
         LibraryKindParams, LibraryPage, LibrarySortColumn, ListEpisodes, ListEpisodesParams,
         ListLanguageProfiles, ListLibrary, ListLibraryParams, ListTags, ListWanted,
-        ListWantedParams, SearchLibrary, SearchLibraryParams, WantedPage,
+        ListWantedParams, SearchLibrary, SearchLibraryParams, WantedPage, id_filter,
     };
     use crate::macros::sliced;
     use crate::mcp::{Compact, Items, McpOperation, PageNumber, PageSize, Record, Window};
@@ -1016,9 +1075,11 @@ mod tool {
         pub media_type: LibraryKind,
         /// Series only: filter to these Sonarr series ids.
         #[serde(default)]
+        #[schemars(length(min = 1))]
         pub series_ids: Option<Vec<SeriesId>>,
         /// Movies only: filter to these Radarr movie ids.
         #[serde(default)]
+        #[schemars(length(min = 1))]
         pub movie_ids: Option<Vec<MovieId>>,
         /// Sort by this column (Bazarr sorts by title when omitted). The
         /// episode-count columns are series only; `audio_language` is movies
@@ -1069,13 +1130,13 @@ mod tool {
         Series {
             /// The page.
             #[serde(flatten)]
-            page: Items<Record<Series>>,
+            page: Items<Record<AsSent<Series>>>,
         },
         /// A page of movies.
         Movie {
             /// The page.
             #[serde(flatten)]
-            page: Items<Record<Movie>>,
+            page: Items<Record<AsSent<Movie>>>,
         },
     }
 
@@ -1131,6 +1192,7 @@ mod tool {
         pub monitored: Option<bool>,
         /// Language profile id.
         #[serde(rename = "profileId")]
+        #[schemars(with = "Option<i64>")]
         pub profile_id: Option<ProfileId>,
         /// Episodes missing subtitles.
         #[serde(rename = "episodeMissingCount")]
@@ -1167,6 +1229,7 @@ mod tool {
         pub monitored: Option<bool>,
         /// Language profile id.
         #[serde(rename = "profileId")]
+        #[schemars(with = "Option<i64>")]
         pub profile_id: Option<ProfileId>,
         /// Subtitle languages the movie misses.
         pub missing_subtitles: Option<Vec<SubtitleLanguage>>,
@@ -1193,10 +1256,12 @@ mod tool {
     pub struct ListEpisodesToolArgs {
         /// Sonarr series ids to list episodes for.
         #[serde(default)]
-        pub series_ids: Vec<SeriesId>,
+        #[schemars(length(min = 1))]
+        pub series_ids: Option<Vec<SeriesId>>,
         /// Specific Sonarr episode ids.
         #[serde(default)]
-        pub episode_ids: Vec<EpisodeId>,
+        #[schemars(length(min = 1))]
+        pub episode_ids: Option<Vec<EpisodeId>>,
         /// One-based page number (default 1).
         #[serde(default)]
         pub page: Option<PageNumber>,
@@ -1211,18 +1276,21 @@ mod tool {
     impl McpOperation for ListEpisodes {
         type Args = ListEpisodesToolArgs;
         type Shape = (Window, bool);
-        type Result = Items<Record<Episode>>;
+        type Result = Items<Record<AsSent<Episode>>>;
 
         fn params(args: ListEpisodesToolArgs) -> Result<(ListEpisodesParams, (Window, bool))> {
             let window = Window::new(args.page, args.page_size);
-            let params = ListEpisodesParams {
-                series_ids: args.series_ids,
-                episode_ids: args.episode_ids,
-            };
-            Ok((params, (window, args.verbose)))
+            let selector = EpisodeSelector::from_parts(
+                id_filter("series_ids", args.series_ids)?,
+                id_filter("episode_ids", args.episode_ids)?,
+            )?;
+            Ok((ListEpisodesParams { selector }, (window, args.verbose)))
         }
 
-        fn result(episodes: Vec<Episode>, (window, verbose): (Window, bool)) -> Self::Result {
+        fn result(
+            episodes: Vec<AsSent<Episode>>,
+            (window, verbose): (Window, bool),
+        ) -> Self::Result {
             window.slice(episodes).records(verbose)
         }
     }
@@ -1236,6 +1304,7 @@ mod tool {
         pub sonarr_episode_id: EpisodeId,
         /// Sonarr series id.
         #[serde(rename = "sonarrSeriesId")]
+        #[schemars(with = "Option<i64>")]
         pub sonarr_series_id: Option<SeriesId>,
         /// Season number.
         pub season: Option<i32>,
@@ -1282,7 +1351,7 @@ mod tool {
     impl McpOperation for ListTags {
         type Args = ListTagsToolArgs;
         type Shape = Window;
-        type Result = Items<String>;
+        type Result = Items<AsSent<Tag>>;
 
         fn params(args: ListTagsToolArgs) -> Result<(LibraryKindParams, Window)> {
             let params = LibraryKindParams {
@@ -1291,7 +1360,7 @@ mod tool {
             Ok((params, Window::new(args.page, args.page_size)))
         }
 
-        fn result(tags: Vec<String>, window: Window) -> Items<String> {
+        fn result(tags: Vec<AsSent<Tag>>, window: Window) -> Items<AsSent<Tag>> {
             window.slice(tags)
         }
     }
@@ -1317,7 +1386,7 @@ mod tool {
     impl McpOperation for SearchLibrary {
         type Args = SearchLibraryToolArgs;
         type Shape = (Window, bool);
-        type Result = Items<Record<LibrarySearchResult>>;
+        type Result = Items<Record<AsSent<LibrarySearchResult>>>;
 
         fn params(args: SearchLibraryToolArgs) -> Result<(SearchLibraryParams, (Window, bool))> {
             let window = Window::new(args.page, args.page_size);
@@ -1326,7 +1395,7 @@ mod tool {
         }
 
         fn result(
-            results: Vec<LibrarySearchResult>,
+            results: Vec<AsSent<LibrarySearchResult>>,
             (window, verbose): (Window, bool),
         ) -> Self::Result {
             window.slice(results).records(verbose)
@@ -1343,9 +1412,11 @@ mod tool {
         pub year: Option<String>,
         /// Sonarr series id, for a series.
         #[serde(rename = "sonarrSeriesId")]
+        #[schemars(with = "Option<i64>")]
         pub sonarr_series_id: Option<SeriesId>,
         /// Radarr movie id, for a movie.
         #[serde(rename = "radarrId")]
+        #[schemars(with = "Option<i64>")]
         pub radarr_id: Option<MovieId>,
     }
 
@@ -1394,9 +1465,11 @@ mod tool {
         pub media_type: MediaKind,
         /// Episodes only: filter to these Sonarr episode ids.
         #[serde(default)]
+        #[schemars(length(min = 1))]
         pub episode_ids: Option<Vec<EpisodeId>>,
         /// Movies only: filter to these Radarr movie ids.
         #[serde(default)]
+        #[schemars(length(min = 1))]
         pub movie_ids: Option<Vec<MovieId>>,
         /// One-based page number (default 1).
         #[serde(default)]
@@ -1417,13 +1490,13 @@ mod tool {
         Episode {
             /// The page.
             #[serde(flatten)]
-            page: Items<Record<WantedEpisode>>,
+            page: Items<Record<AsSent<WantedEpisode>>>,
         },
         /// Wanted movies.
         Movie {
             /// The page.
             #[serde(flatten)]
-            page: Items<Record<WantedMovie>>,
+            page: Items<Record<AsSent<WantedMovie>>>,
         },
     }
 
@@ -1464,6 +1537,7 @@ mod tool {
         pub sonarr_episode_id: EpisodeId,
         /// Sonarr series id.
         #[serde(rename = "sonarrSeriesId")]
+        #[schemars(with = "Option<i64>")]
         pub sonarr_series_id: Option<SeriesId>,
         /// Series title.
         #[serde(rename = "seriesTitle")]
@@ -1511,5 +1585,33 @@ mod tool {
                 missing_subtitles: self.missing_subtitles,
             }
         }
+    }
+}
+
+#[cfg(all(test, feature = "cli"))]
+mod tests {
+    use clap::ValueEnum;
+
+    use super::*;
+
+    #[test]
+    fn a_refused_sort_column_lists_the_columns_of_both_kinds() {
+        let series: Vec<_> = SeriesSort::value_variants()
+            .iter()
+            .map(|column| column.as_str())
+            .collect();
+        let movie: Vec<_> = MovieSort::value_variants()
+            .iter()
+            .map(|column| column.as_str())
+            .collect();
+        let refused = serde_json::from_value::<LibrarySortColumn>("size".into()).unwrap_err();
+        assert_eq!(
+            refused.to_string(),
+            format!(
+                "expected a series column ({}) or a movie column ({})",
+                series.join(", "),
+                movie.join(", ")
+            )
+        );
     }
 }

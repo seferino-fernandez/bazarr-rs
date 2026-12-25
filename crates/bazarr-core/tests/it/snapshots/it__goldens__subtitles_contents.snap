@@ -1,25 +1,55 @@
 ---
 source: crates/bazarr-core/tests/it/goldens.rs
-expression: written
+expression: typed.first().unwrap()
 ---
 [
-  {
-    "content": "Hello",
-    "end": {
-      "hours": 0,
-      "microseconds": 500000,
-      "minutes": 0,
-      "seconds": 3,
-      "total_seconds": 3
+    SubtitleCue {
+        index: Some(
+            1,
+        ),
+        content: Some(
+            "Hello",
+        ),
+        proprietary: Some(
+            "",
+        ),
+        start: Some(
+            SubtitleTime {
+                hours: Some(
+                    0,
+                ),
+                minutes: Some(
+                    0,
+                ),
+                seconds: Some(
+                    1,
+                ),
+                total_seconds: Some(
+                    1,
+                ),
+                microseconds: Some(
+                    0,
+                ),
+            },
+        ),
+        end: Some(
+            SubtitleTime {
+                hours: Some(
+                    0,
+                ),
+                minutes: Some(
+                    0,
+                ),
+                seconds: Some(
+                    3,
+                ),
+                total_seconds: Some(
+                    3,
+                ),
+                microseconds: Some(
+                    500000,
+                ),
+            },
+        ),
     },
-    "index": 1,
-    "proprietary": "",
-    "start": {
-      "hours": 0,
-      "microseconds": 0,
-      "minutes": 0,
-      "seconds": 1,
-      "total_seconds": 1
-    }
-  }
 ]

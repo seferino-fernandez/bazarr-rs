@@ -6,7 +6,7 @@ ignores:
   - crates/*/src/lib.rs
   - crates/*/src/main.rs
   - crates/*/src/bin/*.rs
-  - crates/*/tests/*.rs
+  - crates/*/tests/*/main.rs
   - crates/*/examples/*.rs
   - crates/*/benches/*.rs
   - crates/*/build.rs

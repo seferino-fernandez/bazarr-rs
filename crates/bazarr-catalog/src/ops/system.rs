@@ -3,9 +3,9 @@
 
 use bazarr_core::BazarrClient;
 use bazarr_core::models::{
-    Announcement, Backup, Badges, DirectoryEntry, FileBrowserSource, JobAction, JobId, JobQueue,
-    JobStatus, Language, Page, Paging, Ping, SystemHealthIssue, SystemJob, SystemLogEntry,
-    SystemRelease, SystemStatus, SystemTask, WebhookTestResult,
+    Announcement, AsSent, Backup, Badges, DirectoryEntry, FileBrowserSource, JobAction, JobId,
+    JobQueue, JobStatus, Language, Page, Paging, Ping, SystemHealthIssue, SystemJob,
+    SystemLogEntry, SystemRelease, SystemStatus, SystemTask, WebhookTestResult,
 };
 use serde::Deserialize;
 
@@ -33,9 +33,9 @@ operation! {
 
 impl Run for GetSystemStatus {
     type Params = NoArgs;
-    type Output = SystemStatus;
+    type Output = AsSent<SystemStatus>;
 
-    async fn call(client: &BazarrClient, _: NoArgs) -> Result<SystemStatus> {
+    async fn call(client: &BazarrClient, _: NoArgs) -> Result<AsSent<SystemStatus>> {
         Ok(client.system().status().await?)
     }
 }
@@ -54,9 +54,9 @@ operation! {
 
 impl Run for ListSystemHealthIssues {
     type Params = NoArgs;
-    type Output = Vec<SystemHealthIssue>;
+    type Output = Vec<AsSent<SystemHealthIssue>>;
 
-    async fn call(client: &BazarrClient, _: NoArgs) -> Result<Vec<SystemHealthIssue>> {
+    async fn call(client: &BazarrClient, _: NoArgs) -> Result<Vec<AsSent<SystemHealthIssue>>> {
         Ok(client.system().health().await?)
     }
 }
@@ -75,9 +75,9 @@ operation! {
 
 impl Run for PingSystem {
     type Params = NoArgs;
-    type Output = Ping;
+    type Output = AsSent<Ping>;
 
-    async fn call(client: &BazarrClient, _: NoArgs) -> Result<Ping> {
+    async fn call(client: &BazarrClient, _: NoArgs) -> Result<AsSent<Ping>> {
         Ok(client.system().ping().await?)
     }
 }
@@ -96,9 +96,9 @@ operation! {
 
 impl Run for ListSystemReleases {
     type Params = NoArgs;
-    type Output = Vec<SystemRelease>;
+    type Output = Vec<AsSent<SystemRelease>>;
 
-    async fn call(client: &BazarrClient, _: NoArgs) -> Result<Vec<SystemRelease>> {
+    async fn call(client: &BazarrClient, _: NoArgs) -> Result<Vec<AsSent<SystemRelease>>> {
         Ok(client.system().releases().await?)
     }
 }
@@ -117,9 +117,9 @@ operation! {
 
 impl Run for GetSystemBadges {
     type Params = NoArgs;
-    type Output = Badges;
+    type Output = AsSent<Badges>;
 
-    async fn call(client: &BazarrClient, _: NoArgs) -> Result<Badges> {
+    async fn call(client: &BazarrClient, _: NoArgs) -> Result<AsSent<Badges>> {
         Ok(client.system().badges().await?)
     }
 }
@@ -138,9 +138,9 @@ operation! {
 
 impl Run for ListSystemTasks {
     type Params = NoArgs;
-    type Output = Vec<SystemTask>;
+    type Output = Vec<AsSent<SystemTask>>;
 
-    async fn call(client: &BazarrClient, _: NoArgs) -> Result<Vec<SystemTask>> {
+    async fn call(client: &BazarrClient, _: NoArgs) -> Result<Vec<AsSent<SystemTask>>> {
         Ok(client.tasks().list().await?)
     }
 }
@@ -150,10 +150,12 @@ operation! {
         name: "bazarr_run_system_task",
         title: "Run system task",
         about: "Run a scheduled task now, by its task id (the `Task Id` column)",
-        policy: CLOSED_UPDATE,
-        queued: false,
+        long_about: "Run a scheduled task now, by its task id (the `Task Id` column).\n\nSome tasks change or remove data: `upgrade_subtitles` replaces subtitle files, `check_health` deletes backups older than Bazarr's retention setting, and `update_bazarr` installs the latest release, unless Bazarr already runs it, and restarts Bazarr.\n\nBazarr answers before the task runs. A task that is already running is skipped without an error, and `update_bazarr` never shows in `bazarr system jobs list`. Bazarr answers an unknown task id with HTTP 500.\n\nAsks for confirmation before sending; `--yes` skips it.",
+        policy: DESTRUCTIVE_EXTERNAL_ACTION,
+        consequence: "Runs the scheduled task now. Some tasks change or remove data: `upgrade_subtitles` replaces subtitle files, `check_health` deletes backups older than Bazarr's retention setting, and `update_bazarr` installs the latest release, unless Bazarr already runs it, and restarts Bazarr.",
+        queued: true,
         cli: [["system", "tasks", "run"] => RunTaskArgs],
-        mcp: "Run a scheduled task now, by its task id (a task's job_id from bazarr_list_system_tasks)",
+        mcp: "Run a scheduled task now, by its task id (a task's `job_id` from bazarr_list_system_tasks). Some tasks change or remove data: `upgrade_subtitles` REPLACES subtitle files, `check_health` deletes backups past their retention, and `update_bazarr` installs the latest release and RESTARTS Bazarr. Bazarr answers before the task runs: a task that is already running is skipped without an error, and `update_bazarr` never shows in `bazarr_list_system_jobs`. An unknown task id gets HTTP 500.",
     }
 }
 
@@ -214,15 +216,15 @@ pub struct ListLogsParams {
 
 impl Run for ListSystemLogs {
     type Params = ListLogsParams;
-    type Output = Page<SystemLogEntry>;
+    type Output = Page<AsSent<SystemLogEntry>>;
 
-    async fn call(client: &BazarrClient, params: ListLogsParams) -> Result<Page<SystemLogEntry>> {
+    async fn call(
+        client: &BazarrClient,
+        params: ListLogsParams,
+    ) -> Result<Page<AsSent<SystemLogEntry>>> {
         // Bazarr has no server-side paging for this endpoint, so the whole log
         // is fetched and only the entries asked for are decoded.
-        let Paging { start, length } = params.paging;
-        let start = start.map_or(0, |start| start as usize);
-        let length = length.map_or(usize::MAX, |length| length as usize);
-        Ok(client.logs().list_window(start, length).await?)
+        Ok(client.logs().list_window(params.paging).await?)
     }
 }
 
@@ -248,6 +250,7 @@ operation! {
         about: "Force log rotation (clears the current log file)",
         long_about: "Force log rotation (clears the current log file).\n\nAsks for confirmation before sending; `--yes` skips it.",
         policy: DELETE,
+        consequence: "Empties Bazarr's current log, so its entries are no longer listed.",
         queued: false,
         cli: [["system", "logs", "clear"] => NoArgs],
         mcp: "Force Bazarr log rotation, clearing the current log file",
@@ -288,9 +291,9 @@ pub struct ListJobsParams {
 
 impl Run for ListSystemJobs {
     type Params = ListJobsParams;
-    type Output = Vec<SystemJob>;
+    type Output = Vec<AsSent<SystemJob>>;
 
-    async fn call(client: &BazarrClient, params: ListJobsParams) -> Result<Vec<SystemJob>> {
+    async fn call(client: &BazarrClient, params: ListJobsParams) -> Result<Vec<AsSent<SystemJob>>> {
         Ok(client.jobs().list(params.id, params.status).await?)
     }
 }
@@ -325,7 +328,7 @@ operation! {
         policy: CLOSED_UPDATE,
         queued: false,
         cli: [["system", "jobs", "force-start"] => ForceStartJobArgs, ["system", "jobs", "move-top"] => MoveJobTopArgs, ["system", "jobs", "move-bottom"] => MoveJobBottomArgs],
-        mcp: "Control a pending Bazarr job: force_start it now, or move_top / move_bottom in the queue",
+        mcp: "Control a pending Bazarr job: force_start it now, or move_top / move_bottom in the queue. Bazarr reports success even when the job is not pending, and then changes nothing; check `bazarr_list_system_jobs`.",
     }
 }
 
@@ -379,6 +382,7 @@ operation! {
         about: "Empty a job queue (pending, failed, or completed)",
         long_about: "Empty a job queue (pending, failed, or completed).\n\nAsks for confirmation before sending; `--yes` skips it.",
         policy: DELETE,
+        consequence: "Removes every job in the queue. A pending job that is removed never runs; a failed or completed one only leaves the list.",
         queued: false,
         cli: [["system", "jobs", "empty"] => EmptyQueueArgs],
         mcp: "Empty a Bazarr job queue (pending, failed, or completed)",
@@ -431,6 +435,7 @@ operation! {
         about: "Delete a pending job from the queue",
         long_about: "Delete a pending job from the queue.\n\nAsks for confirmation before sending; `--yes` skips it.",
         policy: DELETE,
+        consequence: "Removes the pending job from the queue, so it never runs.",
         queued: false,
         cli: [["system", "jobs", "delete"] => DeleteJobArgs],
         mcp: "Delete a pending Bazarr job from the queue by id",
@@ -485,9 +490,9 @@ operation! {
 
 impl Run for ListSystemBackups {
     type Params = NoArgs;
-    type Output = Vec<Backup>;
+    type Output = Vec<AsSent<Backup>>;
 
-    async fn call(client: &BazarrClient, _: NoArgs) -> Result<Vec<Backup>> {
+    async fn call(client: &BazarrClient, _: NoArgs) -> Result<Vec<AsSent<Backup>>> {
         Ok(client.backups().list().await?)
     }
 }
@@ -522,6 +527,7 @@ operation! {
         about: "Delete a backup archive by file name",
         long_about: "Delete a backup archive by file name.\n\nAsks for confirmation before sending; `--yes` skips it.",
         policy: DELETE,
+        consequence: "Deletes the backup file. This cannot be undone.",
         queued: false,
         cli: [["system", "backups", "delete"] => DeleteBackupArgs],
         mcp: "Delete a Bazarr backup archive by its bare filename (from bazarr_list_system_backups)",
@@ -580,9 +586,9 @@ operation! {
 
 impl Run for ListSystemAnnouncements {
     type Params = NoArgs;
-    type Output = Vec<Announcement>;
+    type Output = Vec<AsSent<Announcement>>;
 
-    async fn call(client: &BazarrClient, _: NoArgs) -> Result<Vec<Announcement>> {
+    async fn call(client: &BazarrClient, _: NoArgs) -> Result<Vec<AsSent<Announcement>>> {
         Ok(client.announcements().list().await?)
     }
 }
@@ -651,9 +657,9 @@ operation! {
 
 impl Run for TestSystemWebhook {
     type Params = NoArgs;
-    type Output = WebhookTestResult;
+    type Output = AsSent<WebhookTestResult>;
 
-    async fn call(client: &BazarrClient, _: NoArgs) -> Result<WebhookTestResult> {
+    async fn call(client: &BazarrClient, _: NoArgs) -> Result<AsSent<WebhookTestResult>> {
         Ok(client.webhooks().test().await?)
     }
 }
@@ -664,7 +670,7 @@ operation! {
         title: "Browse system filesystem",
         about: "List the directories under a path as Bazarr, Sonarr or Radarr sees it",
         long_about: "List the directories under a path as Bazarr, Sonarr or Radarr sees it.\n\nCompare the views for the same path to diagnose a path mapping. Only directories are listed. Bazarr returns an empty list on any error, so an empty result may be an error rather than an empty directory.",
-        policy: READ,
+        policy: SEARCH,
         queued: false,
         cli: [["system", "filesystem", "browse"] => BrowseFilesystemArgs],
         mcp: "List the directories under a path as Bazarr, Sonarr or Radarr sees it (name, path, children). Compare the three views of the same path to diagnose path mappings. Only directories are returned, never files; pass an entry's path back to go one level deeper. An empty result may mean an error (path missing or unreadable, Sonarr or Radarr unreachable or misconfigured), not an empty directory: Bazarr returns an empty list on any error.",
@@ -684,12 +690,12 @@ pub struct BrowseFilesystemParams {
 
 impl Run for BrowseSystemFilesystem {
     type Params = BrowseFilesystemParams;
-    type Output = Vec<DirectoryEntry>;
+    type Output = Vec<AsSent<DirectoryEntry>>;
 
     async fn call(
         client: &BazarrClient,
         params: BrowseFilesystemParams,
-    ) -> Result<Vec<DirectoryEntry>> {
+    ) -> Result<Vec<AsSent<DirectoryEntry>>> {
         let entries = client
             .filesystem()
             .browse(params.source, params.path.as_deref())
@@ -741,9 +747,12 @@ pub struct ListLanguagesParams {
 
 impl Run for ListLanguages {
     type Params = ListLanguagesParams;
-    type Output = Vec<Language>;
+    type Output = Vec<AsSent<Language>>;
 
-    async fn call(client: &BazarrClient, params: ListLanguagesParams) -> Result<Vec<Language>> {
+    async fn call(
+        client: &BazarrClient,
+        params: ListLanguagesParams,
+    ) -> Result<Vec<AsSent<Language>>> {
         let languages = if params.history {
             client.languages().in_history().await?
         } else {
@@ -782,8 +791,8 @@ pub use tool::{
 #[cfg(feature = "mcp")]
 mod tool {
     use bazarr_core::models::{
-        Announcement, Backup, FileBrowserSource, JobId, JobStatus, Language, Page, SystemJob,
-        SystemLogEntry, SystemRelease, SystemTask,
+        Announcement, AsSent, Backup, FileBrowserSource, JobId, JobStatus, Language, Page,
+        SystemJob, SystemLogEntry, SystemRelease, SystemTask,
     };
     use schemars::JsonSchema;
     use serde::{Deserialize, Serialize};
@@ -864,7 +873,7 @@ mod tool {
     impl McpOperation for ListSystemLogs {
         type Args = ListArgs;
         type Shape = ListArgs;
-        type Result = Items<Record<SystemLogEntry>>;
+        type Result = Items<Record<AsSent<SystemLogEntry>>>;
 
         fn params(args: ListArgs) -> Result<(ListLogsParams, ListArgs)> {
             let params = ListLogsParams {
@@ -873,7 +882,7 @@ mod tool {
             Ok((params, args))
         }
 
-        fn result(page: Page<SystemLogEntry>, args: ListArgs) -> Self::Result {
+        fn result(page: Page<AsSent<SystemLogEntry>>, args: ListArgs) -> Self::Result {
             args.window().page(page).records(args.verbose)
         }
     }
@@ -979,7 +988,7 @@ mod tool {
     impl McpOperation for ListSystemJobs {
         type Args = ListJobsToolArgs;
         type Shape = (Window, bool);
-        type Result = Items<Record<SystemJob>>;
+        type Result = Items<Record<AsSent<SystemJob>>>;
 
         fn params(args: ListJobsToolArgs) -> Result<(ListJobsParams, (Window, bool))> {
             let window = Window::new(args.page, args.page_size);
@@ -990,7 +999,7 @@ mod tool {
             Ok((params, (window, args.verbose)))
         }
 
-        fn result(jobs: Vec<SystemJob>, (window, verbose): (Window, bool)) -> Self::Result {
+        fn result(jobs: Vec<AsSent<SystemJob>>, (window, verbose): (Window, bool)) -> Self::Result {
             window.slice(jobs).records(verbose)
         }
     }
@@ -1048,7 +1057,7 @@ mod tool {
     impl McpOperation for BrowseSystemFilesystem {
         type Args = BrowseFilesystemToolArgs;
         type Shape = Window;
-        type Result = Items<bazarr_core::models::DirectoryEntry>;
+        type Result = Items<AsSent<bazarr_core::models::DirectoryEntry>>;
 
         fn params(args: BrowseFilesystemToolArgs) -> Result<(BrowseFilesystemParams, Window)> {
             let window = Window::new(args.page, args.page_size);
@@ -1060,7 +1069,7 @@ mod tool {
         }
 
         fn result(
-            entries: Vec<bazarr_core::models::DirectoryEntry>,
+            entries: Vec<AsSent<bazarr_core::models::DirectoryEntry>>,
             window: Window,
         ) -> Self::Result {
             window.slice(entries)
@@ -1090,7 +1099,7 @@ mod tool {
     impl McpOperation for ListLanguages {
         type Args = ListLanguagesToolArgs;
         type Shape = (Window, bool);
-        type Result = Items<Record<Language>>;
+        type Result = Items<Record<AsSent<Language>>>;
 
         fn params(args: ListLanguagesToolArgs) -> Result<(ListLanguagesParams, (Window, bool))> {
             let window = Window::new(args.page, args.page_size);
@@ -1100,7 +1109,10 @@ mod tool {
             Ok((params, (window, args.verbose)))
         }
 
-        fn result(languages: Vec<Language>, (window, verbose): (Window, bool)) -> Self::Result {
+        fn result(
+            languages: Vec<AsSent<Language>>,
+            (window, verbose): (Window, bool),
+        ) -> Self::Result {
             window.slice(languages).records(verbose)
         }
     }

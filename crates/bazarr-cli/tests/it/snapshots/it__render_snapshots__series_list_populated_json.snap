@@ -5,6 +5,15 @@ expression: "capture(&name, &run)"
 {
   "data": [
     {
+      "sonarrSeriesId": 1,
+      "title": "Breaking Bad",
+      "year": "2008",
+      "monitored": true,
+      "created_at_timestamp": "2026-01-02 03:04:05.678901",
+      "episodeFileCount": 62,
+      "episodeMissingCount": 3,
+      "tvdbId": 81189,
+      "profileId": 4,
       "audio_language": [
         {
           "name": "English",
@@ -12,17 +21,9 @@ expression: "capture(&name, &run)"
           "code3": "eng"
         }
       ],
-      "episodeFileCount": 62,
-      "episodeMissingCount": 3,
-      "monitored": true,
-      "profileId": 4,
-      "sonarrSeriesId": 1,
       "tags": [
         "favorite"
-      ],
-      "title": "Breaking Bad",
-      "tvdbId": 81189,
-      "year": "2008"
+      ]
     }
   ],
   "total": 137

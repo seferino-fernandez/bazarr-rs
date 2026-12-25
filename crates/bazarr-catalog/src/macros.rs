@@ -2,7 +2,8 @@
 
 /// Declares one operation as a zero-sized type and its [`Spec`](crate::Spec).
 ///
-/// `about` doubles as the type's documentation. Each `cli` entry is one leaf
+/// `about` doubles as the type's documentation. A destructive operation, and no
+/// other, states its `consequence`. Each `cli` entry is one leaf
 /// command path and the `CliArgs` type that parses it; `shortcut` names a
 /// top-level alias of the first path and its help; `examples` are runnable
 /// command lines, each shown by the `--help` of the leaf or shortcut it runs.
@@ -14,6 +15,7 @@ macro_rules! operation {
             about: $about:literal,
             $(long_about: $long_about:literal,)?
             policy: $policy:ident,
+            $(consequence: $consequence:literal,)?
             queued: $queued:literal,
             cli: [$([$($segment:literal),+ $(,)?] => $args:ty),+ $(,)?],
             $(shortcut: ($shortcut:literal, $shortcut_about:literal),)?
@@ -32,6 +34,7 @@ macro_rules! operation {
                 about: $about,
                 long_about: $crate::macros::operation!(@option $($long_about)?),
                 policy: $crate::Policy::$policy,
+                consequence: $crate::macros::operation!(@option $($consequence)?),
                 queued: $queued,
                 #[cfg(feature = "cli")]
                 cli: Some($crate::CliFace {

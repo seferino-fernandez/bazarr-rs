@@ -56,12 +56,14 @@ pub(crate) enum Target {
     },
 }
 
-/// Formats the path as `/segment/segment`, such as `/api/series`.
+/// Names the target in logs: a typed call by its route template, such as
+/// `/api/series`, and a raw request as `raw`, because its path is the
+/// caller's own text.
 impl fmt::Display for Target {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Call { path, .. } => Route(path).fmt(f),
-            Self::Raw { path, .. } => path.iter().try_for_each(|segment| write!(f, "/{segment}")),
+            Self::Raw { .. } => f.write_str("raw"),
         }
     }
 }
@@ -160,7 +162,7 @@ impl HttpTransport {
             builder = builder.tls_certs_only([]);
         }
         Ok(Self {
-            http: builder.build().map_err(http_error)?,
+            http: builder.build().map_err(|error| http_error(error, None))?,
             base_url,
             api_key: None,
             timeout,
@@ -239,11 +241,11 @@ impl Transport for HttpTransport {
     ) -> Pin<Box<dyn Future<Output = Result<Incoming>> + Send + '_>> {
         Box::pin(async move {
             let Outgoing { method, target } = outgoing;
-            let (mut builder, timeout_kind) = self.prepare(method, target)?;
+            let (mut builder, timeout_kind) = self.prepare(method.clone(), target)?;
             if let Some(api_key) = &self.api_key {
                 builder = builder.header(API_KEY_HEADER, api_key.clone());
             }
-            let failed = |error| transport_error(error, timeout_kind);
+            let failed = |error| transport_error(error, timeout_kind, method.clone());
             let res = builder.send().await.map_err(failed)?;
             let status = res.status();
             let url = res.url().clone();
@@ -309,23 +311,25 @@ async fn capped_body(mut res: reqwest::Response) -> reqwest::Result<Bytes> {
 /// to [`Error::Http`] otherwise.
 ///
 /// A timeout while connecting is [`TimeoutKind::Connect`]; any other timeout
-/// is `kind`, the limit the request was sent under.
-fn transport_error(error: reqwest::Error, kind: TimeoutKind) -> Error {
+/// is `kind`, the limit the `method` request was sent under.
+fn transport_error(error: reqwest::Error, kind: TimeoutKind, method: Method) -> Error {
     if error.is_timeout() {
         let kind = if error.is_connect() {
             TimeoutKind::Connect
         } else {
             kind
         };
-        return Error::Timeout { kind };
+        return Error::Timeout { kind, method };
     }
-    http_error(error)
+    http_error(error, Some(method))
 }
 
 /// Wraps a reqwest failure as [`Error::Http`], naming its cause and
-/// dropping the URL, which can carry credentials.
-pub(crate) fn http_error(error: reqwest::Error) -> Error {
+/// dropping the URL, which can carry credentials. `method` is the request's,
+/// or `None` when building the client failed.
+pub(crate) fn http_error(error: reqwest::Error, method: Option<Method>) -> Error {
     Error::Http(HttpError {
+        method,
         cause: http_cause(&error),
         inner: error.without_url(),
     })
@@ -335,6 +339,8 @@ pub(crate) fn http_error(error: reqwest::Error) -> Error {
 fn http_cause(error: &reqwest::Error) -> HttpCause {
     if error.is_builder() {
         HttpCause::Builder
+    } else if error.is_dns() {
+        HttpCause::Dns
     } else if error.is_connect() {
         connect_cause(error)
     } else if error.is_body() || error.is_decode() {
@@ -346,10 +352,8 @@ fn http_cause(error: &reqwest::Error) -> HttpCause {
 
 /// Walks the source chain of a connect failure.
 ///
-/// A DNS failure is recognised by its message because the resolver's error
-/// type is private to the HTTP stack. A TLS failure arrives as an
-/// `InvalidData` I/O error, which the HTTP stack may wrap in a second I/O
-/// error.
+/// A TLS failure arrives as an `InvalidData` I/O error, which the HTTP stack
+/// may wrap in a second I/O error.
 fn connect_cause(error: &reqwest::Error) -> HttpCause {
     let mut cause = std::error::Error::source(error);
     while let Some(current) = cause {
@@ -366,9 +370,6 @@ fn connect_cause(error: &reqwest::Error) -> HttpCause {
             {
                 return HttpCause::Tls;
             }
-        }
-        if current.to_string() == "dns error" {
-            return HttpCause::Dns;
         }
         cause = current.source();
     }

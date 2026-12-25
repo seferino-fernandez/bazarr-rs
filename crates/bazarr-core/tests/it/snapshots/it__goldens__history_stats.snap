@@ -1,22 +1,38 @@
 ---
 source: crates/bazarr-core/tests/it/goldens.rs
-expression: written
+expression: typed.first().unwrap()
 ---
-{
-  "movies": [
-    {
-      "count": 1,
-      "date": "2026-07-01"
-    }
-  ],
-  "series": [
-    {
-      "count": 3,
-      "date": "2026-07-01"
-    },
-    {
-      "count": 0,
-      "date": "2026-07-02"
-    }
-  ]
+HistoryStats {
+    series: Some(
+        [
+            HistoryStatPoint {
+                date: Some(
+                    "2026-07-01",
+                ),
+                count: Some(
+                    3,
+                ),
+            },
+            HistoryStatPoint {
+                date: Some(
+                    "2026-07-02",
+                ),
+                count: Some(
+                    0,
+                ),
+            },
+        ],
+    ),
+    movies: Some(
+        [
+            HistoryStatPoint {
+                date: Some(
+                    "2026-07-01",
+                ),
+                count: Some(
+                    1,
+                ),
+            },
+        ],
+    ),
 }

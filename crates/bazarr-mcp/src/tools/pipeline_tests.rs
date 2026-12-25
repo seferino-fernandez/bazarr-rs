@@ -131,7 +131,7 @@ async fn an_undeclared_key_names_every_unexpected_and_accepted_key() {
     assert_eq!(result["isError"], true, "{result}");
     assert_eq!(
         text_of(&result),
-        "invalid_arguments: unknown fields `all`, `force`; accepted: `id`"
+        "invalid_arguments: unknown fields `force`, `all`; accepted: `id`"
     );
     assert_eq!(upstream.requests(), no_requests());
 }
@@ -167,6 +167,105 @@ async fn a_missing_argument_is_a_decode_error_before_confirmation() {
     assert_eq!(result["isError"], true, "{result}");
     assert_eq!(text_of(&result), "invalid_arguments: missing field `id`");
     assert_eq!(upstream.requests(), no_requests());
+}
+
+#[tokio::test]
+async fn arguments_that_do_not_fit_together_are_refused_before_confirmation() {
+    let refusals = [
+        (
+            "bazarr_delete_subtitles",
+            json!({
+                "media_type": "episode", "id": 10, "language": "en", "path": "/tv/ep.en.srt"
+            }),
+            "invalid series_id: an episode needs its series id",
+        ),
+        (
+            "bazarr_delete_blacklist",
+            json!({ "media_type": "movie" }),
+            "invalid selector: specify either all, or both a provider and a subtitle id",
+        ),
+    ];
+    let upstream = InMemory::new();
+    let mut connection = McpConnection::open(confirming(&upstream, ConfirmDestructive::Require));
+    for (tool, arguments, reason) in refusals {
+        let result = call(
+            &mut connection,
+            json!({ "name": tool, "arguments": arguments }),
+            true,
+        )
+        .await;
+        assert_eq!(result["isError"], true, "{tool}: {result}");
+        assert_eq!(
+            text_of(&result),
+            format!("invalid_arguments: {reason}"),
+            "{tool}"
+        );
+    }
+    assert_eq!(upstream.requests(), no_requests());
+}
+
+#[tokio::test]
+async fn the_prompt_names_the_operation_its_consequence_and_every_argument() {
+    let upstream = InMemory::new();
+    let tools = confirming(&upstream, ConfirmDestructive::Require);
+    let params = json!({
+        "name": "bazarr_delete_subtitles",
+        "arguments": {
+            "media_type": "episode", "id": 10, "series_id": 1, "language": "en",
+            "path": "/tv/Show/S01E01.en.srt", "hi": true
+        }
+    });
+    let expected = "Run bazarr_delete_subtitles (Delete subtitle)?\n\
+                    Deletes the subtitle file from disk. This cannot be undone.\n\
+                    \n\
+                    media_type: \"episode\"\n\
+                    id: 10\n\
+                    series_id: 1\n\
+                    language: \"en\"\n\
+                    path: \"/tv/Show/S01E01.en.srt\"\n\
+                    hi: true";
+
+    let stateless = call(
+        &mut McpConnection::open(tools.clone()),
+        params.clone(),
+        true,
+    )
+    .await;
+    assert_eq!(
+        stateless["inputRequests"]["confirm"]["params"]["message"], expected,
+        "{stateless}"
+    );
+
+    let mut legacy = McpConnection::open(tools);
+    init_legacy(&mut legacy, "2025-06-18", json!({ "elicitation": {} })).await;
+    legacy
+        .notify(json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": params }))
+        .await;
+    let interactive = legacy.next_message().await;
+    assert_eq!(interactive["params"]["message"], expected, "{interactive}");
+    assert_eq!(upstream.requests(), no_requests());
+}
+
+#[tokio::test]
+async fn the_prompt_shows_a_value_that_imitates_other_lines_on_one_line() {
+    let mut connection =
+        McpConnection::open(confirming(&InMemory::new(), ConfirmDestructive::Require));
+    let result = call(
+        &mut connection,
+        json!({
+            "name": "bazarr_delete_system_backup",
+            "arguments": { "filename": "a.zip\"\nfilename: \u{202e}piz.b" }
+        }),
+        true,
+    )
+    .await;
+    let message = result["inputRequests"]["confirm"]["params"]["message"]
+        .as_str()
+        .unwrap_or_default();
+    assert!(
+        message.ends_with("\n\nfilename: \"a.zip\\\"\\nfilename: \\u{202e}piz.b\""),
+        "{message}"
+    );
 }
 
 #[tokio::test]
@@ -262,6 +361,31 @@ async fn a_replayed_confirmation_is_refused_without_a_second_request() {
         );
     }
     assert_eq!(upstream.requests(), vec![clear]);
+}
+
+#[tokio::test]
+async fn absent_and_empty_arguments_are_the_same_confirmed_call() {
+    let upstream = InMemory::new();
+    upstream.respond(Method::DELETE, "/api/system/logs", Canned::no_content());
+    let mut connection = McpConnection::open(confirming(&upstream, ConfirmDestructive::Require));
+    let sealed = sealed_state(&mut connection).await;
+
+    let result = call(
+        &mut connection,
+        json!({
+            "name": "bazarr_clear_system_logs",
+            "arguments": {},
+            "requestState": sealed,
+            "inputResponses": { "confirm": accept() }
+        }),
+        true,
+    )
+    .await;
+    assert_ne!(result["isError"], true, "{result}");
+    assert_eq!(
+        upstream.requests(),
+        vec![request_of(async |c| c.logs().clear().await).await]
+    );
 }
 
 #[tokio::test]
@@ -446,6 +570,43 @@ async fn legacy_2025_06_18_decline_cancel_false_and_error_block_the_destructive_
         );
         assert_eq!(upstream.requests(), no_requests(), "{label}");
     }
+}
+
+#[tokio::test]
+async fn a_cancelled_call_does_not_run_when_its_open_prompt_is_then_accepted() {
+    let upstream = InMemory::new();
+    upstream.respond(Method::DELETE, "/api/system/logs", Canned::no_content());
+    let mut connection = McpConnection::open(confirming(&upstream, ConfirmDestructive::Require));
+    init_legacy(&mut connection, "2025-06-18", json!({ "elicitation": {} })).await;
+
+    connection
+        .notify(json!({
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "tools/call",
+            "params": { "name": "bazarr_clear_system_logs" }
+        }))
+        .await;
+    let elicit_req = connection.next_message().await;
+    assert_eq!(elicit_req["method"], "elicitation/create", "{elicit_req}");
+    connection
+        .notify(json!({
+            "jsonrpc": "2.0",
+            "method": "notifications/cancelled",
+            "params": { "requestId": 2 }
+        }))
+        .await;
+    connection
+        .notify(json!({ "jsonrpc": "2.0", "id": elicit_req["id"], "result": accept() }))
+        .await;
+
+    // The server reads in order, so it has handled the acceptance once it
+    // answers this.
+    let ping = connection
+        .request(json!({ "jsonrpc": "2.0", "id": 3, "method": "ping" }))
+        .await;
+    assert!(ping["result"].is_object(), "{ping}");
+    assert_eq!(upstream.requests(), no_requests());
 }
 
 #[tokio::test(start_paused = true)]

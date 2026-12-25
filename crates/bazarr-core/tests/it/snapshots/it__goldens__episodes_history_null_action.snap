@@ -1,13 +1,39 @@
 ---
 source: crates/bazarr-core/tests/it/goldens.rs
-expression: written
+expression: typed.first().unwrap()
 ---
-{
-  "data": [
-    {
-      "sonarrEpisodeId": 5,
-      "sonarrSeriesId": 1
-    }
-  ],
-  "total": 1
+Page {
+    data: [
+        EpisodeHistoryEntry {
+            action: None,
+            series_title: None,
+            episode_title: None,
+            episode_number: None,
+            sonarr_series_id: Some(
+                SeriesId(
+                    1,
+                ),
+            ),
+            sonarr_episode_id: Some(
+                EpisodeId(
+                    5,
+                ),
+            ),
+            monitored: None,
+            language: None,
+            provider: None,
+            score: None,
+            subs_id: None,
+            subtitles_path: None,
+            description: None,
+            timestamp: None,
+            parsed_timestamp: None,
+            blacklisted: None,
+            upgradable: None,
+            tags: None,
+            matches: None,
+            dont_matches: None,
+        },
+    ],
+    total: 1,
 }

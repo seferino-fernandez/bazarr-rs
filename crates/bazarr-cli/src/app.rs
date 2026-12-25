@@ -3,8 +3,8 @@
 use crate::cli::{Cli, Command, Local, LogLevels, command};
 use crate::ctx::Ctx;
 use crate::error::CliError;
-use crate::handles::{Input, Output, Stdio};
-use crate::log::{default_filter, resolve_log_level};
+use crate::handles::{Input, Output, Stdio, takes_ansi};
+use crate::log::{resolve_filter, resolve_log_level};
 use crate::output;
 use crate::output::{Outcome, OutputFormat, Presentation, Status, TableWidth};
 use bazarr_core::{Config, ConfigOverrides, SecretString};
@@ -13,6 +13,7 @@ use clap_verbosity_flag::Verbosity;
 use std::ffi::OsString;
 use std::io::{self, BufWriter, IsTerminal, Write};
 use std::process::ExitCode;
+use tracing_subscriber::EnvFilter;
 
 use crate::commands::{completions, man};
 use crate::views::Invocation;
@@ -55,12 +56,13 @@ where
     run_with_env(argv, &bazarr_core::env::SystemEnv, stdio)
 }
 
-/// Runs the CLI with an isolated [`Env`](bazarr_core::env::Env) source for
+/// Runs the CLI with an injected [`Env`](bazarr_core::env::Env) source for
 /// configuration variables.
 ///
-/// This isolates configuration loading from the process environment. `RUST_LOG`
-/// and HTTP proxy variables are still read from the process. Like [`run`], this
-/// builds its own runtime and uses the process-wide tracing subscriber.
+/// The `BAZARR_*` variables come from `env` alone. The user's own configuration
+/// file is still read unless `--config` or `BAZARR_CONFIG` names another, and
+/// `RUST_LOG` and HTTP proxy variables still come from the process. Like [`run`],
+/// this builds its own runtime and uses the process-wide tracing subscriber.
 ///
 /// # Examples
 ///
@@ -100,7 +102,7 @@ where
 }
 
 /// Runs the CLI with an injected [`BazarrClient`](bazarr_core::BazarrClient)
-/// and isolated [`Env`](bazarr_core::env::Env).
+/// and [`Env`](bazarr_core::env::Env).
 ///
 /// Configuration still loads for the log level. The `--base-url` and `--api-key`
 /// overrides are ignored because dispatch uses `client` instead of building one.
@@ -139,12 +141,12 @@ where
         Ok(cli) => cli,
         Err(error) => {
             let code = ExitCode::from(u8::try_from(error.exit_code()).unwrap_or(2));
-            let result = if error.use_stderr() {
-                write_parse_error(err, &error)
-            } else {
-                write_parse_error(out, &error)
-            };
-            return match result {
+            if error.use_stderr() {
+                // The arguments are wrong whether or not anyone can read why.
+                if let Err(_write_error) = write_parse_error(err, &error) {}
+                return code;
+            }
+            return match write_parse_error(out, &error) {
                 Ok(()) => code,
                 Err(write_error) => CliError::Output(write_error).report(err),
             };
@@ -177,15 +179,20 @@ where
     match outcome.status() {
         Status::Done => ExitCode::SUCCESS,
         Status::Queued => {
-            // There is no further reporting channel if stderr itself cannot
-            // be written.
-            if let Err(_write_error) =
-                writeln!(err, "bazarr: note: queued; check `bazarr system jobs list`")
-            {}
+            note(
+                err,
+                "bazarr: note: accepted, not done yet; see `bazarr system jobs list`",
+            );
             ExitCode::from(4)
         }
         Status::Failed(error) => error.report(err),
     }
+}
+
+/// Writes `line` to stderr. A failure is dropped: there is no further channel
+/// to report it on, and it must not stop the command or change its status.
+fn note(err: &mut impl Write, line: &str) {
+    if let Err(_write_error) = writeln!(err, "{line}") {}
 }
 
 fn write_parse_error(out: &mut impl Output, error: &clap::Error) -> io::Result<()> {
@@ -243,14 +250,23 @@ fn execute(
             Ok(None)
         }
         Command::Operation(invocation) => {
-            let runtime = tokio::runtime::Builder::new_current_thread()
-                .enable_all()
-                .build()
-                .map_err(|error| CliError::Runtime(error.into()))?;
-            let outcome = runtime.block_on(dispatch(invocation, session, env, err, stdin))?;
+            let outcome = block_on(dispatch(invocation, session, env, err, stdin))?;
             Ok(Some((outcome, format)))
         }
     }
+}
+
+/// Runs `future` on a Tokio runtime of its own, and returns without waiting
+/// for blocking work the future gave up on. A DNS lookup is such work: it can
+/// hang long after the connect timeout ended the request.
+fn block_on<T>(future: impl Future<Output = Result<T, CliError>>) -> Result<T, CliError> {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .map_err(|error| CliError::Runtime(error.into()))?;
+    let result = runtime.block_on(future);
+    runtime.shutdown_background();
+    result
 }
 
 /// What an operation runs with besides its streams: the injected client, if
@@ -284,7 +300,7 @@ async fn dispatch(
             .map(SecretString::from),
     };
     let config = Config::load_with_env(overrides, env)?;
-    init_tracing(session.verbosity, &config, err)?;
+    init_tracing(session.verbosity, &config, err);
 
     let client = if let Some(client) = session.client {
         client
@@ -301,32 +317,49 @@ async fn dispatch(
     invocation.run(&mut ctx).await
 }
 
-fn init_tracing(
-    verbosity: Verbosity<LogLevels>,
-    config: &Config,
-    err: &mut impl Output,
-) -> Result<(), CliError> {
+fn init_tracing(verbosity: Verbosity<LogLevels>, config: &Config, err: &mut impl Output) {
     // Default level precedence: explicit `-v`/`-q` overrides `BAZARR_LOG_LEVEL` /
-    // config `log.level`, which overrides errors only; `RUST_LOG` (via
-    // `try_from_default_env`) still overrides everything.
+    // config `log.level`, which overrides errors only; `RUST_LOG` overrides
+    // everything.
     let flag = verbosity
         .is_present()
         .then(|| verbosity.tracing_level_filter());
-    let (level, warning) = resolve_log_level(flag, config.log.level.as_deref());
-    if let Some(warning) = warning {
-        writeln!(err, "{warning}").map_err(CliError::Output)?;
+    let (level, level_warning) = resolve_log_level(flag, config.log.level.as_deref());
+    let rust_log = std::env::var_os(EnvFilter::DEFAULT_ENV);
+    let (filter, filter_warning) = resolve_filter(rust_log.as_deref(), level);
+    for warning in level_warning.iter().chain(&filter_warning) {
+        note(err, warning);
     }
     let _subscriber = tracing_subscriber::fmt()
-        .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new(default_filter(level))),
-        )
+        .with_env_filter(filter)
         .with_writer(io::stderr)
-        // An explicit `with_ansi` replaces the subscriber's own `NO_COLOR` check.
-        .with_ansi(
-            io::stderr().is_terminal()
-                && std::env::var_os("NO_COLOR").is_none_or(|value| value.is_empty()),
-        )
+        // Reporting a failed write panics when stderr is what failed.
+        .log_internal_errors(false)
+        .with_ansi(io::stderr().is_terminal() && takes_ansi(io::stderr()))
         .try_init();
-    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    use super::block_on;
+    use crate::error::CliError;
+
+    #[test]
+    fn a_failed_run_does_not_wait_for_a_stuck_blocking_task() {
+        let (release, released) = mpsc::channel::<()>();
+        let (finish, finished) = mpsc::channel();
+        let result: Result<(), CliError> = block_on(async move {
+            tokio::task::spawn_blocking(move || {
+                let _timed_out = released.recv_timeout(Duration::from_secs(5)).is_err();
+                finish.send(())
+            });
+            Err(CliError::Usage("the request timed out".to_owned()))
+        });
+        assert!(result.is_err());
+        assert_eq!(finished.try_recv(), Err(mpsc::TryRecvError::Empty));
+        drop(release);
+    }
 }

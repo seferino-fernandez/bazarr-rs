@@ -22,10 +22,7 @@ use serde_json::Value;
 pub(crate) const API_KEY: &str = "test-key";
 
 /// The request a paged list sends without `--page` or `--page-size`.
-pub(crate) const FIRST_PAGE: Paging = Paging {
-    start: Some(0),
-    length: Some(50),
-};
+pub(crate) const FIRST_PAGE: Paging = Paging::window(0, 50);
 
 /// A base URL nothing listens on, so a spawned command that reaches the
 /// network fails at once with a refused connection.
@@ -36,17 +33,26 @@ pub(crate) const UNREACHABLE: &str = "http://127.0.0.1:1";
 /// The environment is cleared, so nothing from the host, such as a
 /// developer's `BAZARR_*` settings, a proxy or `CLICOLOR_FORCE`, reaches the
 /// child. It then holds only `NO_COLOR=1`, `TZ=UTC` and a `BAZARR_CONFIG`
-/// that never exists, plus `LLVM_PROFILE_FILE` when set, so a coverage run
-/// still counts what the child executes.
+/// naming an empty file, plus two variables when they are set:
+/// `LLVM_PROFILE_FILE`, so a coverage run still counts what the child executes,
+/// and `SystemRoot`, without which Windows cannot open a socket.
 pub(crate) fn command(bin: &str) -> Command {
-    let mut command = Command::cargo_bin(bin).unwrap();
+    Command::from_std(std_command(bin))
+}
+
+/// Starts the run [`command`] starts, as the standard library's builder, for
+/// a test that chooses the child's streams.
+pub(crate) fn std_command(bin: &str) -> std::process::Command {
+    let mut command = std::process::Command::new(assert_cmd::cargo::cargo_bin(bin));
     command
         .env_clear()
         .env("NO_COLOR", "1")
         .env("TZ", "UTC")
-        .env("BAZARR_CONFIG", missing_config());
-    if let Some(profile) = std::env::var_os("LLVM_PROFILE_FILE") {
-        command.env("LLVM_PROFILE_FILE", profile);
+        .env("BAZARR_CONFIG", empty_config());
+    for name in ["LLVM_PROFILE_FILE", "SystemRoot"] {
+        if let Some(value) = std::env::var_os(name) {
+            command.env(name, value);
+        }
     }
     command
 }
@@ -103,7 +109,7 @@ impl MemoryBazarr {
 
     /// Runs the CLI outside the test runtime with isolated configuration.
     pub(crate) async fn run(&self, format: &str, args: &[&str]) -> Run {
-        self.run_with_config(missing_config(), format, args).await
+        self.run_with_config(empty_config(), format, args).await
     }
 
     /// Runs the CLI as [`run`](Self::run) does, with `BAZARR_CONFIG` set to
@@ -122,7 +128,7 @@ impl MemoryBazarr {
         argv.extend(args.iter().map(ToString::to_string));
         let client = self.client();
         let result = tokio::task::spawn_blocking(move || {
-            let env = MapEnv::new().with("BAZARR_CONFIG", config.to_string_lossy());
+            let env = MapEnv::new().with("BAZARR_CONFIG", config);
             let mut out = Vec::new();
             let mut err = Vec::new();
             let code = bazarr_cli::run_with_client(
@@ -164,10 +170,10 @@ impl MemoryBazarr {
     }
 }
 
-fn missing_config() -> PathBuf {
-    std::env::temp_dir()
-        .join(format!("bazarr-cli-tests-{}", std::process::id()))
-        .join("missing/config.toml")
+/// Returns the path of an empty configuration file, which keeps a
+/// developer's own one out of a run.
+pub(crate) fn empty_config() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/it/empty.toml")
 }
 
 /// The exit status and output of one `bazarr` invocation.
@@ -283,7 +289,7 @@ impl Run {
             self.stderr
         );
         assert_eq!(
-            self.stderr, "bazarr: note: queued; check `bazarr system jobs list`\n",
+            self.stderr, "bazarr: note: accepted, not done yet; see `bazarr system jobs list`\n",
             "bazarr {:?} stderr",
             self.args
         );
@@ -365,7 +371,7 @@ pub(crate) async fn assert_write(
             run.assert_receipt(receipt);
         }
         request = bazarr.single_request();
-        assert_eq!(request, expected);
+        assert_eq!(request, expected, "{format}: {args:?}");
     }
     request
 }
@@ -420,42 +426,7 @@ impl Drop for SubtitleFile {
     }
 }
 
-/// Parses a recorded fixture body as the CLI's JSON output prints it, with
-/// absent fields left out.
+/// Parses a fixture body.
 pub(crate) fn fixture_json(body: &str) -> Value {
-    without_nulls(serde_json::from_str(body).unwrap())
-}
-
-/// Drops every `null` member from `value`'s objects, as the CLI's JSON output
-/// omits absent fields.
-pub(crate) fn without_nulls(value: Value) -> Value {
-    match value {
-        Value::Object(map) => Value::Object(
-            map.into_iter()
-                .filter(|(_, member)| !member.is_null())
-                .map(|(key, member)| (key, without_nulls(member)))
-                .collect(),
-        ),
-        Value::Array(items) => Value::Array(items.into_iter().map(without_nulls).collect()),
-        scalar @ (Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_)) => scalar,
-    }
-}
-
-/// Replaces the card's `Started` time, which the CLI shows in the host's
-/// local time zone, with a marker once it has the `YYYY-MM-DD HH:MM` shape.
-pub(crate) fn with_started_masked(card: &str) -> String {
-    card.lines()
-        .map(|line| match line.strip_prefix("  Started    ") {
-            Some(time) => {
-                let shape: String = time
-                    .chars()
-                    .map(|c| if c.is_ascii_digit() { '9' } else { c })
-                    .collect();
-                assert_eq!(shape, "9999-99-99 99:99", "{line}");
-                "  Started    <local time>".to_owned()
-            }
-            None => line.to_owned(),
-        })
-        .map(|line| line + "\n")
-        .collect()
+    serde_json::from_str(body).unwrap()
 }

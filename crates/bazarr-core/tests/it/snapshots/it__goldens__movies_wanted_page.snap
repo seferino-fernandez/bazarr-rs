@@ -1,26 +1,46 @@
 ---
 source: crates/bazarr-core/tests/it/goldens.rs
-expression: written
+expression: typed.first().unwrap()
 ---
-{
-  "data": [
-    {
-      "missing_subtitles": [
-        {
-          "code2": "de",
-          "code3": "ger",
-          "forced": false,
-          "hi": true,
-          "name": "German"
-        }
-      ],
-      "radarrId": 7,
-      "sceneName": "arrival.2016.1080p",
-      "tags": [
-        "4k"
-      ],
-      "title": "Arrival"
-    }
-  ],
-  "total": 3
+Page {
+    data: [
+        WantedMovie {
+            missing_subtitles: Some(
+                [
+                    SubtitleLanguage {
+                        name: Some(
+                            "German",
+                        ),
+                        code2: Some(
+                            "de",
+                        ),
+                        code3: Some(
+                            "ger",
+                        ),
+                        forced: Some(
+                            false,
+                        ),
+                        hi: Some(
+                            true,
+                        ),
+                    },
+                ],
+            ),
+            radarr_id: MovieId(
+                7,
+            ),
+            scene_name: Some(
+                "arrival.2016.1080p",
+            ),
+            tags: Some(
+                [
+                    "4k",
+                ],
+            ),
+            title: Some(
+                "Arrival",
+            ),
+        },
+    ],
+    total: 3,
 }

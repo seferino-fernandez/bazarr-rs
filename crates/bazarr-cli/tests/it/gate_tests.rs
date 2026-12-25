@@ -1,7 +1,10 @@
-/// Emits, for each `module => CASE`, a module holding the two uniform gate
-/// tests: `fails_closed_without_yes` and `sends_with_yes`.
+/// Emits `CASES`, every case listed, and for each `module => CASE` a module
+/// holding the two uniform gate tests: `fails_closed_without_yes` and
+/// `sends_with_yes`.
 macro_rules! gate_tests {
     ($($module:ident => $case:ident),+ $(,)?) => {
+        const CASES: &[&Case] = &[$(&$case),+];
+
         $(
             mod $module {
                 #[tokio::test(flavor = "multi_thread")]

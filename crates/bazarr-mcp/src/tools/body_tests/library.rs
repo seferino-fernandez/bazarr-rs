@@ -21,16 +21,12 @@ pub(super) const COVERAGE: Coverage = &[
         "bazarr_list_library",
         list_series_with_sort_no_profile_and_tags,
     ),
+    ("bazarr_list_episodes", list_episodes_by_episode_ids),
     (
         "bazarr_list_episodes",
-        list_episodes_by_series_and_episode_ids,
-    ),
-    (
-        "bazarr_list_episodes",
-        list_episodes_without_ids_is_rejected_before_any_request,
+        list_episodes_needs_one_kind_of_id_before_any_request,
     ),
     ("bazarr_list_episodes", list_episodes_by_series_ids_only),
-    ("bazarr_list_episodes", list_episodes_by_episode_ids_only),
     ("bazarr_list_library", list_movies_without_paging_or_filter),
     ("bazarr_list_library", list_movies_verbose_with_paging),
     ("bazarr_list_library", list_movies_with_an_id_filter),
@@ -42,8 +38,8 @@ pub(super) const COVERAGE: Coverage = &[
         "bazarr_list_library",
         list_movies_with_profile_id_and_no_profile_is_rejected_before_any_request,
     ),
-    ("bazarr_list_tags", list_series_tags_wraps_the_tag_names),
-    ("bazarr_list_tags", list_movie_tags_wraps_the_tag_names),
+    ("bazarr_list_tags", list_series_tags_wraps_the_tags),
+    ("bazarr_list_tags", list_movie_tags_wraps_the_tags),
     ("bazarr_list_wanted", list_episodes_wanted_without_paging),
     ("bazarr_list_wanted", list_episodes_wanted_with_paging),
     ("bazarr_list_wanted", list_movies_wanted_without_paging),
@@ -71,11 +67,23 @@ pub(super) const COVERAGE: Coverage = &[
     ),
     (
         "bazarr_list_library",
+        list_library_sorted_by_an_unknown_column_names_the_columns_before_any_request,
+    ),
+    (
+        "bazarr_list_library",
         list_library_of_movies_takes_a_column_both_kinds_share,
     ),
     (
         "bazarr_list_wanted",
         list_wanted_movies_given_episode_ids_is_refused_before_any_request,
+    ),
+    (
+        "bazarr_list_library",
+        lists_given_an_empty_id_filter_are_refused_before_any_request,
+    ),
+    (
+        "bazarr_list_wanted",
+        lists_given_an_empty_id_filter_are_refused_before_any_request,
     ),
 ];
 
@@ -141,10 +149,7 @@ async fn list_series_with_paging() {
         request_of(async |c| {
             c.series()
                 .list(&LibraryQuery {
-                    paging: Paging {
-                        start: Some(0),
-                        length: Some(10),
-                    },
+                    paging: Paging::window(0, 10),
                     ..Default::default()
                 })
                 .await
@@ -182,25 +187,22 @@ async fn list_series_with_an_id_filter() {
 }
 
 #[tokio::test]
-async fn list_episodes_by_series_and_episode_ids() {
+async fn list_episodes_by_episode_ids() {
     let harness = ToolHarness::start();
     harness.respond_fixture(Method::GET, "/api/episodes", fixtures::EPISODES);
 
     let result = harness
-        .call(
-            "bazarr_list_episodes",
-            json!({"series_ids": [1], "episode_ids": [10, 11]}),
-        )
+        .call("bazarr_list_episodes", json!({"episode_ids": [10, 11]}))
         .await;
 
     harness.expect_request(
         request_of(async |c| {
             c.episodes()
                 .list(
-                    &EpisodeSelector::new(
-                        vec![SeriesId::new(1).unwrap()],
-                        vec![EpisodeId::new(10).unwrap(), EpisodeId::new(11).unwrap()],
-                    )
+                    &EpisodeSelector::episodes(vec![
+                        EpisodeId::new(10).unwrap(),
+                        EpisodeId::new(11).unwrap(),
+                    ])
                     .unwrap(),
                 )
                 .await
@@ -218,17 +220,35 @@ async fn list_episodes_by_series_and_episode_ids() {
 }
 
 #[tokio::test]
-async fn list_episodes_without_ids_is_rejected_before_any_request() {
-    let harness = ToolHarness::start();
-    harness.respond_fixture(Method::GET, "/api/episodes", fixtures::EMPTY_ENVELOPE);
+async fn list_episodes_needs_one_kind_of_id_before_any_request() {
+    for (arguments, error) in [
+        (
+            json!({}),
+            "invalid_arguments: invalid selector: specify at least one series id or episode id",
+        ),
+        (
+            json!({"series_ids": [1], "episode_ids": [10]}),
+            "invalid_arguments: invalid selector: specify series ids or episode ids, not both",
+        ),
+        (
+            json!({"series_ids": [], "episode_ids": [10]}),
+            "invalid_arguments: series_ids must contain at least one id",
+        ),
+        (
+            json!({"episode_ids": []}),
+            "invalid_arguments: episode_ids must contain at least one id",
+        ),
+    ] {
+        let harness = ToolHarness::start();
+        harness.respond_fixture(Method::GET, "/api/episodes", fixtures::EMPTY_ENVELOPE);
 
-    let result = harness.call("bazarr_list_episodes", json!({})).await;
+        let result = harness
+            .call("bazarr_list_episodes", arguments.clone())
+            .await;
 
-    harness.expect_no_requests();
-    assert_eq!(
-        result.error_text(),
-        "invalid selector: specify at least one series id or episode id"
-    );
+        harness.expect_no_requests();
+        assert_eq!(result.error_text(), error, "{arguments}");
+    }
 }
 
 #[tokio::test]
@@ -243,27 +263,7 @@ async fn list_episodes_by_series_ids_only() {
     harness.expect_request(
         request_of(async |c| {
             c.episodes()
-                .list(&EpisodeSelector::new(vec![SeriesId::new(1).unwrap()], vec![]).unwrap())
-                .await
-        })
-        .await,
-    );
-    assert!(!result.is_error());
-}
-
-#[tokio::test]
-async fn list_episodes_by_episode_ids_only() {
-    let harness = ToolHarness::start();
-    harness.respond_fixture(Method::GET, "/api/episodes", fixtures::EMPTY_ENVELOPE);
-
-    let result = harness
-        .call("bazarr_list_episodes", json!({"episode_ids": [10]}))
-        .await;
-
-    harness.expect_request(
-        request_of(async |c| {
-            c.episodes()
-                .list(&EpisodeSelector::new(vec![], vec![EpisodeId::new(10).unwrap()]).unwrap())
+                .list(&EpisodeSelector::series(vec![SeriesId::new(1).unwrap()]).unwrap())
                 .await
         })
         .await,
@@ -310,10 +310,7 @@ async fn list_movies_verbose_with_paging() {
         request_of(async |c| {
             c.movies()
                 .list(&LibraryQuery {
-                    paging: Paging {
-                        start: Some(50),
-                        length: Some(25),
-                    },
+                    paging: Paging::window(50, 25),
                     ..Default::default()
                 })
                 .await
@@ -412,18 +409,7 @@ async fn list_episodes_wanted_with_paging() {
         .await;
 
     harness.expect_request(
-        request_of(async |c| {
-            c.wanted()
-                .episodes(
-                    Paging {
-                        start: Some(0),
-                        length: Some(5),
-                    },
-                    &[],
-                )
-                .await
-        })
-        .await,
+        request_of(async |c| c.wanted().episodes(Paging::window(0, 5), &[]).await).await,
     );
     assert_wanted_episodes(result.structured(), &json!(12));
 }
@@ -462,18 +448,7 @@ async fn list_movies_wanted_with_paging() {
         .await;
 
     harness.expect_request(
-        request_of(async |c| {
-            c.wanted()
-                .movies(
-                    Paging {
-                        start: Some(5),
-                        length: Some(5),
-                    },
-                    &[],
-                )
-                .await
-        })
-        .await,
+        request_of(async |c| c.wanted().movies(Paging::window(5, 5), &[]).await).await,
     );
     assert_wanted_movies(result.structured(), &json!(3));
 }
@@ -665,12 +640,12 @@ async fn list_movies_with_profile_id_and_no_profile_is_rejected_before_any_reque
     harness.expect_no_requests();
     assert_eq!(
         result.error_text(),
-        "invalid profile: set either profile_id or no_profile, not both"
+        "invalid_arguments: invalid profile: set either profile_id or no_profile, not both"
     );
 }
 
 #[tokio::test]
-async fn list_series_tags_wraps_the_tag_names() {
+async fn list_series_tags_wraps_the_tags() {
     let harness = ToolHarness::start();
     harness.respond_fixture(Method::GET, "/api/series/tags", fixtures::TAGS);
 
@@ -682,7 +657,7 @@ async fn list_series_tags_wraps_the_tag_names() {
     assert_eq!(
         result.structured(),
         &json!({
-            "items": ["4k", "anime"],
+            "items": [{"tag": "4k"}, {"tag": "anime"}],
             "count": 2,
             "page": 1,
             "page_size": 25,
@@ -692,7 +667,7 @@ async fn list_series_tags_wraps_the_tag_names() {
 }
 
 #[tokio::test]
-async fn list_movie_tags_wraps_the_tag_names() {
+async fn list_movie_tags_wraps_the_tags() {
     let harness = ToolHarness::start();
     harness.respond_fixture(Method::GET, "/api/movies/tags", fixtures::TAGS);
 
@@ -704,7 +679,7 @@ async fn list_movie_tags_wraps_the_tag_names() {
     assert_eq!(
         result.structured(),
         &json!({
-            "items": ["4k", "anime"],
+            "items": [{"tag": "4k"}, {"tag": "anime"}],
             "count": 2,
             "page": 1,
             "page_size": 25,
@@ -747,7 +722,7 @@ async fn list_library_of_series_given_radarr_ids_is_refused_before_any_request()
 
     assert_eq!(
         result.error_text(),
-        "invalid movie_ids: media_type series takes no movie_ids"
+        "invalid_arguments: invalid movie_ids: media_type series takes no movie_ids"
     );
     harness.expect_no_requests();
 }
@@ -765,7 +740,27 @@ async fn list_library_of_movies_sorted_by_a_series_column_is_refused_before_any_
 
     assert_eq!(
         result.error_text(),
-        "invalid sort_by: media_type movie cannot sort by episodeFileCount"
+        "invalid_arguments: invalid sort_by: media_type movie cannot sort by episodeFileCount"
+    );
+    harness.expect_no_requests();
+}
+
+#[tokio::test]
+async fn list_library_sorted_by_an_unknown_column_names_the_columns_before_any_request() {
+    let harness = ToolHarness::start();
+
+    let result = harness
+        .call(
+            "bazarr_list_library",
+            json!({"media_type": "movie", "sort_by": "rating"}),
+        )
+        .await;
+
+    assert_eq!(
+        result.error_text(),
+        "invalid_arguments: sort_by: expected a series column (title, year, episodeFileCount, \
+         episodeMissingCount, profileId, createdAtTimestamp) or a movie column (title, year, \
+         profileId, audio_language, createdAtTimestamp)"
     );
     harness.expect_no_requests();
 }
@@ -810,7 +805,30 @@ async fn list_wanted_movies_given_episode_ids_is_refused_before_any_request() {
 
     assert_eq!(
         result.error_text(),
-        "invalid episode_ids: media_type movie takes no episode_ids"
+        "invalid_arguments: invalid episode_ids: media_type movie takes no episode_ids"
     );
     harness.expect_no_requests();
+}
+
+#[tokio::test]
+async fn lists_given_an_empty_id_filter_are_refused_before_any_request() {
+    let harness = ToolHarness::start();
+
+    for (tool, media_type, filter) in [
+        ("bazarr_list_library", "series", "series_ids"),
+        ("bazarr_list_library", "movie", "movie_ids"),
+        ("bazarr_list_wanted", "episode", "episode_ids"),
+        ("bazarr_list_wanted", "movie", "movie_ids"),
+    ] {
+        let result = harness
+            .call(tool, json!({"media_type": media_type, filter: []}))
+            .await;
+
+        assert_eq!(
+            result.error_text(),
+            format!("invalid_arguments: {filter} must contain at least one id"),
+            "{tool} {media_type}"
+        );
+        harness.expect_no_requests();
+    }
 }

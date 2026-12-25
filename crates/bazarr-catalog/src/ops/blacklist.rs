@@ -2,8 +2,8 @@
 
 use bazarr_core::BazarrClient;
 use bazarr_core::models::{
-    BlacklistAddOptions, BlacklistSelector, EpisodeBlacklistEntry, MediaKind, MediaTarget,
-    MovieBlacklistEntry, Paging, ProviderSubtitle,
+    AsSent, BlacklistAddOptions, BlacklistSelector, EpisodeBlacklistEntry, MediaId, MediaKind,
+    MediaTarget, MovieBlacklistEntry, Paging, ProviderSubtitle, SeriesId,
 };
 use serde::{Deserialize, Serialize};
 #[cfg(feature = "cli")]
@@ -43,9 +43,9 @@ operation! {
 #[serde(untagged)]
 pub enum BlacklistItems {
     /// The episode blacklist.
-    Episode(Vec<EpisodeBlacklistEntry>),
+    Episode(Vec<AsSent<EpisodeBlacklistEntry>>),
     /// The movie blacklist.
-    Movie(Vec<MovieBlacklistEntry>),
+    Movie(Vec<AsSent<MovieBlacklistEntry>>),
 }
 
 impl Run for ListBlacklist {
@@ -83,10 +83,11 @@ operation! {
         name: "bazarr_add_blacklist",
         title: "Add blacklist entry",
         about: "Blacklists a subtitle of an episode or movie, deleting its file",
-        policy: DELETE,
+        policy: DESTRUCTIVE_EXTERNAL_ACTION,
+        consequence: "Bans the subtitle, deletes its file and queues a search for a replacement. The deleted file cannot be restored.",
         queued: false,
         cli: [["episodes", "blacklist", "add"] => AddBlacklistArgs<EpisodeTarget>, ["movies", "blacklist", "add"] => AddBlacklistArgs<MovieTarget>],
-        mcp: "Blacklist an episode or movie subtitle: bans it, DELETES the current subtitle file, and triggers a re-download of a replacement. The provider/subs_id/language/subtitles_path come from a bazarr_list_history row.",
+        mcp: "Blacklist an episode or movie subtitle: bans it, DELETES the current subtitle file, and queues a search for a replacement as a job. The provider/subs_id/language/subtitles_path come from a bazarr_list_history row.",
     }
 }
 
@@ -99,11 +100,11 @@ pub struct AddBlacklistParams {
     /// Media type the subtitle belongs to.
     pub media_type: MediaKind,
     /// Sonarr episode id or Radarr movie id.
-    pub id: i32,
+    pub id: MediaId,
     /// Sonarr series id of the episode. Required when `media_type` is
     /// `episode`; omit it for a movie.
     #[serde(default)]
-    pub series_id: Option<i32>,
+    pub series_id: Option<SeriesId>,
     /// Provider that served the subtitle.
     pub provider: String,
     /// Provider subtitle id.
@@ -114,16 +115,27 @@ pub struct AddBlacklistParams {
     pub subtitles_path: String,
 }
 
+impl AddBlacklistParams {
+    /// The episode or movie the parameters address.
+    fn target(&self) -> Result<MediaTarget> {
+        Ok(MediaTarget::from_parts(
+            self.media_type,
+            self.id,
+            self.series_id,
+        )?)
+    }
+}
+
 impl Run for AddBlacklist {
     type Params = AddBlacklistParams;
     type Output = Receipt;
 
+    fn check(params: &AddBlacklistParams) -> Result<()> {
+        params.target().map(drop)
+    }
+
     async fn call(client: &BazarrClient, params: AddBlacklistParams) -> Result<Receipt> {
-        let target = MediaTarget::from_parts(
-            params.media_type,
-            i64::from(params.id),
-            params.series_id.map(i64::from),
-        )?;
+        let target = params.target()?;
         client
             .blacklist()
             .add(
@@ -167,8 +179,8 @@ pub struct AddBlacklistArgs<T: MediaArgs> {
 impl<T: MediaArgs + Send + 'static> CliArgs<AddBlacklist> for AddBlacklistArgs<T> {
     fn help() -> Option<LeafHelp> {
         let about = format!(
-            "Blacklist a subtitle: bans it, DELETES the current subtitle file, and triggers a \
-             re-download of a replacement. The provider/subs-id/language/ path come from {}",
+            "Blacklist a subtitle: bans it, DELETES the current subtitle file, and queues a \
+             search for a replacement. The provider/subs-id/language/path come from {}",
             T::HISTORY_ROW
         );
         Some(LeafHelp {
@@ -180,7 +192,7 @@ impl<T: MediaArgs + Send + 'static> CliArgs<AddBlacklist> for AddBlacklistArgs<T
     }
 
     fn params(self) -> Result<AddBlacklistParams> {
-        let (id, series_id) = self.target.wire_ids()?;
+        let (id, series_id) = self.target.ids();
         Ok(AddBlacklistParams {
             media_type: T::KIND,
             id,
@@ -199,14 +211,15 @@ operation! {
         title: "Delete blacklist",
         about: "Deletes episode or movie blacklist entries",
         policy: DELETE,
+        consequence: "Removes the entry, or with `all` every entry of this media type, from the blacklist, so Bazarr may download those subtitles again.",
         queued: false,
         cli: [["episodes", "blacklist", "delete"] => DeleteBlacklistArgs<EpisodeTarget>, ["movies", "blacklist", "delete"] => DeleteBlacklistArgs<MovieTarget>],
-        mcp: "Delete episode or movie blacklist entries: set all=true to clear every entry, or pass provider+subs_id to delete one.",
+        mcp: "Delete episode or movie blacklist entries: set only all=true to clear every entry, or pass only provider+subs_id to delete one.",
     }
 }
 
-/// Parameters for `bazarr_delete_blacklist`. Set `all` to clear every entry,
-/// or pass `provider` + `subs_id` to delete one.
+/// Parameters for `bazarr_delete_blacklist`. Set only `all` to clear every
+/// entry, or pass only `provider` + `subs_id` to delete one.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[cfg_attr(feature = "mcp", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
@@ -227,6 +240,12 @@ pub struct DeleteBlacklistParams {
 impl Run for DeleteBlacklist {
     type Params = DeleteBlacklistParams;
     type Output = Receipt;
+
+    fn check(params: &DeleteBlacklistParams) -> Result<()> {
+        let params = params.clone();
+        BlacklistSelector::from_parts(params.all, params.provider, params.subs_id)?;
+        Ok(())
+    }
 
     async fn call(client: &BazarrClient, params: DeleteBlacklistParams) -> Result<Receipt> {
         let selector = BlacklistSelector::from_parts(params.all, params.provider, params.subs_id)?;
@@ -291,7 +310,7 @@ pub use tool::{BlacklistPage, EpisodeBlacklistView, ListBlacklistToolArgs, Movie
 #[cfg(feature = "mcp")]
 mod tool {
     use bazarr_core::models::{
-        EpisodeBlacklistEntry, MediaKind, MovieBlacklistEntry, MovieId, Paging, SeriesId,
+        AsSent, EpisodeBlacklistEntry, MediaKind, MovieBlacklistEntry, MovieId, Paging, SeriesId,
         SubtitleLanguage,
     };
     use schemars::JsonSchema;
@@ -326,13 +345,13 @@ mod tool {
         Episode {
             /// The page.
             #[serde(flatten)]
-            page: Items<Record<EpisodeBlacklistEntry>>,
+            page: Items<Record<AsSent<EpisodeBlacklistEntry>>>,
         },
         /// The movie blacklist.
         Movie {
             /// The page.
             #[serde(flatten)]
-            page: Items<Record<MovieBlacklistEntry>>,
+            page: Items<Record<AsSent<MovieBlacklistEntry>>>,
         },
     }
 
@@ -372,6 +391,7 @@ mod tool {
     pub struct EpisodeBlacklistView {
         /// Sonarr series id.
         #[serde(rename = "sonarrSeriesId")]
+        #[schemars(with = "Option<i64>")]
         pub sonarr_series_id: Option<SeriesId>,
         /// Series title.
         #[serde(rename = "seriesTitle")]
@@ -410,6 +430,7 @@ mod tool {
     pub struct MovieBlacklistView {
         /// Radarr movie id.
         #[serde(rename = "radarrId")]
+        #[schemars(with = "Option<i64>")]
         pub radarr_id: Option<MovieId>,
         /// Movie title.
         pub title: Option<String>,

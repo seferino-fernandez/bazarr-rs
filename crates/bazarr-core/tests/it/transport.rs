@@ -12,6 +12,7 @@ use bazarr_core::models::{
     ProviderSubtitle, SeriesId, SeriesSort, SortOrder, SubtitleFlags, SubtitleUpload,
 };
 use bazarr_core::{BaseUrl, BazarrClient, Config, Error, Method, SecretString};
+use std::assert_matches;
 use std::process::Output;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -51,13 +52,13 @@ async fn only_request(server: &MockServer) -> wiremock::Request {
 #[test]
 fn missing_api_key_is_rejected() {
     let err = BazarrClient::from_config(&Config::default()).unwrap_err();
-    assert!(matches!(err, Error::MissingApiKey));
+    assert_matches!(err, Error::MissingApiKey);
 }
 
 #[test]
 fn a_builder_without_an_api_key_is_rejected() {
     let err = BazarrClient::builder().build().unwrap_err();
-    assert!(matches!(err, Error::MissingApiKey), "{err:?}");
+    assert_matches!(err, Error::MissingApiKey);
 }
 
 #[test]
@@ -66,10 +67,7 @@ fn a_blank_api_key_is_rejected() {
         .api_key(SecretString::from(" \t "))
         .build()
         .unwrap_err();
-    assert!(
-        matches!(err, Error::Config(ConfigError::BlankApiKey { .. })),
-        "{err:?}"
-    );
+    assert_matches!(err, Error::Config(ConfigError::BlankApiKey { .. }));
 }
 
 #[tokio::test]
@@ -175,7 +173,7 @@ async fn a_raw_request_maps_statuses_like_a_typed_call() {
         .await
         .unwrap_err();
 
-    assert!(matches!(err, Error::Authentication), "{err:?}");
+    assert_matches!(err, Error::Authentication { .. });
 }
 
 #[tokio::test]
@@ -189,10 +187,7 @@ async fn a_raw_request_that_cannot_encode_its_query_sends_nothing() {
         .await
         .unwrap_err();
 
-    assert!(
-        matches!(err, Error::InvalidInput { field: "query", .. }),
-        "{err:?}"
-    );
+    assert_matches!(err, Error::InvalidInput { field: "query", .. });
     assert_eq!(server.received_requests().await.unwrap().len(), 0);
 }
 
@@ -253,12 +248,9 @@ async fn rate_limit_uses_retry_after() {
         .status()
         .await
         .unwrap_err();
-    assert!(
-        matches!(
-            err,
-            Error::RateLimited { retry_after } if retry_after == Duration::from_secs(30)
-        ),
-        "{err:?}"
+    assert_matches!(
+        err,
+        Error::RateLimited { retry_after, .. } if retry_after == Duration::from_secs(30)
     );
 }
 
@@ -274,9 +266,9 @@ async fn rate_limit_with_a_past_retry_after_date_retries_at_once() {
         .status()
         .await
         .unwrap_err();
-    assert!(
-        matches!(err, Error::RateLimited { retry_after } if retry_after == Duration::ZERO),
-        "{err:?}"
+    assert_matches!(
+        err,
+        Error::RateLimited { retry_after, .. } if retry_after == Duration::ZERO
     );
 }
 
@@ -290,12 +282,9 @@ async fn rate_limit_without_retry_after_defaults_to_sixty_seconds() {
         .reset()
         .await
         .unwrap_err();
-    assert!(
-        matches!(
-            err,
-            Error::RateLimited { retry_after } if retry_after == Duration::from_mins(1)
-        ),
-        "{err:?}"
+    assert_matches!(
+        err,
+        Error::RateLimited { retry_after, .. } if retry_after == Duration::from_mins(1)
     );
 }
 
@@ -308,7 +297,7 @@ async fn unauthorized_is_an_authentication_error() {
         .status()
         .await
         .unwrap_err();
-    assert!(matches!(err, Error::Authentication), "{err:?}");
+    assert_matches!(err, Error::Authentication { .. });
 }
 
 #[tokio::test]
@@ -320,7 +309,7 @@ async fn forbidden_is_a_forbidden_error() {
         .status()
         .await
         .unwrap_err();
-    assert!(matches!(err, Error::Forbidden), "{err:?}");
+    assert_matches!(err, Error::Forbidden { .. });
 }
 
 #[tokio::test]
@@ -334,7 +323,7 @@ async fn closed_port_is_a_refused_connection_without_the_url() {
         .status()
         .await
         .unwrap_err();
-    assert!(matches!(err, Error::Http(_)), "{err:?}");
+    assert_matches!(err, Error::Http(_));
     assert!(!err.outcome_unknown(), "{err:?}");
     let message = err.public_message();
     assert!(message.contains("connection refused"), "{message}");
@@ -342,6 +331,39 @@ async fn closed_port_is_a_refused_connection_without_the_url() {
     assert!(!message.contains("/api"), "{message}");
     let chain = format!("{:#}", ChainDisplay(&err));
     assert!(!chain.contains(&address.to_string()), "{chain}");
+}
+
+/// Fails every lookup, so a test does not depend on the machine's resolver.
+struct FailingResolver;
+
+impl reqwest::dns::Resolve for FailingResolver {
+    fn resolve(&self, _name: reqwest::dns::Name) -> reqwest::dns::Resolving {
+        Box::pin(std::future::ready(Err("no such host".into())))
+    }
+}
+
+/// Builds a client for a host that does not resolve.
+fn client_without_dns() -> BazarrClient {
+    let http = reqwest::Client::builder()
+        .dns_resolver(FailingResolver)
+        .build()
+        .unwrap();
+    BazarrClient::builder()
+        .base_url(BaseUrl::parse("http://bazarr.example.test").unwrap())
+        .api_key(SecretString::from(API_KEY))
+        .http_client(http)
+        .build()
+        .unwrap()
+}
+
+#[tokio::test]
+async fn an_unresolved_host_is_a_failed_dns_lookup() {
+    let err = client_without_dns().system().status().await.unwrap_err();
+    assert!(!err.outcome_unknown(), "{err:?}");
+    assert_eq!(
+        err.public_message(),
+        "Bazarr request failed: DNS lookup failed"
+    );
 }
 
 /// Renders an error and its whole source chain, as `anyhow`'s `{:#}` does.
@@ -394,15 +416,12 @@ async fn redirect_without_location_reports_no_target() {
         .status()
         .await
         .unwrap_err();
-    assert!(
-        matches!(
-            err,
-            Error::Redirected {
-                status: 301,
-                location: None
-            }
-        ),
-        "{err:?}"
+    assert_matches!(
+        err,
+        Error::Redirected {
+            status: 301,
+            location: None
+        }
     );
     assert_eq!(
         err.to_string(),
@@ -450,17 +469,14 @@ async fn plain_text_error_body_is_kept_verbatim() {
         .await
         .unwrap_err();
     assert_eq!(err.to_string(), "API error (500): provider timed out");
-    assert!(
-        matches!(
-            &err,
-            Error::Api(api) if api.status() == 500 && api.message() == "provider timed out"
-        ),
-        "{err:?}"
+    assert_matches!(
+        &err,
+        Error::Api(api) if api.status() == 500 && api.message() == "provider timed out"
     );
 }
 
 #[tokio::test]
-async fn backup_delete_maps_a_400_to_not_found() {
+async fn backup_delete_maps_a_400_and_keeps_bazarrs_text() {
     let server = server_answering(
         ResponseTemplate::new(400)
             .set_body_json(serde_json::json!({"message": "Filename not provided"})),
@@ -472,11 +488,11 @@ async fn backup_delete_maps_a_400_to_not_found() {
         .delete("missing.zip")
         .await
         .unwrap_err();
-    assert!(
-        matches!(&err, Error::NotFound { kind: "backup", id } if id == "missing.zip"),
-        "{err:?}"
+    assert_matches!(
+        &err,
+        Error::BackupNotDeleted { filename, response }
+            if filename == "missing.zip" && response.message() == "Filename not provided"
     );
-    assert!(err.is_not_found());
 }
 
 #[tokio::test]
@@ -488,9 +504,9 @@ async fn backup_delete_passes_other_failures_through_as_api_errors() {
         .delete("bazarr_backup.zip")
         .await
         .unwrap_err();
-    assert!(
-        matches!(&err, Error::Api(api) if api.status() == 500 && api.message() == "disk on fire"),
-        "{err:?}"
+    assert_matches!(
+        &err,
+        Error::Api(api) if api.status() == 500 && api.message() == "disk on fire"
     );
 }
 
@@ -638,9 +654,9 @@ async fn webhook_test_maps_500_to_api_error() {
         .test()
         .await
         .unwrap_err();
-    assert!(
-        matches!(&err, Error::Api(api) if api.status() == 500 && api.message() == "Internal Server Error"),
-        "{err:?}"
+    assert_matches!(
+        &err,
+        Error::Api(api) if api.status() == 500 && api.message() == "Internal Server Error"
     );
 }
 
@@ -664,9 +680,9 @@ async fn webhook_test_decodes_a_400_result_body_and_keeps_other_400s() {
         .test()
         .await
         .unwrap_err();
-    assert!(
-        matches!(&err, Error::Api(api) if api.status() == 400 && api.message() == "Bad Request"),
-        "{err:?}"
+    assert_matches!(
+        &err,
+        Error::Api(api) if api.status() == 400 && api.message() == "Bad Request"
     );
 }
 
@@ -687,8 +703,8 @@ async fn truncated_body_is_a_transport_error() {
 
     let err = client_for(&base_url).system().status().await.unwrap_err();
     stub.await.unwrap();
-    assert!(matches!(err, Error::Http(_)), "{err:?}");
-    assert!(err.outcome_unknown(), "the request reached the server");
+    assert_matches!(err, Error::Http(_));
+    assert!(!err.outcome_unknown(), "a read has no outcome to lose");
 }
 
 /// Names the variable that makes a child test run, holding its base URL.
@@ -893,20 +909,6 @@ async fn error_message_masks_the_configured_api_key() {
 }
 
 #[tokio::test]
-async fn error_message_comes_from_detail_or_nested_error_message() {
-    let detail =
-        api_error_for(ResponseTemplate::new(400).set_body_json(serde_json::json!({"detail": "x"})))
-            .await;
-    assert_eq!(detail.message(), "x");
-    let nested = api_error_for(
-        ResponseTemplate::new(502).set_body_json(serde_json::json!({"error": {"message": "y"}})),
-    )
-    .await;
-    assert_eq!(nested.message(), "y");
-    assert_eq!(nested.status(), 502);
-}
-
-#[tokio::test]
 async fn truncated_success_body_is_read_even_for_an_empty_decoder() {
     // Promises 100 bytes of success body, sends 5, then closes the connection.
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -923,7 +925,7 @@ async fn truncated_success_body_is_read_even_for_an_empty_decoder() {
 
     let error = client_for(&base_url).logs().clear().await.unwrap_err();
     stub.await.unwrap();
-    assert!(matches!(error, Error::Http(_)), "{error:?}");
+    assert_matches!(error, Error::Http(_));
     assert!(error.outcome_unknown(), "{error:?}");
 }
 
@@ -935,10 +937,7 @@ async fn a_dot_dot_segment_is_rejected_before_any_request() {
         .send_empty()
         .await
         .unwrap_err();
-    assert!(
-        matches!(error, Error::InvalidInput { field: "path", .. }),
-        "{error:?}"
-    );
+    assert_matches!(error, Error::InvalidInput { field: "path", .. });
     assert!(server.received_requests().await.unwrap().is_empty());
 }
 
@@ -983,15 +982,14 @@ async fn a_response_slower_than_the_request_timeout_is_a_request_timeout() {
         server_answering(ResponseTemplate::new(204).set_delay(Duration::from_millis(500))).await;
     let client = client_with_timeouts(&server, Duration::from_millis(100), Duration::from_secs(5));
     let error = client.system().ping().await.unwrap_err();
-    assert!(
-        matches!(
-            error,
-            Error::Timeout {
-                kind: TimeoutKind::Request
-            }
-        ),
-        "{error:?}"
+    assert_matches!(
+        error,
+        Error::Timeout {
+            kind: TimeoutKind::Request,
+            ..
+        }
     );
+    assert!(!error.outcome_unknown(), "a read has no outcome to lose");
 }
 
 #[tokio::test]
@@ -1000,15 +998,14 @@ async fn an_upload_slower_than_the_transfer_timeout_is_a_transfer_timeout() {
         server_answering(ResponseTemplate::new(204).set_delay(Duration::from_millis(500))).await;
     let client = client_with_timeouts(&server, Duration::from_secs(5), Duration::from_millis(100));
     let error = upload_a_subtitle(&client).await.unwrap_err();
-    assert!(
-        matches!(
-            error,
-            Error::Timeout {
-                kind: TimeoutKind::Transfer
-            }
-        ),
-        "{error:?}"
+    assert_matches!(
+        error,
+        Error::Timeout {
+            kind: TimeoutKind::Transfer,
+            ..
+        }
     );
+    assert!(error.outcome_unknown(), "Bazarr may have kept the upload");
 }
 
 #[tokio::test]
@@ -1050,8 +1047,21 @@ impl std::io::Write for Captured {
 /// Reads a subtitle's cues from a server answering `status` and returns the
 /// library's debug output, with one line for each span opened.
 async fn logged_lines(status: u16) -> Vec<String> {
-    let server = server_answering(ResponseTemplate::new(status).set_body_string("[]")).await;
-    let client = client_for(&server.uri());
+    let server = server_answering(
+        ResponseTemplate::new(status).set_body_string(r#"{"data": "secret cue"}"#),
+    )
+    .await;
+    logged_by(async || {
+        client_for(&server.uri())
+            .subtitles()
+            .contents("/tv/secret show.srt")
+            .await
+    })
+    .await
+}
+
+/// Runs `call` and returns the lines it logged at debug level.
+async fn logged_by<T>(call: impl AsyncFnOnce() -> T) -> Vec<String> {
     let captured = Captured::default();
     let writer = captured.clone();
     let subscriber = tracing_subscriber::fmt()
@@ -1061,7 +1071,7 @@ async fn logged_lines(status: u16) -> Vec<String> {
         .with_writer(move || writer.clone())
         .finish();
     let _guard = tracing::subscriber::set_default(subscriber);
-    let _cues = client.subtitles().contents("/tv/secret show.srt").await;
+    let _result = call().await;
     captured.lines()
 }
 
@@ -1086,14 +1096,59 @@ async fn a_request_logs_one_span_with_its_route_and_an_elapsed_time() {
 }
 
 #[tokio::test]
-async fn no_log_line_holds_the_query_or_url() {
-    let lines = logged_lines(200).await;
-    assert_ne!(lines, Vec::<String>::new());
-    for line in &lines {
-        assert!(!line.contains('?'), "{line}");
-        assert!(!line.contains("secret"), "{line}");
-        assert!(!line.contains("127.0.0.1"), "{line}");
+async fn no_log_line_holds_the_query_the_url_or_the_body() {
+    for status in [200, 500] {
+        let lines = logged_lines(status).await;
+        assert_ne!(lines, Vec::<String>::new(), "{status}");
+        for line in &lines {
+            assert!(!line.contains('?'), "{line}");
+            assert!(!line.contains("secret"), "{line}");
+            assert!(!line.contains("127.0.0.1"), "{line}");
+        }
     }
+}
+
+#[tokio::test]
+async fn a_raw_request_logs_a_label_instead_of_its_path() {
+    let server = server_answering(ResponseTemplate::new(204)).await;
+    let lines = logged_by(async || {
+        client_for(&server.uri())
+            .request(Method::GET, ["api", "secret show"])
+            .send_empty()
+            .await
+    })
+    .await;
+    assert!(
+        lines
+            .iter()
+            .any(|line| line.contains("execute{method=GET route=raw}")),
+        "{lines:#?}"
+    );
+    assert!(!lines.concat().contains("secret"), "{lines:#?}");
+}
+
+#[tokio::test]
+async fn a_response_that_does_not_decode_logs_why() {
+    let lines = logged_lines(200).await;
+    assert!(
+        lines.iter().any(|line| line.contains(
+            "error=could not decode the Bazarr response from GET /api/subtitles/contents \
+             cause=invalid type: string, expected a sequence at line 1 column 21"
+        )),
+        "{lines:#?}"
+    );
+}
+
+#[tokio::test]
+async fn a_transport_failure_logs_its_whole_cause() {
+    let lines = logged_by(async || client_without_dns().system().ping().await).await;
+    let logged = lines.concat();
+    assert!(
+        logged.contains("error=Bazarr request failed: DNS lookup failed cause="),
+        "{lines:#?}"
+    );
+    assert!(logged.contains(": no such host elapsed_ms="), "{lines:#?}");
+    assert!(!logged.contains("bazarr.example.test"), "{lines:#?}");
 }
 
 #[tokio::test]

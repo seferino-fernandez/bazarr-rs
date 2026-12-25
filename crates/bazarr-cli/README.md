@@ -50,9 +50,11 @@ CPU core count.
 
 Lists Bazarr pages take `--page` (from 1, default 1) and `--page-size` (1 to
 1000, default 50), and table output ends with a `Page P of T (N records)`
-footer. On the wanted lists, `--episode-id` and `--movie-id` (repeatable) keep
-only those ids; Bazarr then ignores paging and returns every match, so no
-paging footer is printed:
+footer, except for blacklists, whose size Bazarr does not report.
+
+The wanted and history lists can keep only the ids given with `--episode-id` or
+`--movie-id` (repeatable on the wanted lists). They then return every match,
+unless you give `--page` or `--page-size`, and count just the matches:
 
 ```shell
 bazarr episodes wanted list --page 2 --page-size 25
@@ -85,6 +87,14 @@ bazarr --output json status | jq '.bazarr_version'
 bazarr --output csv status > status.csv
 ```
 
+JSON holds each record exactly as Bazarr sent it: the same fields in the same
+order, with empty (`null`) and unknown ones included. Tables and CSV show the most
+useful columns. A history row's `action` is a number in JSON and its name, such as
+`Download`, in a table or CSV.
+
+Bazarr's text is printed as Bazarr sent it, escape codes included, so a title
+that holds terminal codes can recolour or clear your terminal.
+
 Write commands (actions, subtitle grab/download/upload/delete, blacklist changes, profile
 changes, task runs, job control, and so on) print a receipt: the operation that ran and
 the ids it targeted. Under `table` it is one line, such as
@@ -102,10 +112,11 @@ bazarr --output json series set-profile 5 6 --profile-id 2 | jq .
 # }
 ```
 
-`queued` is `true` only for a queued operation (subtitle sync, translate and extract, and
-backup create): Bazarr has queued a job, not finished the work. The table line then
+`queued` is `true` when what you asked for has not happened yet: Bazarr accepts a
+subtitle download, grab, upload, sync, translate or extract, `search-missing`,
+`search-wanted`, a backup or a task run and does it later. The table line then
 starts with `Queued` instead of `Done`, stderr gets
-``bazarr: note: queued; check `bazarr system jobs list` `` after the output, and the
+``bazarr: note: accepted, not done yet; see `bazarr system jobs list` `` after the output, and the
 command exits with status 4.
 
 `completions` writes a script, so it rejects `--output json` and `--output csv` with a
@@ -114,13 +125,13 @@ usage error, as does `man`.
 ## Destructive commands
 
 Commands that perform a destructive operation,
-such as deleting subtitles, changing the blacklist, syncing or modding a subtitle in
-place, clearing logs, emptying or deleting jobs, deleting a backup, and clearing a
-language profile, ask for confirmation before they send anything. Each one says so in
+such as deleting subtitles, changing the blacklist, syncing or modding a subtitle,
+running a system task, clearing logs, emptying or deleting jobs, deleting a
+backup, and clearing a language profile, ask for confirmation before they send anything. Each one says so in
 its `--help`.
 
-When stdin is a terminal, the command names the operation on stderr and asks
-`Proceed? [y/N]`. Only `y` or `yes` (any case) proceeds; anything else, including an
+When stdin and stderr are both a terminal, the command names the operation on
+stderr and asks `Proceed? [y/N]`. Only `y` or `yes` (any case) proceeds; anything else, including an
 empty answer, aborts and sends nothing.
 
 The global `--yes` / `-y` flag skips the question. It is accepted before or after the
@@ -130,8 +141,8 @@ subcommand:
 bazarr system jobs empty failed --yes
 ```
 
-**Scripts and CI must pass `--yes`.** When stdin is not a terminal and `--yes` is
-absent, a destructive command fails closed: it sends no request, prints
+**Scripts and CI must pass `--yes`.** When stdin or stderr is not a terminal and
+`--yes` is absent, a destructive command fails closed: it sends no request, prints
 `<operation> is destructive; pass --yes to run it non-interactively` on stderr, and
 exits with status 2. Declining an interactive `[y/N]` prompt aborts and exits with
 status 1. Every other command, such as `set-profile --profile-id`,
@@ -161,10 +172,11 @@ highest first:
 `RUST_LOG` > `-v`/`-q` (when passed) > `BAZARR_LOG_LEVEL` / config `[log] level` > default (errors only)
 
 An invalid `BAZARR_LOG_LEVEL` or `[log] level` is ignored with a one-line
-warning on stderr, and the CLI falls back to errors only. Without `RUST_LOG`,
-the level applies to `bazarr_core`, `bazarr_catalog` and `bazarr_cli`. Log
-lines go to stderr, coloured only when stderr is a terminal and `NO_COLOR` is
-unset.
+warning on stderr, and the CLI falls back to errors only. An invalid `RUST_LOG`,
+such as a word on its own that is not a level, is ignored with a warning too, and
+an empty one counts as unset. Without `RUST_LOG`, the level applies to
+`bazarr_core`, `bazarr_catalog` and `bazarr_cli`. Log lines go to stderr,
+coloured only when stderr is a terminal and `NO_COLOR` is unset.
 
 Prefer `BAZARR_API_KEY` or config over `--api-key` to avoid exposing the key in
 process listings (e.g. `ps`).

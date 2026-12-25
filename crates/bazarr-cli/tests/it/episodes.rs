@@ -13,7 +13,7 @@ use crate::common::{
     FIRST_PAGE, MemoryBazarr, SubtitleFile, assert_multipart_file, assert_write, cells,
     fixture_json,
 };
-use serde_json::json;
+use serde_json::{Value, json};
 
 #[tokio::test(flavor = "multi_thread")]
 async fn episodes_list_prints_table() {
@@ -41,7 +41,7 @@ async fn episodes_list_prints_table() {
         bazarr.single_request(),
         request_of(async |c| {
             c.episodes()
-                .list(&EpisodeSelector::new(vec![SeriesId::new(1).unwrap()], vec![]).unwrap())
+                .list(&EpisodeSelector::series(vec![SeriesId::new(1).unwrap()]).unwrap())
                 .await
         })
         .await
@@ -49,24 +49,13 @@ async fn episodes_list_prints_table() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn episodes_list_repeats_series_and_episode_ids() {
+async fn episodes_list_repeats_series_ids() {
     let bazarr =
         MemoryBazarr::with_response(Method::GET, "/api/episodes", Canned::ok(fixtures::EPISODES));
     bazarr
         .run(
             "table",
-            &[
-                "episodes",
-                "list",
-                "--series-id",
-                "1",
-                "--episode-id",
-                "10",
-                "--series-id",
-                "2",
-                "--episode-id",
-                "11",
-            ],
+            &["episodes", "list", "--series-id", "1", "--series-id", "2"],
         )
         .await
         .success();
@@ -75,16 +64,32 @@ async fn episodes_list_repeats_series_and_episode_ids() {
         request_of(async |c| {
             c.episodes()
                 .list(
-                    &EpisodeSelector::new(
-                        vec![SeriesId::new(1).unwrap(), SeriesId::new(2).unwrap()],
-                        vec![EpisodeId::new(10).unwrap(), EpisodeId::new(11).unwrap()],
-                    )
+                    &EpisodeSelector::series(vec![
+                        SeriesId::new(1).unwrap(),
+                        SeriesId::new(2).unwrap(),
+                    ])
                     .unwrap(),
                 )
                 .await
         })
         .await
     );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn episodes_list_takes_one_kind_of_id() {
+    let bazarr = MemoryBazarr::new();
+    let run = bazarr
+        .run(
+            "table",
+            &["episodes", "list", "--series-id", "1", "--episode-id", "99"],
+        )
+        .await;
+    assert!(run.usage_error().starts_with(
+        "error: the argument '--series-id <SERIES_ID>' cannot be used with \
+         '--episode-id <EPISODE_ID>'\n"
+    ));
+    bazarr.assert_no_request();
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -102,7 +107,7 @@ async fn episodes_list_prints_empty_message() {
         bazarr.single_request(),
         request_of(async |c| {
             c.episodes()
-                .list(&EpisodeSelector::new(vec![], vec![EpisodeId::new(99).unwrap()]).unwrap())
+                .list(&EpisodeSelector::episodes(vec![EpisodeId::new(99).unwrap()]).unwrap())
                 .await
         })
         .await
@@ -127,7 +132,7 @@ async fn episodes_list_prints_json() {
         bazarr.single_request(),
         request_of(async |c| {
             c.episodes()
-                .list(&EpisodeSelector::new(vec![SeriesId::new(1).unwrap()], vec![]).unwrap())
+                .list(&EpisodeSelector::series(vec![SeriesId::new(1).unwrap()]).unwrap())
                 .await
         })
         .await
@@ -263,8 +268,8 @@ async fn episodes_grab_subtitles_sends_true_flags() {
             "--forced",
             "--original-format",
         ],
-        &json!({"operation": "grab_subtitles", "episodeIds": [10], "count": 1, "queued": false}),
-        "Done grab_subtitles for episode 10",
+        &json!({"operation": "grab_subtitles", "episodeIds": [10], "count": 1, "queued": true}),
+        "Queued grab_subtitles for episode 10",
     )
     .await;
 }
@@ -289,8 +294,18 @@ async fn episodes_download_subtitles_sends_false_flags_by_default() {
     .await;
     assert_write(
         expected,
-        &["episodes", "subtitles", "download", "--series-id", "1", "10", "--language", "fr"],
-        &json!({"operation": "download_subtitles", "episodeIds": [10], "count": 1, "queued": false}), "Done download_subtitles for episode 10",
+        &[
+            "episodes",
+            "subtitles",
+            "download",
+            "--series-id",
+            "1",
+            "10",
+            "--language",
+            "fr",
+        ],
+        &json!({"operation": "download_subtitles", "episodeIds": [10], "count": 1, "queued": true}),
+        "Queued download_subtitles for episode 10",
     )
     .await;
 }
@@ -420,11 +435,39 @@ async fn episodes_upload_subtitles_sends_flags_and_multipart_file() {
             "--file",
             file.path().to_str().unwrap(),
         ],
-        &json!({"operation": "upload_subtitles", "episodeIds": [10], "count": 1, "queued": false}),
-        "Done upload_subtitles for episode 10",
+        &json!({"operation": "upload_subtitles", "episodeIds": [10], "count": 1, "queued": true}),
+        "Queued upload_subtitles for episode 10",
     )
     .await;
     assert_multipart_file(&request, "Show.S01E02.en.srt", contents);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn uploading_a_missing_file_is_a_usage_error() {
+    let bazarr = MemoryBazarr::new();
+    let run = bazarr
+        .run(
+            "table",
+            &[
+                "episodes",
+                "subtitles",
+                "upload",
+                "10",
+                "--series-id",
+                "1",
+                "--language",
+                "en",
+                "--file",
+                "no-such-file.srt",
+            ],
+        )
+        .await;
+    assert_eq!(
+        run.usage_error(),
+        "bazarr: invalid path: subtitle file no-such-file.srt could not be read: \
+         entity not found\n"
+    );
+    bazarr.assert_no_request();
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -473,23 +516,12 @@ async fn episodes_list_wanted_sends_start_and_length() {
     assert_eq!(run.text_lines(), ["Page 1 of 3 (12 records)"]);
     assert_eq!(
         bazarr.single_request(),
-        request_of(async |c| {
-            c.wanted()
-                .episodes(
-                    Paging {
-                        start: Some(0),
-                        length: Some(5),
-                    },
-                    &[],
-                )
-                .await
-        })
-        .await
+        request_of(async |c| { c.wanted().episodes(Paging::window(0, 5), &[],).await }).await
     );
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn episodes_list_wanted_sends_episode_ids_without_paging_footer() {
+async fn episodes_list_wanted_sends_episode_ids() {
     let bazarr = MemoryBazarr::with_response(
         Method::GET,
         "/api/episodes/wanted",
@@ -516,7 +548,8 @@ async fn episodes_list_wanted_sends_episode_ids_without_paging_footer() {
             cells(&["Breaking Bad", "1x02", "Cat's in the Bag...", "fr", "10"]),
         ]
     );
-    assert_eq!(run.text_lines(), [] as [&str; 0]);
+    // The fixture's one row is every match; its `total` of 12 is not used.
+    assert_eq!(run.text_lines(), ["Page 1 of 1 (1 record)"]);
     assert_eq!(
         bazarr.single_request(),
         request_of(async |c| {
@@ -529,6 +562,29 @@ async fn episodes_list_wanted_sends_episode_ids_without_paging_footer() {
         })
         .await
     );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_wanted_list_filtered_by_id_returns_every_match() {
+    for (route, id, args) in [
+        (
+            "/api/episodes/wanted",
+            "sonarrEpisodeId",
+            ["episodes", "wanted", "list", "--episode-id", "10"],
+        ),
+        (
+            "/api/movies/wanted",
+            "radarrId",
+            ["movies", "wanted", "list", "--movie-id", "10"],
+        ),
+    ] {
+        let rows: Vec<Value> = (1..=60).map(|n| json!({ id: n })).collect();
+        let reply = json!({ "data": rows, "total": 60 });
+        let bazarr = MemoryBazarr::with_response(Method::GET, route, Canned::json(&reply));
+        let printed = bazarr.run("json", &args).await.json();
+        assert_eq!(printed["data"], reply["data"], "{args:?}");
+        assert_eq!(printed["total"], 60, "{args:?}");
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]

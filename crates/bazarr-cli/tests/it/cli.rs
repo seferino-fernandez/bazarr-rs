@@ -1,16 +1,13 @@
 //! CLI behavior and process-level smoke tests.
 
 use bazarr_core::Method;
-use bazarr_core::testing::{Canned, request_of};
-use bazarr_core::{
-    models::BlacklistSelector, models::JobId, models::MediaKind, models::MovieId,
-    models::ProfileId, models::ProviderSubtitle, models::SeriesId,
-};
+use bazarr_core::testing::Canned;
 
-use crate::common::{MemoryBazarr, UNREACHABLE, command, spawn};
+use crate::common::{MemoryBazarr, UNREACHABLE, command, empty_config, spawn, std_command};
 
 use predicates::prelude::{Predicate, PredicateBooleanExt};
-use predicates::str::contains;
+use predicates::str::{contains, starts_with};
+use serde_json::json;
 
 #[test]
 fn completions_generates_static_script() {
@@ -47,7 +44,9 @@ fn man_generates_pages() {
         .args(["man", dir.to_str().unwrap()])
         .assert()
         .success();
-    assert!(dir.join("bazarr.1").exists());
+    let written = dir.join("bazarr.1").exists();
+    std::fs::remove_dir_all(&dir).unwrap();
+    assert!(written);
 }
 
 #[test]
@@ -237,7 +236,7 @@ async fn episodes_list_requires_an_id_filter() {
 
 #[test]
 fn missing_api_key_errors_clearly() {
-    let env = bazarr_core::env::MapEnv::new().with("BAZARR_CONFIG", NO_CONFIG);
+    let env = bazarr_core::env::MapEnv::new().with("BAZARR_CONFIG", empty_config());
     let mut out = Vec::new();
     let mut err = Vec::new();
     let code = bazarr_cli::run_with_env(
@@ -294,200 +293,6 @@ async fn clear_profile_requires_an_id() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn series_clear_profile_sends_null_profile() {
-    let bazarr = MemoryBazarr::with_response(Method::POST, "/api/series", Canned::no_content());
-    let run = bazarr
-        .run("table", &["series", "clear-profile", "--yes", "1"])
-        .await;
-    assert!(
-        contains("Done clear_profile for series 1").eval(run.success()),
-        "{}",
-        run.stdout
-    );
-    assert_eq!(
-        bazarr.single_request(),
-        request_of(async |c| {
-            c.series()
-                .set_profile(&const { [SeriesId::new(1).unwrap()] }, None)
-                .await
-        })
-        .await
-    );
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn movies_clear_profile_sends_null_profile() {
-    let bazarr = MemoryBazarr::with_response(Method::POST, "/api/movies", Canned::no_content());
-    let run = bazarr
-        .run("table", &["movies", "clear-profile", "--yes", "1", "2"])
-        .await;
-    assert!(
-        contains("Done clear_profile for movies 1, 2").eval(run.success()),
-        "{}",
-        run.stdout
-    );
-    assert_eq!(
-        bazarr.single_request(),
-        request_of(async |c| {
-            c.movies()
-                .set_profile(
-                    &const { [MovieId::new(1).unwrap(), MovieId::new(2).unwrap()] },
-                    None,
-                )
-                .await
-        })
-        .await
-    );
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn series_set_profile_sends_profile_id() {
-    let bazarr = MemoryBazarr::with_response(Method::POST, "/api/series", Canned::no_content());
-    let run = bazarr
-        .run(
-            "table",
-            &["series", "set-profile", "1", "--profile-id", "5"],
-        )
-        .await;
-    assert!(
-        contains("Done set_profile for series 1").eval(run.success()),
-        "{}",
-        run.stdout
-    );
-    assert_eq!(
-        bazarr.single_request(),
-        request_of(async |c| {
-            c.series()
-                .set_profile(
-                    &const { [SeriesId::new(1).unwrap()] },
-                    Some(ProfileId::new(5).unwrap()),
-                )
-                .await
-        })
-        .await
-    );
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn system_jobs_delete_prints_deleted_job() {
-    let bazarr =
-        MemoryBazarr::with_response(Method::DELETE, "/api/system/jobs", Canned::no_content());
-    let run = bazarr
-        .run("table", &["system", "jobs", "delete", "--yes", "5"])
-        .await;
-    assert_eq!(run.success(), "Done delete_system_job for job 5\n");
-    assert_eq!(
-        bazarr.single_request(),
-        request_of(async |c| { c.jobs().delete(JobId::new(5).unwrap()).await }).await
-    );
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn episodes_blacklist_delete_prints_deleted_entry() {
-    let bazarr = MemoryBazarr::with_response(
-        Method::DELETE,
-        "/api/episodes/blacklist",
-        Canned::no_content(),
-    );
-    let run = bazarr
-        .run(
-            "table",
-            &[
-                "episodes",
-                "blacklist",
-                "delete",
-                "--yes",
-                "--provider",
-                "p",
-                "--subs-id",
-                "s",
-            ],
-        )
-        .await;
-    assert_eq!(run.success(), "Done delete_blacklist for subtitle s\n");
-    assert_eq!(
-        bazarr.single_request(),
-        request_of(async |c| {
-            c.blacklist()
-                .delete(
-                    MediaKind::Episode,
-                    &BlacklistSelector::Entry(ProviderSubtitle {
-                        provider: "p".to_owned(),
-                        subs_id: "s".to_owned(),
-                    }),
-                )
-                .await
-        })
-        .await
-    );
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn movies_blacklist_delete_prints_deleted_entry() {
-    let bazarr = MemoryBazarr::with_response(
-        Method::DELETE,
-        "/api/movies/blacklist",
-        Canned::no_content(),
-    );
-    let run = bazarr
-        .run(
-            "table",
-            &[
-                "movies",
-                "blacklist",
-                "delete",
-                "--yes",
-                "--provider",
-                "p",
-                "--subs-id",
-                "s",
-            ],
-        )
-        .await;
-    assert_eq!(run.success(), "Done delete_blacklist for subtitle s\n");
-    assert_eq!(
-        bazarr.single_request(),
-        request_of(async |c| {
-            c.blacklist()
-                .delete(
-                    MediaKind::Movie,
-                    &BlacklistSelector::Entry(ProviderSubtitle {
-                        provider: "p".to_owned(),
-                        subs_id: "s".to_owned(),
-                    }),
-                )
-                .await
-        })
-        .await
-    );
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn episodes_blacklist_delete_all_prints_cleared_blacklist() {
-    let bazarr = MemoryBazarr::with_response(
-        Method::DELETE,
-        "/api/episodes/blacklist",
-        Canned::no_content(),
-    );
-    let run = bazarr
-        .run(
-            "table",
-            &["episodes", "blacklist", "delete", "--yes", "--all"],
-        )
-        .await;
-    assert_eq!(run.success(), "Done delete_blacklist\n");
-    assert_eq!(
-        bazarr.single_request(),
-        request_of(async |c| {
-            c.blacklist()
-                .delete(MediaKind::Episode, &BlacklistSelector::All)
-                .await
-        })
-        .await
-    );
-}
-
-#[tokio::test(flavor = "multi_thread")]
 async fn history_stats_rejects_bad_time_frame() {
     let bazarr = MemoryBazarr::new();
     let run = bazarr
@@ -495,21 +300,6 @@ async fn history_stats_rejects_bad_time_frame() {
         .await;
     run.assert_code(2);
     assert!(contains("time-frame").eval(&run.stderr), "{}", run.stderr);
-    bazarr.assert_no_request();
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn history_stats_rejects_unknown_action_label() {
-    let bazarr = MemoryBazarr::new();
-    let run = bazarr
-        .run("table", &["history", "stats", "--action", "bogus"])
-        .await;
-    run.assert_code(1);
-    assert!(
-        contains("unknown action label").eval(&run.stderr),
-        "{}",
-        run.stderr
-    );
     bazarr.assert_no_request();
 }
 
@@ -534,21 +324,6 @@ async fn blacklist_delete_rejects_all_with_provider() {
     bazarr.assert_no_request();
 }
 
-#[tokio::test(flavor = "multi_thread")]
-async fn blacklist_delete_requires_a_selector() {
-    let bazarr = MemoryBazarr::new();
-    let run = bazarr
-        .run("table", &["episodes", "blacklist", "delete"])
-        .await;
-    run.assert_code(2);
-    assert!(
-        contains("specify all, or both").eval(&run.stderr),
-        "{}",
-        run.stderr
-    );
-    bazarr.assert_no_request();
-}
-
 /// Parameters are built before configuration loads, so arguments they reject
 /// are a usage error even when the configuration cannot be read.
 #[tokio::test(flavor = "multi_thread")]
@@ -568,11 +343,11 @@ async fn rejected_parameters_are_a_usage_error_before_config_loads() {
     let valid = bazarr
         .run_with_config(unreadable.clone(), "table", &args)
         .await;
-    assert!(
-        valid.failure().starts_with("bazarr: I/O error"),
-        "{}",
-        valid.stderr
+    let expected = format!(
+        "bazarr: configuration error: could not read the config file {}: ",
+        unreadable.display()
     );
+    assert!(valid.failure().starts_with(&expected), "{}", valid.stderr);
 
     let mut both_ids = args.to_vec();
     both_ids.extend(["--movie-id", "3"]);
@@ -587,6 +362,31 @@ async fn rejected_parameters_are_a_usage_error_before_config_loads() {
     );
     assert!(!stderr.contains("config"), "{stderr}");
     bazarr.assert_no_request();
+}
+
+#[cfg(unix)]
+#[test]
+fn the_default_config_file_may_be_missing_but_not_unreadable() {
+    let home = std::env::temp_dir().join(format!("bazarr-cli-home-{}", std::process::id()));
+    // An empty variable counts as unset, which leaves the default path.
+    let env = [("BAZARR_CONFIG", ""), ("HOME", home.to_str().unwrap())];
+    let missing = spawn("table", &["status"], &env);
+
+    let config = home.join(".config/bazarr/config.toml");
+    std::fs::create_dir_all(&config).unwrap();
+    let unreadable = spawn("table", &["status"], &env);
+    std::fs::remove_dir_all(&home).unwrap();
+
+    assert!(
+        attempted_request().eval(missing.failure()),
+        "{}",
+        missing.stderr
+    );
+    assert!(
+        contains(format!("config file {}", config.display())).eval(unreadable.failure()),
+        "{}",
+        unreadable.stderr
+    );
 }
 
 /// Matches stderr carrying core's debug-level line for a failed request.
@@ -615,8 +415,6 @@ fn attempted_request() -> impl Predicate<str> {
     contains("connection refused")
 }
 
-const NO_CONFIG: &str = "/nonexistent/config.toml";
-
 #[test]
 fn log_level_env_enables_core_debug() {
     let run = spawn("table", &["status"], &[("BAZARR_LOG_LEVEL", "debug")]);
@@ -641,6 +439,35 @@ fn log_level_config_enables_core_debug() {
 }
 
 #[test]
+fn the_config_file_may_hold_the_mcp_table_but_no_unknown_one() {
+    let config = std::env::temp_dir().join(format!(
+        "bazarr-cli-tables-test-{}.toml",
+        std::process::id()
+    ));
+    let run_with = |text: &str| {
+        std::fs::write(&config, text).unwrap();
+        let env = [("BAZARR_CONFIG", config.to_str().unwrap())];
+        spawn("table", &["status"], &env)
+    };
+    let shared = run_with("[mcp]\nread_only = true\n");
+    let misspelled = run_with("[mpc]\nread_only = true\n");
+    std::fs::remove_file(&config).unwrap();
+
+    assert!(
+        attempted_request().eval(shared.failure()),
+        "{}",
+        shared.stderr
+    );
+    assert!(
+        contains(" at line 1, column 2: unknown key, expected one of `base_url`")
+            .and(contains("`mcp`"))
+            .eval(misspelled.failure()),
+        "{}",
+        misspelled.stderr
+    );
+}
+
+#[test]
 fn quiet_flag_overrides_log_level_env() {
     let run = spawn("table", &["status", "-q"], &[("BAZARR_LOG_LEVEL", "debug")]);
     assert!(
@@ -662,6 +489,36 @@ fn rust_log_overrides_flags_and_log_level_env() {
     assert!(
         attempted_request()
             .and(any_log_line().not())
+            .eval(run.failure()),
+        "{}",
+        run.stderr
+    );
+}
+
+#[test]
+fn an_invalid_rust_log_warns_and_leaves_the_flags_in_charge() {
+    for value in ["bazarr_core=debug=x", "loud"] {
+        let run = spawn("table", &["status", "-vvv"], &[("RUST_LOG", value)]);
+        let warning = format!(
+            "bazarr: warning: ignoring invalid RUST_LOG \"{value}\" \
+             (expected directives such as debug or bazarr_core=debug); using debug\n"
+        );
+        assert!(
+            starts_with(warning)
+                .and(core_debug_line())
+                .eval(run.failure()),
+            "{}",
+            run.stderr
+        );
+    }
+}
+
+#[test]
+fn an_empty_rust_log_counts_as_unset() {
+    let run = spawn("table", &["status", "-vvv"], &[("RUST_LOG", "")]);
+    assert!(
+        core_debug_line()
+            .and(contains("warning").not())
             .eval(run.failure()),
         "{}",
         run.stderr
@@ -696,6 +553,19 @@ fn invalid_log_level_warns_and_reports_errors_only() {
     );
 }
 
+#[test]
+fn verbose_logs_that_closed_stderr_refuses_do_not_stop_the_command() {
+    let (reader, writer) = std::io::pipe().unwrap();
+    drop(reader);
+    let status = std_command("bazarr")
+        .args(["--base-url", UNREACHABLE, "--api-key", "test-key"])
+        .args(["-vvvv", "status"])
+        .stderr(writer)
+        .status()
+        .unwrap();
+    assert_eq!(status.code(), Some(1));
+}
+
 /// Runs `bazarr -vvvv status` against a closed port with stderr captured,
 /// `NO_COLOR` set to `no_color` and `RUST_LOG` unset, returning stderr.
 fn trace_a_failed_request(no_color: Option<&str>) -> String {
@@ -725,4 +595,58 @@ fn verbose_logs_reach_redirected_stderr_without_escape_codes() {
         );
         assert!(!stderr.contains("\x1b["), "{no_color:?}: {stderr:?}");
     }
+}
+
+/// Text with escape codes, a bell, a line break and a tab.
+const AWKWARD: &str = "a\u{1b}[31m\u{9b}2J\u{7}b\n\tc";
+
+#[tokio::test(flavor = "multi_thread")]
+async fn messages_print_the_text_bazarr_sent_unchanged() {
+    let refused = Canned::status(
+        500.try_into().unwrap_or_default(),
+        json!({ "message": AWKWARD }).to_string(),
+    );
+    for (method, route, response, args) in [
+        (
+            Method::GET,
+            "/api/system/status",
+            Canned::json(&json!({"data": {"operating_system": AWKWARD}})),
+            &["status"][..],
+        ),
+        (
+            Method::GET,
+            "/api/system/ping",
+            Canned::json(&json!({ "status": AWKWARD })),
+            &["system", "ping"],
+        ),
+        (
+            Method::POST,
+            "/api/system/webhooks/test",
+            Canned::json(&json!({"data": {"success": true, "message": AWKWARD}})),
+            &["system", "webhooks", "test"],
+        ),
+        (Method::GET, "/api/movies", refused, &["movies", "list"]),
+    ] {
+        let run = MemoryBazarr::with_response(method, route, response)
+            .run("table", args)
+            .await;
+        let printed = format!("{}{}", run.stdout, run.stderr);
+        assert!(printed.contains(AWKWARD), "{args:?}: {printed:?}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn every_format_keeps_the_escape_codes_of_a_title() {
+    const TITLE: &str = "a\u{1b}[31m\u{9b}2J\u{7}b";
+    let bazarr = MemoryBazarr::with_response(
+        Method::GET,
+        "/api/movies",
+        Canned::json(&json!({"data": [{"radarrId": 3, "title": TITLE}], "total": 1})),
+    );
+    for format in ["table", "csv"] {
+        let run = bazarr.run(format, &["movies", "list"]).await;
+        assert!(run.success().contains(TITLE), "{format}: {:?}", run.stdout);
+    }
+    let parsed = bazarr.run("json", &["movies", "list"]).await.json();
+    assert_eq!(parsed["data"][0]["title"], TITLE);
 }

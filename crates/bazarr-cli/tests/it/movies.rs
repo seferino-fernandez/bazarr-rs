@@ -9,7 +9,7 @@ use bazarr_core::{
     models::LibraryKind, models::LibraryQuery, models::LibraryRef, models::MediaRef,
     models::MediaTarget, models::MovieId, models::MovieSort, models::Paging, models::ProfileFilter,
     models::ProfileId, models::ProviderGrabOptions, models::ProviderSubtitle, models::SortOrder,
-    models::SubtitleDeleteOptions, models::SubtitleFlags, models::SubtitleUpload,
+    models::SubtitleFlags, models::SubtitleUpload,
 };
 
 use crate::common::{
@@ -77,10 +77,7 @@ async fn movies_list_paging_sends_start_and_length_and_offsets_footer() {
         request_of(async |c| {
             c.movies()
                 .list(&LibraryQuery {
-                    paging: Paging {
-                        start: Some(20),
-                        length: Some(2),
-                    },
+                    paging: Paging::window(20, 2),
                     ..Default::default()
                 })
                 .await
@@ -159,10 +156,7 @@ async fn movies_list_passes_every_filter_and_prints_footer() {
         request_of(async |c| {
             c.movies()
                 .list(&LibraryQuery {
-                    paging: Paging {
-                        start: Some(0),
-                        length: Some(25),
-                    },
+                    paging: Paging::window(0, 25),
                     ids: vec![MovieId::new(3).unwrap()],
                     sort_by: Some(MovieSort::AudioLanguage),
                     sort_order: Some(SortOrder::Desc),
@@ -385,8 +379,8 @@ async fn movies_grab_subtitles_sends_false_flags_by_default() {
             "--subtitle",
             "gASVLQAAAA==opaque-blob",
         ],
-        &json!({"operation": "grab_subtitles", "movieIds": [3], "count": 1, "queued": false}),
-        "Done grab_subtitles for movie 3",
+        &json!({"operation": "grab_subtitles", "movieIds": [3], "count": 1, "queued": true}),
+        "Queued grab_subtitles for movie 3",
     )
     .await;
 }
@@ -418,45 +412,8 @@ async fn movies_download_subtitles_sends_forced_and_hi() {
             "--forced",
             "--hi",
         ],
-        &json!({"operation": "download_subtitles", "movieIds": [3], "count": 1, "queued": false}),
-        "Done download_subtitles for movie 3",
-    )
-    .await;
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn movies_delete_subtitles_sends_path() {
-    let expected = request_of(async |c| {
-        c.subtitles()
-            .delete(
-                MediaTarget::Movie(MovieId::new(3).unwrap()),
-                &SubtitleDeleteOptions {
-                    language: "en".to_owned(),
-                    flags: SubtitleFlags {
-                        forced: false,
-                        hi: false,
-                    },
-                    path: "/movies/Arrival.en.srt".to_owned(),
-                },
-            )
-            .await
-    })
-    .await;
-    assert_write(
-        expected,
-        &[
-            "movies",
-            "subtitles",
-            "delete",
-            "--yes",
-            "3",
-            "--language",
-            "en",
-            "--path",
-            "/movies/Arrival.en.srt",
-        ],
-        &json!({"operation": "delete_subtitles", "movieIds": [3], "count": 1, "queued": false}),
-        "Done delete_subtitles for movie 3",
+        &json!({"operation": "download_subtitles", "movieIds": [3], "count": 1, "queued": true}),
+        "Queued download_subtitles for movie 3",
     )
     .await;
 }
@@ -493,8 +450,8 @@ async fn movies_upload_subtitles_sends_flags_and_multipart_file() {
             "--forced",
             "--hi",
         ],
-        &json!({"operation": "upload_subtitles", "movieIds": [3], "count": 1, "queued": false}),
-        "Done upload_subtitles for movie 3",
+        &json!({"operation": "upload_subtitles", "movieIds": [3], "count": 1, "queued": true}),
+        "Queued upload_subtitles for movie 3",
     )
     .await;
     assert_multipart_file(&request, "Arrival.en.srt", contents);
@@ -534,8 +491,8 @@ async fn movies_search_missing_patches_action() {
     assert_write(
         expected,
         &["movies", "search-missing", "3"],
-        &json!({"operation": "search_missing", "movieIds": [3], "count": 1, "queued": false}),
-        "Done search_missing for movie 3",
+        &json!({"operation": "search_missing", "movieIds": [3], "count": 1, "queued": true}),
+        "Queued search_missing for movie 3",
     )
     .await;
 }
@@ -566,8 +523,8 @@ async fn movies_search_wanted_patches_library_wide_action() {
     assert_write(
         expected,
         &["movies", "search-wanted"],
-        &json!({"operation": "search_wanted", "count": 0, "queued": false}),
-        "Done search_wanted",
+        &json!({"operation": "search_wanted", "count": 0, "queued": true}),
+        "Queued search_wanted",
     )
     .await;
 }
@@ -613,23 +570,6 @@ async fn movies_set_profile_single_id_uses_singular_noun() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn movies_clear_profile_sends_null_profile() {
-    let expected = request_of(async |c| {
-        c.movies()
-            .set_profile(&const { [MovieId::new(3).unwrap()] }, None)
-            .await
-    })
-    .await;
-    assert_write(
-        expected,
-        &["movies", "clear-profile", "--yes", "3"],
-        &json!({"operation": "clear_profile", "movieIds": [3], "count": 1, "queued": false}),
-        "Done clear_profile for movie 3",
-    )
-    .await;
-}
-
-#[tokio::test(flavor = "multi_thread")]
 async fn movies_list_wanted_prints_table_and_paging_footer() {
     let bazarr = MemoryBazarr::with_response(
         Method::GET,
@@ -660,23 +600,12 @@ async fn movies_list_wanted_prints_table_and_paging_footer() {
     assert_eq!(run.text_lines(), ["Page 2 of 3 (3 records)"]);
     assert_eq!(
         bazarr.single_request(),
-        request_of(async |c| {
-            c.wanted()
-                .movies(
-                    Paging {
-                        start: Some(1),
-                        length: Some(1),
-                    },
-                    &[],
-                )
-                .await
-        })
-        .await
+        request_of(async |c| { c.wanted().movies(Paging::window(1, 1), &[],).await }).await
     );
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn movies_list_wanted_sends_radarr_id_without_paging_footer() {
+async fn movies_list_wanted_sends_radarr_id() {
     let bazarr = MemoryBazarr::with_response(
         Method::GET,
         "/api/movies/wanted",
@@ -692,7 +621,7 @@ async fn movies_list_wanted_sends_radarr_id_without_paging_footer() {
             cells(&["7", "Arrival", "de:hi"]),
         ]
     );
-    assert_eq!(run.text_lines(), [] as [&str; 0]);
+    assert_eq!(run.text_lines(), ["Page 1 of 1 (1 record)"]);
     assert_eq!(
         bazarr.single_request(),
         request_of(async |c| {

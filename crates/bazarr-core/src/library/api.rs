@@ -2,8 +2,8 @@ use super::build;
 use crate::Result;
 use crate::client::{Episodes, Languages, Library, Movies, SeriesHandle, Wanted};
 use crate::models::{
-    Episode, EpisodeSelector, LanguageProfile, LibraryQuery, Movie, MovieSort, Series, SeriesSort,
-    TargetedAction, WantedEpisode, WantedMovie,
+    AsSent, Episode, EpisodeSelector, LanguageProfile, LibraryQuery, Movie, MovieSort, Series,
+    SeriesSort, Tag, TargetedAction, WantedEpisode, WantedMovie,
 };
 use crate::models::{EpisodeId, LibraryKind, LibraryRef, MovieId, ProfileId, SeriesId};
 use crate::pagination::Page;
@@ -32,7 +32,7 @@ impl SeriesHandle<'_> {
     ///
     /// This method is cancel safe. Dropping the future aborts the in-flight HTTP request with no
     /// server-side effect.
-    pub async fn list(self, query: &LibraryQuery<SeriesSort>) -> Result<Page<Series>> {
+    pub async fn list(self, query: &LibraryQuery<SeriesSort>) -> Result<Page<AsSent<Series>>> {
         self.client.send(build::series_list(query)).await
     }
 }
@@ -41,8 +41,7 @@ impl Library<'_> {
     /// Lists the distinct tags in use on series or on movies.
     ///
     /// Sends `GET /api/series/tags` or `GET /api/movies/tags`, unwraps the
-    /// `data` envelope, and returns the tag names in the server's sorted
-    /// order.
+    /// `data` envelope, and returns the tags in the server's sorted order.
     ///
     /// # Errors
     ///
@@ -56,7 +55,7 @@ impl Library<'_> {
     ///
     /// This method is cancel safe. Dropping the future aborts the in-flight HTTP request with no
     /// server-side effect.
-    pub async fn tags(self, kind: LibraryKind) -> Result<Vec<String>> {
+    pub async fn tags(self, kind: LibraryKind) -> Result<Vec<AsSent<Tag>>> {
         self.client.send(build::library_tags(kind)).await
     }
 }
@@ -64,7 +63,7 @@ impl Library<'_> {
 impl Episodes<'_> {
     /// Fetches episodes belonging to selected Sonarr series or episode identifiers.
     ///
-    /// Sends `GET /api/episodes`, repeating `seriesid[]` and `episodeid[]`, and
+    /// Sends `GET /api/episodes`, repeating `seriesid[]` or `episodeid[]`, and
     /// unwraps the `data` envelope. An [`EpisodeSelector`] always holds at
     /// least one identifier, which Bazarr requires.
     ///
@@ -80,7 +79,7 @@ impl Episodes<'_> {
     ///
     /// This method is cancel safe. Dropping the future aborts the in-flight HTTP request with no
     /// server-side effect.
-    pub async fn list(self, selector: &EpisodeSelector) -> Result<Vec<Episode>> {
+    pub async fn list(self, selector: &EpisodeSelector) -> Result<Vec<AsSent<Episode>>> {
         self.client.send(build::episodes_list(selector)).await
     }
 }
@@ -108,7 +107,7 @@ impl Movies<'_> {
     ///
     /// This method is cancel safe. Dropping the future aborts the in-flight HTTP request with no
     /// server-side effect.
-    pub async fn list(self, query: &LibraryQuery<MovieSort>) -> Result<Page<Movie>> {
+    pub async fn list(self, query: &LibraryQuery<MovieSort>) -> Result<Page<AsSent<Movie>>> {
         self.client.send(build::movies_list(query)).await
     }
 }
@@ -118,9 +117,9 @@ impl Wanted<'_> {
     ///
     /// Sends `GET /api/episodes/wanted`. `paging` controls paging when set.
     /// `episode_ids` keeps only these Sonarr episodes, sent as repeated
-    /// `episodeid[]`; an empty slice sends no filter. A non-empty filter makes
-    /// Bazarr ignore `paging` and return every matching row, so the page's
-    /// `total` is [`Option::None`].
+    /// `episodeid[]`; an empty slice sends no filter. Bazarr does not page a
+    /// filtered list, so a filtered call fetches every matching row and cuts
+    /// the page from them.
     ///
     /// # Errors
     ///
@@ -138,7 +137,7 @@ impl Wanted<'_> {
         self,
         paging: Paging,
         episode_ids: &[EpisodeId],
-    ) -> Result<Page<WantedEpisode>> {
+    ) -> Result<Page<AsSent<WantedEpisode>>> {
         self.client
             .send(build::episodes_wanted(paging, episode_ids))
             .await
@@ -148,9 +147,9 @@ impl Wanted<'_> {
     ///
     /// Sends `GET /api/movies/wanted`. `paging` controls paging when set.
     /// `radarr_ids` keeps only these Radarr movies, sent as repeated
-    /// `radarrid[]`; an empty slice sends no filter. A non-empty filter makes
-    /// Bazarr ignore `paging` and return every matching row, so the page's
-    /// `total` is [`Option::None`].
+    /// `radarrid[]`; an empty slice sends no filter. Bazarr does not page a
+    /// filtered list, so a filtered call fetches every matching row and cuts
+    /// the page from them.
     ///
     /// # Errors
     ///
@@ -164,7 +163,11 @@ impl Wanted<'_> {
     ///
     /// This method is cancel safe. Dropping the future aborts the in-flight HTTP request with no
     /// server-side effect.
-    pub async fn movies(self, paging: Paging, radarr_ids: &[MovieId]) -> Result<Page<WantedMovie>> {
+    pub async fn movies(
+        self,
+        paging: Paging,
+        radarr_ids: &[MovieId],
+    ) -> Result<Page<AsSent<WantedMovie>>> {
         self.client
             .send(build::movies_wanted(paging, radarr_ids))
             .await
@@ -175,7 +178,8 @@ impl Library<'_> {
     /// Applies a subtitle action to one Sonarr series or Radarr movie.
     ///
     /// Sends `PATCH /api/series` (with `seriesid`) or `PATCH /api/movies`
-    /// (with `radarrid`) and a scan-disk, search-missing, or sync action.
+    /// (with `radarrid`) and a scan-disk, search-missing, or sync action. Bazarr
+    /// queues a search-missing and answers before the search runs.
     ///
     /// # Errors
     ///
@@ -201,7 +205,8 @@ impl Library<'_> {
     ///
     /// Sends `PATCH /api/series` or `PATCH /api/movies` with
     /// `action=search-wanted`. This operation is library-wide and takes no
-    /// series or movie identifier.
+    /// series or movie identifier. Bazarr queues the search and answers before
+    /// it runs.
     ///
     /// # Errors
     ///
@@ -239,7 +244,7 @@ impl Languages<'_> {
     ///
     /// This method is cancel safe. Dropping the future aborts the in-flight HTTP request with no
     /// server-side effect.
-    pub async fn profiles(self) -> Result<Vec<LanguageProfile>> {
+    pub async fn profiles(self) -> Result<Vec<AsSent<LanguageProfile>>> {
         self.client.send(build::language_profiles()).await
     }
 }

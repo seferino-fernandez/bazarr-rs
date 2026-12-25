@@ -1,22 +1,49 @@
 ---
 source: crates/bazarr-core/tests/it/goldens.rs
-expression: written
+expression: typed.first().unwrap()
 ---
 [
-  {
-    "items": [
-      {
-        "audio_exclude": "False",
-        "forced": "False",
-        "hi": "False",
-        "id": 1,
-        "language": "en"
-      }
-    ],
-    "mustContain": [],
-    "mustNotContain": [],
-    "name": "English",
-    "originalFormat": true,
-    "profileId": 1
-  }
+    LanguageProfile {
+        profile_id: ProfileId(
+            1,
+        ),
+        name: Some(
+            "English",
+        ),
+        cutoff: None,
+        items: Some(
+            [
+                ProfileItem {
+                    id: Some(
+                        1,
+                    ),
+                    language: Some(
+                        "en",
+                    ),
+                    audio_exclude: Some(
+                        "False",
+                    ),
+                    audio_only_include: Some(
+                        "False",
+                    ),
+                    hi: Some(
+                        "False",
+                    ),
+                    forced: Some(
+                        "False",
+                    ),
+                },
+            ],
+        ),
+        must_contain: Some(
+            [],
+        ),
+        must_not_contain: Some(
+            [],
+        ),
+        original_format: Some(
+            true,
+        ),
+        tag: None,
+    },
 ]

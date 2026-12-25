@@ -75,10 +75,7 @@ async fn series_list_page_two_of_ten_sends_start_ten_and_length_ten() {
         request_of(async |c| {
             c.series()
                 .list(&LibraryQuery {
-                    paging: Paging {
-                        start: Some(10),
-                        length: Some(10),
-                    },
+                    paging: Paging::window(10, 10),
                     ..Default::default()
                 })
                 .await
@@ -275,11 +272,11 @@ async fn series_tags_list_prints_tag_table() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn series_tags_list_prints_json_names() {
+async fn series_tags_list_prints_json() {
     let bazarr =
         MemoryBazarr::with_response(Method::GET, "/api/series/tags", Canned::ok(fixtures::TAGS));
     let parsed = bazarr.run("json", &["series", "tags", "list"]).await.json();
-    assert_eq!(parsed, json!(["4k", "anime"]));
+    assert_eq!(parsed, json!([{"tag": "4k"}, {"tag": "anime"}]));
     assert_eq!(
         bazarr.single_request(),
         request_of(async |c| { c.library().tags(LibraryKind::Series).await }).await
@@ -416,8 +413,8 @@ async fn series_search_missing_patches_action() {
     assert_write(
         expected,
         &["series", "search-missing", "5"],
-        &json!({"operation": "search_missing", "seriesIds": [5], "count": 1, "queued": false}),
-        "Done search_missing for series 5",
+        &json!({"operation": "search_missing", "seriesIds": [5], "count": 1, "queued": true}),
+        "Queued search_missing for series 5",
     )
     .await;
 }
@@ -448,8 +445,8 @@ async fn series_search_wanted_patches_library_wide_action() {
     assert_write(
         expected,
         &["series", "search-wanted"],
-        &json!({"operation": "search_wanted", "count": 0, "queued": false}),
-        "Done search_wanted",
+        &json!({"operation": "search_wanted", "count": 0, "queued": true}),
+        "Queued search_wanted",
     )
     .await;
 }
@@ -470,26 +467,6 @@ async fn series_set_profile_pairs_each_repeated_id_with_the_profile() {
         &["series", "set-profile", "5", "6", "--profile-id", "2"],
         &json!({"operation": "set_profile", "seriesIds": [5, 6], "count": 2, "queued": false}),
         "Done set_profile for series 5, 6",
-    )
-    .await;
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn series_clear_profile_sends_null_profile() {
-    let expected = request_of(async |c| {
-        c.series()
-            .set_profile(
-                &const { [SeriesId::new(5).unwrap(), SeriesId::new(6).unwrap()] },
-                None,
-            )
-            .await
-    })
-    .await;
-    assert_write(
-        expected,
-        &["series", "clear-profile", "--yes", "5", "6"],
-        &json!({"operation": "clear_profile", "seriesIds": [5, 6], "count": 2, "queued": false}),
-        "Done clear_profile for series 5, 6",
     )
     .await;
 }

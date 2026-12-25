@@ -4,6 +4,7 @@ use crate::models::LibraryKind;
 use crate::models::{EpisodeId, MovieId, ProfileId, SeriesId};
 use crate::pagination::Paging;
 use crate::test_support::*;
+use std::assert_matches;
 
 #[test]
 fn series_sort_display_matches_every_wire_value() {
@@ -97,13 +98,14 @@ fn profile_filter_parses_an_id_or_none_and_rejects_anything_else() {
     );
     for bad in ["abc", ""] {
         let err = bad.parse::<ProfileFilter>().unwrap_err();
-        assert!(matches!(
+        assert_matches!(
             &err,
             Error::InvalidInput {
                 field: "profile",
                 ..
-            }
-        ));
+            },
+            "{bad:?}"
+        );
         assert_eq!(
             err.to_string(),
             format!("invalid profile: `{bad}` is not a numeric profile id or `none`")
@@ -112,32 +114,39 @@ fn profile_filter_parses_an_id_or_none_and_rejects_anything_else() {
 }
 
 #[test]
-fn episode_selector_accepts_either_list() {
-    EpisodeSelector::new(vec![SeriesId::new(1).unwrap()], Vec::new()).unwrap();
-    EpisodeSelector::new(Vec::new(), vec![EpisodeId::new(10).unwrap()]).unwrap();
-    let both = EpisodeSelector::new(
-        vec![SeriesId::new(1).unwrap()],
-        vec![EpisodeId::new(10).unwrap()],
-    )
-    .unwrap();
-    assert_eq!(both.series_ids(), &const { [SeriesId::new(1).unwrap()] });
-    assert_eq!(both.episode_ids(), &const { [EpisodeId::new(10).unwrap()] });
+fn episode_selector_holds_one_kind_of_id() {
+    let series = vec![SeriesId::new(1).unwrap()];
+    let episodes = vec![EpisodeId::new(10).unwrap()];
+    assert_eq!(
+        EpisodeSelector::from_parts(series.clone(), Vec::new()).unwrap(),
+        EpisodeSelector::series(series.clone()).unwrap()
+    );
+    assert_eq!(
+        EpisodeSelector::from_parts(Vec::new(), episodes.clone()).unwrap(),
+        EpisodeSelector::episodes(episodes.clone()).unwrap()
+    );
+    let err = EpisodeSelector::from_parts(series, episodes).unwrap_err();
+    assert_eq!(
+        err.to_string(),
+        "invalid selector: specify series ids or episode ids, not both"
+    );
 }
 
 #[test]
-fn episode_selector_rejects_two_empty_lists() {
-    let err = EpisodeSelector::new(Vec::new(), Vec::new()).unwrap_err();
-    assert!(matches!(
-        err,
-        Error::InvalidInput {
-            field: "selector",
-            ..
-        }
-    ));
-    assert_eq!(
-        err.to_string(),
-        "invalid selector: specify at least one series id or episode id"
-    );
+fn episode_selector_rejects_an_empty_list() {
+    for (kind, err) in [
+        ("series", EpisodeSelector::series(Vec::new()).unwrap_err()),
+        (
+            "episodes",
+            EpisodeSelector::episodes(Vec::new()).unwrap_err(),
+        ),
+    ] {
+        assert_eq!(
+            err.to_string(),
+            "invalid selector: specify at least one series id or episode id",
+            "{kind}"
+        );
+    }
 }
 
 #[test]
@@ -164,13 +173,13 @@ fn profile_filter_is_absent_when_unset() {
 #[test]
 fn profile_filter_rejects_both() {
     let err = ProfileFilter::from_parts(Some(ProfileId::new(3).unwrap()), true).unwrap_err();
-    assert!(matches!(
+    assert_matches!(
         err,
         Error::InvalidInput {
             field: "profile",
             ..
         }
-    ));
+    );
     assert_eq!(
         err.to_string(),
         "invalid profile: set either profile_id or no_profile, not both"
@@ -243,7 +252,7 @@ fn decodes_language_profile_original_format_as_bool_int_or_string() {
 #[test]
 fn decodes_series_page_and_its_total() {
     let page = decode(&build::series_list(&LibraryQuery::default()), "series_page");
-    assert_eq!(page.total, Some(137));
+    assert_eq!(page.total, 137);
     assert_eq!(page.data.len(), 1);
     let series = &page.data[0];
     assert_eq!(series.sonarr_series_id, SeriesId::new(1).unwrap());
@@ -263,20 +272,17 @@ fn decodes_series_page_and_its_total() {
         &build::series_list(&LibraryQuery::default()),
         "series_page_filtered",
     );
-    assert_eq!(filtered.total, Some(2));
+    assert_eq!(filtered.total, 2);
     assert_eq!(filtered.data.len(), 1);
 }
 
 #[test]
-fn decodes_tag_names_in_server_order() {
-    assert_eq!(
-        decode(&build::library_tags(LibraryKind::Series), "tags"),
-        ["4k", "anime"]
-    );
-    assert_eq!(
-        decode(&build::library_tags(LibraryKind::Movie), "tags"),
-        ["4k", "anime"]
-    );
+fn decodes_tags_in_server_order() {
+    for kind in [LibraryKind::Series, LibraryKind::Movie] {
+        let tags = decode(&build::library_tags(kind), "tags");
+        let names: Vec<&str> = tags.iter().map(|tag| tag.tag.as_str()).collect();
+        assert_eq!(names, ["4k", "anime"]);
+    }
 }
 
 #[test]
@@ -327,7 +333,7 @@ fn decodes_upstream_subtitle_ids_when_present() {
 #[test]
 fn decodes_movies_page() {
     let page = decode(&build::movies_list(&LibraryQuery::default()), "movies_page");
-    assert_eq!(page.total, Some(1));
+    assert_eq!(page.total, 1);
     let movie = &page.data[0];
     assert_eq!(movie.radarr_id, MovieId::new(7).unwrap());
     assert_eq!(movie.title.as_deref(), Some("Arrival"));
@@ -344,7 +350,7 @@ fn decodes_wanted_pages() {
         &build::episodes_wanted(Paging::default(), &[]),
         "episodes_wanted_page",
     );
-    assert_eq!(episodes.total, Some(12));
+    assert_eq!(episodes.total, 12);
     let wanted_episode = &episodes.data[0];
     assert_eq!(
         wanted_episode.sonarr_episode_id,
@@ -363,7 +369,7 @@ fn decodes_wanted_pages() {
         &build::movies_wanted(Paging::default(), &[]),
         "movies_wanted_page",
     );
-    assert_eq!(movies.total, Some(3));
+    assert_eq!(movies.total, 3);
     let wanted_movie = &movies.data[0];
     assert_eq!(wanted_movie.radarr_id, MovieId::new(7).unwrap());
     assert_eq!(wanted_movie.title.as_deref(), Some("Arrival"));

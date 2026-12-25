@@ -1,6 +1,7 @@
 //! Serves MCP over standard input and standard output.
 
 use rmcp::ServiceExt;
+use rmcp::service::QuitReason;
 
 use crate::config::ServerConfig;
 use crate::tools::{AppTools, Settings};
@@ -21,16 +22,40 @@ pub(crate) fn build_tools(config: &ServerConfig, client: bazarr_core::BazarrClie
 ///
 /// # Errors
 ///
-/// Returns an error when the MCP service cannot start, or the transport fails
-/// while waiting for shutdown.
+/// Returns an error when the MCP service cannot start, or one of its tasks
+/// crashes.
 pub(crate) async fn serve(
     config: &ServerConfig,
     api_client: bazarr_core::BazarrClient,
 ) -> anyhow::Result<()> {
     let tools = build_tools(config, api_client);
     let service = tools.serve(rmcp::transport::io::stdio()).await?;
-    service.waiting().await?;
+    stopped(service.waiting().await?)
+}
+
+/// The outcome of a server that stopped for `reason`: a failure only when one
+/// of its own tasks crashed.
+fn stopped(reason: QuitReason) -> anyhow::Result<()> {
+    if let QuitReason::JoinError(error) = reason {
+        anyhow::bail!("the server stopped after an internal failure: {error}");
+    }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use rmcp::service::QuitReason;
+
+    use super::stopped;
+
+    #[tokio::test]
+    async fn a_crashed_server_task_is_a_failure() {
+        let task = tokio::spawn(std::future::pending::<()>());
+        task.abort();
+        let crash = QuitReason::JoinError(task.await.unwrap_err());
+        assert!(stopped(crash).is_err());
+        stopped(QuitReason::Closed).unwrap();
+    }
 }
 
 #[cfg(test)]

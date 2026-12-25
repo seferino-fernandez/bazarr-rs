@@ -5,6 +5,9 @@ expression: "capture(&name, &run)"
 {
   "data": [
     {
+      "radarrId": 7,
+      "title": "Arrival",
+      "sceneName": "arrival.2016.1080p",
       "missing_subtitles": [
         {
           "name": "German",
@@ -14,12 +17,9 @@ expression: "capture(&name, &run)"
           "hi": true
         }
       ],
-      "radarrId": 7,
-      "sceneName": "arrival.2016.1080p",
       "tags": [
         "4k"
-      ],
-      "title": "Arrival"
+      ]
     }
   ],
   "total": 3

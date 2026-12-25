@@ -1,1 +1,4 @@
+# The MCP instructions and crate READMEs are compiled in, so a Windows checkout
+# must not give them CRLF line endings.
+* text=auto eol=lf
 Cargo.lock -diff

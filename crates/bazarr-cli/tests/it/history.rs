@@ -5,12 +5,11 @@
 use bazarr_core::Method;
 use bazarr_core::testing::{Canned, fixtures, request_of};
 use bazarr_core::{
-    models::EpisodeId, models::HistoryAction, models::HistoryStatsOptions,
-    models::HistoryTimeFrame, models::MovieId, models::Paging,
+    models::HistoryAction, models::HistoryStatsOptions, models::HistoryTimeFrame, models::Paging,
 };
 
 use crate::common::{FIRST_PAGE, MemoryBazarr, cells, fixture_json};
-use serde_json::json;
+use serde_json::{Value, json};
 
 #[tokio::test(flavor = "multi_thread")]
 async fn history_stats_prints_both_sections() {
@@ -177,16 +176,16 @@ async fn history_stats_prints_typed_csv() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn history_stats_unknown_action_label_sends_no_request() {
+async fn history_stats_unknown_action_label_is_a_usage_error_without_a_request() {
     let bazarr = MemoryBazarr::new();
     let run = bazarr
         .run("table", &["history", "stats", "--action", "nope"])
         .await;
-    assert_eq!(
-        run.failure(),
-        "bazarr: invalid action: unknown action label 'nope' (expected one of: delete, download, manual, \
-         upgrade, upload, sync, translated)\n"
-    );
+    assert!(run.usage_error().starts_with(
+        "error: invalid value 'nope' for '--action <ACTION>': invalid action: unknown action \
+         label 'nope' (expected one of: delete, download, manual, upgrade, upload, sync, \
+         translated)\n"
+    ));
     bazarr.assert_no_request();
 }
 
@@ -242,45 +241,58 @@ async fn episodes_history_list_prints_table_and_paging_footer() {
     assert_eq!(run.text_lines(), ["Page 6 of 69 (137 records)"]);
     assert_eq!(
         bazarr.single_request(),
-        request_of(async |c| {
-            c.history()
-                .episodes(
-                    Paging {
-                        start: Some(10),
-                        length: Some(2),
-                    },
-                    None,
-                )
-                .await
-        })
-        .await
+        request_of(async |c| { c.history().episodes(Paging::window(10, 2), None,).await }).await
     );
 }
 
+/// Asserts `args`, a history list filtered to one item, returns all 60 of its
+/// rows, or the page asked for, and sends only `query`.
+///
+/// Bazarr counts every item's history in `total`, so the reply says 137.
+async fn assert_pages_one_items_history(
+    args: &[&str],
+    route: &'static str,
+    title: &str,
+    query: (&'static str, &str),
+) {
+    let rows: Vec<Value> = (1..=60)
+        .map(|n| json!({ title: format!("Event {n}") }))
+        .collect();
+    let reply = json!({ "data": rows, "total": 137 });
+    for (paging, events, footer) in [
+        (&[][..], 1..=60, "Page 1 of 1 (60 records)"),
+        (&["--page", "1"], 1..=50, "Page 1 of 2 (60 records)"),
+        (&["--page", "2"], 51..=60, "Page 2 of 2 (60 records)"),
+        (&["--page-size", "20"], 1..=20, "Page 1 of 3 (60 records)"),
+    ] {
+        let bazarr = MemoryBazarr::with_response(Method::GET, route, Canned::json(&reply));
+        let run = bazarr.run("table", &[args, paging].concat()).await;
+        let titles: Vec<String> = run
+            .table()
+            .into_iter()
+            .skip(1)
+            .filter_map(|row| row.get(1).cloned())
+            .collect();
+        let expected: Vec<String> = events.map(|n| format!("Event {n}")).collect();
+        assert_eq!(titles, expected, "{paging:?}");
+        assert_eq!(run.text_lines(), [footer]);
+        assert_eq!(
+            bazarr.single_request().query,
+            [(query.0, query.1.to_owned())],
+            "{paging:?}"
+        );
+    }
+}
+
 #[tokio::test(flavor = "multi_thread")]
-async fn episodes_history_list_episode_filter_suppresses_footer() {
-    let bazarr = MemoryBazarr::with_response(
-        Method::GET,
+async fn episodes_history_list_pages_one_episodes_whole_history() {
+    assert_pages_one_items_history(
+        &["episodes", "history", "list", "--episode-id", "42"],
         "/api/episodes/history",
-        Canned::ok(fixtures::EPISODES_HISTORY_PAGE),
-    );
-    let run = bazarr
-        .run(
-            "table",
-            &["episodes", "history", "list", "--episode-id", "42"],
-        )
-        .await;
-    assert_eq!(run.table(), episode_history_rows());
-    assert!(run.text_lines().is_empty(), "{}", run.stdout);
-    assert_eq!(
-        bazarr.single_request(),
-        request_of(async |c| {
-            c.history()
-                .episodes(FIRST_PAGE, Some(EpisodeId::new(42).unwrap()))
-                .await
-        })
-        .await
-    );
+        "seriesTitle",
+        ("episodeid", "42"),
+    )
+    .await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -301,7 +313,7 @@ async fn episodes_history_list_prints_empty_message() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn episodes_history_list_prints_json_with_action_code_and_label() {
+async fn episodes_history_list_prints_json_with_the_action_code() {
     let bazarr = MemoryBazarr::with_response(
         Method::GET,
         "/api/episodes/history",
@@ -312,10 +324,7 @@ async fn episodes_history_list_prints_json_with_action_code_and_label() {
         .await
         .json();
     assert_eq!(parsed["total"], 137);
-    assert_eq!(
-        parsed["data"][0]["action"],
-        json!({"code": 1, "label": "Download"})
-    );
+    assert_eq!(parsed["data"][0]["action"], 1);
     assert_eq!(parsed["data"][0]["sonarrEpisodeId"], 42);
     assert_eq!(parsed["data"][0]["subs_id"], "abc");
     assert_eq!(parsed["data"][0]["subtitles_path"], "/tv/bb/s01e01.en.srt");
@@ -367,45 +376,14 @@ async fn movies_history_list_prints_table_and_paging_footer() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn movies_history_list_radarr_filter_suppresses_footer() {
-    let bazarr = MemoryBazarr::with_response(
-        Method::GET,
+async fn movies_history_list_pages_one_movies_whole_history() {
+    assert_pages_one_items_history(
+        &["movies", "history", "list", "--movie-id", "3"],
         "/api/movies/history",
-        Canned::ok(fixtures::MOVIES_HISTORY_PAGE),
-    );
-    let run = bazarr
-        .run(
-            "table",
-            &[
-                "movies",
-                "history",
-                "list",
-                "--page",
-                "1",
-                "--page-size",
-                "5",
-                "--movie-id",
-                "3",
-            ],
-        )
-        .await;
-    assert_eq!(run.table(), movie_history_rows());
-    assert!(run.text_lines().is_empty(), "{}", run.stdout);
-    assert_eq!(
-        bazarr.single_request(),
-        request_of(async |c| {
-            c.history()
-                .movies(
-                    Paging {
-                        start: Some(0),
-                        length: Some(5),
-                    },
-                    Some(MovieId::new(3).unwrap()),
-                )
-                .await
-        })
-        .await
-    );
+        "title",
+        ("radarrid", "3"),
+    )
+    .await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -426,7 +404,7 @@ async fn movies_history_list_prints_empty_message() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn movies_history_list_prints_json_with_action_code_and_label() {
+async fn movies_history_list_prints_json_with_the_action_code() {
     let bazarr = MemoryBazarr::with_response(
         Method::GET,
         "/api/movies/history",
@@ -437,10 +415,7 @@ async fn movies_history_list_prints_json_with_action_code_and_label() {
         .await
         .json();
     assert_eq!(parsed["total"], 3);
-    assert_eq!(
-        parsed["data"][0]["action"],
-        json!({"code": 4, "label": "Upload"})
-    );
+    assert_eq!(parsed["data"][0]["action"], 4);
     assert_eq!(parsed["data"][0]["radarrId"], 7);
     assert_eq!(parsed["data"][0]["language"]["code2"], "en");
     assert_eq!(

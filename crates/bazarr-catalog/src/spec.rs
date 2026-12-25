@@ -17,8 +17,14 @@ pub struct Spec {
     pub long_about: Option<&'static str>,
     /// The safety policy both adapters gate and annotate with.
     pub policy: Policy,
-    /// Whether Bazarr only queues a job for the operation, so success means
-    /// the job was queued, not that the work is done.
+    /// What a destructive operation does to the user's data, for an adapter to
+    /// say when it asks to confirm one; `None` for every other operation.
+    ///
+    /// It says "cannot be undone" only when Bazarr keeps nothing to restore
+    /// from.
+    pub consequence: Option<&'static str>,
+    /// Whether Bazarr answers before it does what was asked for, so success
+    /// means the work was accepted, not that it is done.
     pub queued: bool,
     /// Where the operation appears in the CLI, if the CLI exposes it.
     #[cfg(feature = "cli")]
@@ -37,9 +43,13 @@ pub struct Spec {
 pub struct Policy {
     /// The operation changes no state anywhere.
     pub read_only: bool,
-    /// Indicates whether the operation removes or rewrites existing state.
+    /// Whether the operation's purpose is to remove or rewrite something.
     ///
-    /// `Some(true)` is what both adapters confirm before running.
+    /// `Some(true)` is what both adapters confirm before running. A write
+    /// meant to add a subtitle (a download, grab, upload, translation or
+    /// extraction) is not destructive, even though it can replace a file for
+    /// the same language. The help of a download, grab or upload says so.
+    /// Running a system task is, because some tasks remove data.
     pub destructive: Option<bool>,
     /// Repeating the operation with the same input has no further effect.
     pub idempotent: bool,
@@ -77,10 +87,16 @@ impl Policy {
         open_world: true,
     };
     /// A [`Policy::CLOSED_UPDATE`] that loses data, such as clearing a
-    /// profile or rewriting a subtitle file.
+    /// profile.
     pub const DESTRUCTIVE_UPDATE: Self = Self {
         destructive: Some(true),
         ..Self::CLOSED_UPDATE
+    };
+    /// Rewrites data, such as modding a subtitle file; repeating it changes the
+    /// data again.
+    pub const DESTRUCTIVE_EDIT: Self = Self {
+        idempotent: false,
+        ..Self::DESTRUCTIVE_UPDATE
     };
     /// A [`Policy::EXTERNAL_ACTION`] that also loses data.
     pub const DESTRUCTIVE_EXTERNAL_ACTION: Self = Self {

@@ -2,6 +2,9 @@
 
 use std::io::{self, BufRead, IsTerminal, Write};
 
+use anstream::stream::RawStream;
+use anstream::{AutoStream, ColorChoice};
+
 /// Holds the standard streams one CLI run reads from and writes to.
 ///
 /// Passed to [`run`](crate::run), [`run_with_env`](crate::run_with_env), and
@@ -37,7 +40,8 @@ pub struct Stdio<'a, O: ?Sized, E: ?Sized, I: ?Sized> {
 /// Implemented for [`Vec<u8>`] (non-terminal, uncolored) as well as
 /// [`io::StdoutLock`] and [`io::StderrLock`].
 pub trait Output: Write {
-    /// Returns `true` when table rendering should use terminal-width detection.
+    /// Returns `true` when the handle is a terminal: tables on stdout then fit
+    /// its width, and stderr can ask for confirmation.
     ///
     /// Defaults to `false`.
     fn is_terminal(&self) -> bool {
@@ -72,7 +76,7 @@ impl Output for io::StdoutLock<'_> {
         IsTerminal::is_terminal(self)
     }
     fn color(&self) -> bool {
-        anstream::AutoStream::choice(&io::stdout()) != anstream::ColorChoice::Never
+        takes_ansi(io::stdout())
     }
 }
 
@@ -81,8 +85,18 @@ impl Output for io::StderrLock<'_> {
         IsTerminal::is_terminal(self)
     }
     fn color(&self) -> bool {
-        anstream::AutoStream::choice(&io::stderr()) != anstream::ColorChoice::Never
+        takes_ansi(io::stderr())
     }
+}
+
+/// Returns `true` when ANSI escapes written to `stream` are wanted and shown as
+/// colour.
+///
+/// A Windows console prints escapes as text until asked to interpret them,
+/// which building the [`AutoStream`] does. An old console that refuses is left
+/// without colour.
+pub(crate) fn takes_ansi(stream: impl RawStream) -> bool {
+    AutoStream::auto(stream).current_choice() == ColorChoice::AlwaysAnsi
 }
 
 impl Input for io::StdinLock<'_> {

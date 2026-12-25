@@ -1,19 +1,22 @@
 //! The checks every tool call passes before it runs, in order: the
-//! read-only gate, undeclared argument keys, decoding, then confirmation.
-//! Each check runs before anything with an effect, so a malformed call never
-//! prompts the user and a refused call never reaches Bazarr.
+//! read-only gate, undeclared argument keys, the arguments themselves, then
+//! confirmation. Each check runs before anything with an effect, so an invalid
+//! call never prompts the user and a refused call never reaches Bazarr.
 //!
-//! Error text names argument keys, schema paths and expected types, never a
-//! submitted value, because a value may be a credential.
+//! Their error text names argument keys, schema paths, expected types and words
+//! the schema lists, never any other submitted value, because it may be a
+//! credential. An error from the call itself can name one: an upload that
+//! cannot be read names its path.
 
+use bazarr_catalog::McpOperation;
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, JsonObject,
 };
 use rmcp::service::RequestContext;
 use rmcp::{ErrorData, RoleServer};
-use serde::de::DeserializeOwned;
 use serde_json::Value;
 
+use super::catalogue::Entry;
 use super::confirm::{self, InteractiveVerdict, Policy, Verdict};
 use super::handler::AppTools;
 
@@ -68,7 +71,7 @@ impl AppTools {
         if let Some(refusal) = undeclared_keys(arguments, entry.declared_keys) {
             return refuse(refusal);
         }
-        if let Err(refusal) = (entry.decode)(arguments) {
+        if let Err(refusal) = (entry.check)(arguments) {
             return refuse(refusal);
         }
         match confirm::policy(
@@ -83,8 +86,8 @@ impl AppTools {
                  confirm_destructive = \"auto\" / BAZARR_MCP_CONFIRM_DESTRUCTIVE=auto",
                 request.name
             )),
-            Policy::ElicitStateless => self.confirm_stateless(request),
-            Policy::ElicitInteractive => self.confirm_interactive(context, request).await,
+            Policy::ElicitStateless => self.confirm_stateless(entry, request),
+            Policy::ElicitInteractive => self.confirm_interactive(context, entry, request).await,
         }
     }
 
@@ -92,10 +95,11 @@ impl AppTools {
     /// to one.
     fn confirm_stateless(
         &self,
+        entry: Entry,
         request: &CallToolRequestParams,
     ) -> Result<Option<CallToolResponse>, ErrorData> {
         let Some(sealed) = request.request_state.as_deref() else {
-            return match confirm::confirmation_request(&self.codec, request) {
+            return match confirm::confirmation_request(&self.codec, entry, request) {
                 Ok(input_required) => Ok(Some(input_required.into())),
                 Err(message) => refuse(message),
             };
@@ -115,9 +119,10 @@ impl AppTools {
     async fn confirm_interactive(
         &self,
         context: &RequestContext<RoleServer>,
+        entry: Entry,
         request: &CallToolRequestParams,
     ) -> Result<Option<CallToolResponse>, ErrorData> {
-        match confirm::elicit_interactive(context, request.name.as_ref()).await {
+        match confirm::elicit_interactive(context, entry, request).await {
             Ok(InteractiveVerdict::Confirmed) => Ok(None),
             Ok(InteractiveVerdict::Declined(reason)) => {
                 refuse(format!("confirmation_declined: {reason}"))
@@ -163,17 +168,16 @@ fn undeclared_keys(arguments: &JsonObject, declared: &[&str]) -> Option<String> 
     ))
 }
 
-/// Whether `arguments` decode into parameters `P`.
+/// Whether `arguments` decode into the parameters of `O` and fit together.
 ///
 /// The router decodes them again to run the call; this pass only proves they
-/// decode before anyone is asked to confirm.
+/// are valid before anyone is asked to confirm.
 ///
 /// # Errors
 ///
-/// Returns an `invalid_arguments` message naming the failing field path.
-pub(super) fn decodes<P: DeserializeOwned>(arguments: &JsonObject) -> Result<(), String> {
-    serde_path_to_error::deserialize::<_, P>(Value::Object(arguments.clone()))
-        .map(drop)
+/// Returns an `invalid_arguments` message naming the failing argument.
+pub(super) fn check<O: McpOperation>(arguments: &JsonObject) -> Result<(), String> {
+    let args = serde_path_to_error::deserialize::<_, O::Args>(Value::Object(arguments.clone()))
         .map_err(|error| {
             let reason = reason(&error.inner().to_string());
             let path = error.path().to_string();
@@ -182,15 +186,19 @@ pub(super) fn decodes<P: DeserializeOwned>(arguments: &JsonObject) -> Result<(),
             } else {
                 format!("invalid_arguments: {path}: {reason}")
             }
-        })
+        })?;
+    O::params(args)
+        .and_then(|(params, _shape)| O::check(&params))
+        .map_err(|refusal| format!("invalid_arguments: {refusal}"))
 }
 
 /// `message` with any quoted submitted value dropped.
-fn reason(message: &str) -> String {
+pub(super) fn reason(message: &str) -> String {
     let kind = VALUE_QUOTING_KINDS
         .into_iter()
         .find(|kind| message.starts_with(kind));
-    match (kind, message.split_once(", expected ")) {
+    // The last one, because the value itself can hold the same words.
+    match (kind, message.rsplit_once(", expected ")) {
         (Some(kind), Some((_value, expected))) => format!("{kind}; expected {expected}"),
         (Some(kind), None) => kind.to_owned(),
         (None, _) => message.to_owned(),
@@ -199,7 +207,12 @@ fn reason(message: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use bazarr_core::testing::InMemory;
+    use rmcp::model::JsonObject;
+    use serde_json::json;
+
     use super::reason;
+    use crate::test_support::tools_over;
 
     #[test]
     fn a_quoted_value_is_dropped_and_the_expectation_kept() {
@@ -219,7 +232,30 @@ mod tests {
             ),
             ("missing field `id`", "missing field `id`"),
         ] {
-            assert_eq!(reason(message), expected);
+            assert_eq!(reason(message), expected, "{message}");
+        }
+    }
+
+    #[test]
+    fn no_refusal_repeats_a_submitted_value() {
+        let refusals: Vec<String> = tools_over(&InMemory::new())
+            .entries
+            .values()
+            .flat_map(|entry| entry.declared_keys.iter().map(|key| (entry.check, *key)))
+            .flat_map(|(check, key)| {
+                [
+                    json!("SENTINEL"),
+                    json!("SENTINEL, expected SENTINEL"),
+                    json!(["SENTINEL"]),
+                    json!({ "SENTINEL": 1 }),
+                ]
+                .map(|value| check(&JsonObject::from_iter([(key.to_owned(), value)])))
+            })
+            .filter_map(Result::err)
+            .collect();
+        assert!(!refusals.is_empty(), "no value was refused");
+        for refusal in refusals {
+            assert!(!refusal.contains("SENTINEL"), "{refusal}");
         }
     }
 }

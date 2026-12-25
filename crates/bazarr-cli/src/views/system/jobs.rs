@@ -1,7 +1,7 @@
 //! The views of `system jobs`.
 
 use bazarr_catalog::ops::system::{self, DeleteJobParams, EmptyQueueParams, ListJobsParams};
-use bazarr_core::models::SystemJob;
+use bazarr_core::models::{AsSent, Paging, SystemJob};
 
 use crate::output::Outcome;
 use crate::output::{self, ListView};
@@ -9,15 +9,22 @@ use crate::views::{View, receipt_views};
 
 const JOB_HEADERS: [&str; 5] = ["Id", "Name", "Status", "Progress", "Last Run"];
 
-const JOB_VIEW: ListView<[SystemJob], 5> = ListView {
+const JOB_VIEW: ListView<[AsSent<SystemJob>], 5> = ListView {
     headers: JOB_HEADERS,
     rows: job_rows,
     empty: "No jobs.",
 };
 
 impl View for system::ListSystemJobs {
-    fn outcome(output: Vec<SystemJob>, _params: &ListJobsParams) -> Outcome {
-        Outcome::list(&JOB_VIEW, output, |items| items, None)
+    fn outcome(output: Vec<AsSent<SystemJob>>, params: &ListJobsParams) -> Outcome {
+        let filtered = params.id.is_some() || params.status.is_some();
+        Outcome::part_of_list(
+            &JOB_VIEW,
+            output,
+            |items| items,
+            Paging::default(),
+            filtered,
+        )
     }
 }
 
@@ -29,7 +36,7 @@ receipt_views!(
     system::DeleteSystemJob => |params: &DeleteJobParams| format!("delete job {}", params.id),
 );
 
-fn job_rows(jobs: &[SystemJob]) -> Vec<[String; 5]> {
+fn job_rows(jobs: &[AsSent<SystemJob>]) -> Vec<[String; 5]> {
     jobs.iter()
         .map(|j| {
             [
@@ -61,9 +68,10 @@ pub(crate) mod tests {
     use bazarr_core::models::{JobId, JobStatus};
 
     use super::*;
+    use crate::test_support::sent;
 
-    fn jobs() -> Vec<SystemJob> {
-        vec![
+    fn jobs() -> Vec<AsSent<SystemJob>> {
+        sent(&[
             SystemJob {
                 job_id: JobId::new(4).unwrap(),
                 job_name: Some("Sync".to_string()),
@@ -86,7 +94,7 @@ pub(crate) mod tests {
                 progress_max: None,
                 progress_message: None,
             },
-        ]
+        ])
     }
 
     #[test]

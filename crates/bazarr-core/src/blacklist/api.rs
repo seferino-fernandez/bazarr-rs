@@ -2,7 +2,7 @@ use super::build;
 use crate::Result;
 use crate::client::Blacklist;
 use crate::models::{
-    BlacklistAddOptions, BlacklistSelector, EpisodeBlacklistEntry, MovieBlacklistEntry,
+    AsSent, BlacklistAddOptions, BlacklistSelector, EpisodeBlacklistEntry, MovieBlacklistEntry,
 };
 use crate::models::{MediaKind, MediaTarget, ProviderSubtitle};
 use crate::pagination::Paging;
@@ -25,7 +25,7 @@ impl Blacklist<'_> {
     ///
     /// This method is cancel safe. Dropping the future aborts the in-flight HTTP request with no
     /// server-side effect.
-    pub async fn episodes(self, paging: Paging) -> Result<Vec<EpisodeBlacklistEntry>> {
+    pub async fn episodes(self, paging: Paging) -> Result<Vec<AsSent<EpisodeBlacklistEntry>>> {
         self.client.send(build::episodes_blacklist(paging)).await
     }
 
@@ -46,7 +46,7 @@ impl Blacklist<'_> {
     ///
     /// This method is cancel safe. Dropping the future aborts the in-flight HTTP request with no
     /// server-side effect.
-    pub async fn movies(self, paging: Paging) -> Result<Vec<MovieBlacklistEntry>> {
+    pub async fn movies(self, paging: Paging) -> Result<Vec<AsSent<MovieBlacklistEntry>>> {
         self.client.send(build::movies_blacklist(paging)).await
     }
 

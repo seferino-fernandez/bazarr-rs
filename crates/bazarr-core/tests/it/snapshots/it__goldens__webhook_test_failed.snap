@@ -1,8 +1,12 @@
 ---
 source: crates/bazarr-core/tests/it/goldens.rs
-expression: written
+expression: typed.first().unwrap()
 ---
-{
-  "message": "Authentication failed - check username and password",
-  "success": false
+WebhookTestResult {
+    success: Some(
+        false,
+    ),
+    message: Some(
+        "Authentication failed - check username and password",
+    ),
 }

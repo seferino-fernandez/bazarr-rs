@@ -1,7 +1,9 @@
 use super::build;
 use crate::Result;
 use crate::client::History;
-use crate::models::{EpisodeHistoryEntry, HistoryStats, HistoryStatsOptions, MovieHistoryEntry};
+use crate::models::{
+    AsSent, EpisodeHistoryEntry, HistoryStats, HistoryStatsOptions, MovieHistoryEntry,
+};
 use crate::models::{EpisodeId, MovieId};
 use crate::pagination::Page;
 use crate::pagination::Paging;
@@ -10,8 +12,9 @@ impl History<'_> {
     /// Fetches a page of episode subtitle-history events.
     ///
     /// Sends `GET /api/episodes/history`. `paging` controls paging;
-    /// `episode_id` restricts the result to one Sonarr episode when set, which
-    /// makes Bazarr ignore paging, so the page's `total` is [`Option::None`].
+    /// `episode_id` restricts the result to one Sonarr episode when set.
+    /// Bazarr's own total ignores that filter, so a filtered call fetches the
+    /// episode's whole history and cuts the page and its `total` from it.
     ///
     /// # Errors
     ///
@@ -29,7 +32,7 @@ impl History<'_> {
         self,
         paging: Paging,
         episode_id: Option<EpisodeId>,
-    ) -> Result<Page<EpisodeHistoryEntry>> {
+    ) -> Result<Page<AsSent<EpisodeHistoryEntry>>> {
         self.client
             .send(build::episodes_history(paging, episode_id))
             .await
@@ -38,8 +41,9 @@ impl History<'_> {
     /// Fetches a page of movie subtitle-history events.
     ///
     /// Sends `GET /api/movies/history`. `paging` controls paging;
-    /// `radarr_id` restricts the result to one Radarr movie when set, which
-    /// makes Bazarr ignore paging, so the page's `total` is [`Option::None`].
+    /// `radarr_id` restricts the result to one Radarr movie when set.
+    /// Bazarr's own total ignores that filter, so a filtered call fetches the
+    /// movie's whole history and cuts the page and its `total` from it.
     ///
     /// # Errors
     ///
@@ -57,7 +61,7 @@ impl History<'_> {
         self,
         paging: Paging,
         radarr_id: Option<MovieId>,
-    ) -> Result<Page<MovieHistoryEntry>> {
+    ) -> Result<Page<AsSent<MovieHistoryEntry>>> {
         self.client
             .send(build::movies_history(paging, radarr_id))
             .await
@@ -83,7 +87,7 @@ impl History<'_> {
     ///
     /// This method is cancel safe. Dropping the future aborts the in-flight HTTP request with no
     /// server-side effect.
-    pub async fn stats(self, options: &HistoryStatsOptions) -> Result<HistoryStats> {
+    pub async fn stats(self, options: &HistoryStatsOptions) -> Result<AsSent<HistoryStats>> {
         self.client.send(build::history_stats(options)).await
     }
 }

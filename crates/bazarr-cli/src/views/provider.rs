@@ -3,7 +3,7 @@
 //! `movies`.
 
 use bazarr_catalog::ops::providers::{self, ListProvidersParams, SearchSubtitleParams};
-use bazarr_core::models::{ProviderSearchResult, ProviderStatus};
+use bazarr_core::models::{AsSent, ProviderSearchResult, ProviderStatus};
 
 use super::{View, receipt_views};
 use crate::output::Outcome;
@@ -13,7 +13,7 @@ const HEADERS: [&str; 8] = [
     "Score", "Provider", "Lang", "HI", "Forced", "Uploader", "Release", "Subtitle",
 ];
 
-const VIEW: ListView<[ProviderSearchResult], 8> = ListView {
+const VIEW: ListView<[AsSent<ProviderSearchResult>], 8> = ListView {
     headers: HEADERS,
     rows,
     empty: "No provider results.",
@@ -22,12 +22,15 @@ const VIEW: ListView<[ProviderSearchResult], 8> = ListView {
 /// Renders provider search results. In table mode the opaque `Subtitle` blob is
 /// truncated by the table; use `--output json` to copy the full id for a grab.
 impl View for providers::SearchSubtitles {
-    fn outcome(output: Vec<ProviderSearchResult>, _params: &SearchSubtitleParams) -> Outcome {
-        Outcome::list(&VIEW, output, |items| items, None)
+    fn outcome(
+        output: Vec<AsSent<ProviderSearchResult>>,
+        _params: &SearchSubtitleParams,
+    ) -> Outcome {
+        Outcome::list(&VIEW, output, |items| items)
     }
 }
 
-fn rows(results: &[ProviderSearchResult]) -> Vec<[String; 8]> {
+fn rows(results: &[AsSent<ProviderSearchResult>]) -> Vec<[String; 8]> {
     results
         .iter()
         .map(|r| {
@@ -47,21 +50,21 @@ fn rows(results: &[ProviderSearchResult]) -> Vec<[String; 8]> {
 
 const STATUS_HEADERS: [&str; 3] = ["Provider", "Status", "Retry"];
 
-const STATUS_VIEW: ListView<[ProviderStatus], 3> = ListView {
+const STATUS_VIEW: ListView<[AsSent<ProviderStatus>], 3> = ListView {
     headers: STATUS_HEADERS,
     rows: status_rows,
     empty: "No providers configured.",
 };
 
 impl View for providers::ListProviders {
-    fn outcome(output: Vec<ProviderStatus>, _params: &ListProvidersParams) -> Outcome {
-        Outcome::list(&STATUS_VIEW, output, |items| items, None)
+    fn outcome(output: Vec<AsSent<ProviderStatus>>, _params: &ListProvidersParams) -> Outcome {
+        Outcome::list(&STATUS_VIEW, output, |items| items)
     }
 }
 
 receipt_views!(providers::ResetProviders, providers::GrabSubtitles);
 
-fn status_rows(providers: &[ProviderStatus]) -> Vec<[String; 3]> {
+fn status_rows(providers: &[AsSent<ProviderStatus>]) -> Vec<[String; 3]> {
     providers
         .iter()
         .map(|p| {
@@ -77,9 +80,10 @@ fn status_rows(providers: &[ProviderStatus]) -> Vec<[String; 3]> {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use crate::test_support::sent;
 
-    fn results() -> Vec<ProviderSearchResult> {
-        vec![
+    fn results() -> Vec<AsSent<ProviderSearchResult>> {
+        sent(&[
             ProviderSearchResult {
                 score: Some(95),
                 provider: Some("opensubtitles".to_string()),
@@ -92,18 +96,18 @@ pub(crate) mod tests {
                 ..ProviderSearchResult::default()
             },
             ProviderSearchResult::default(),
-        ]
+        ])
     }
 
-    fn providers() -> Vec<ProviderStatus> {
-        vec![
+    fn providers() -> Vec<AsSent<ProviderStatus>> {
+        sent(&[
             ProviderStatus {
                 name: Some("podnapisi".to_string()),
                 status: Some("Throttled".to_string()),
                 retry: Some("in 1 hour".to_string()),
             },
             ProviderStatus::default(),
-        ]
+        ])
     }
 
     #[test]

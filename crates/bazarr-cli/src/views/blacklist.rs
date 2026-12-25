@@ -5,8 +5,8 @@ use bazarr_catalog::ops::blacklist::{
     self, AddBlacklistParams, BlacklistItems, DeleteBlacklistParams, ListBlacklistParams,
 };
 use bazarr_core::models::{
-    BlacklistSelector, EpisodeBlacklistEntry, MediaKind, MovieBlacklistEntry, ProviderSubtitle,
-    SubtitleLanguage,
+    AsSent, BlacklistSelector, EpisodeBlacklistEntry, MediaKind, MovieBlacklistEntry,
+    ProviderSubtitle, SubtitleLanguage,
 };
 
 use super::subtitles::target_label;
@@ -19,24 +19,27 @@ const EPISODE_HEADERS: [&str; 6] = [
 ];
 const MOVIE_HEADERS: [&str; 5] = ["Time", "Title", "Provider", "Language", "Subs Id"];
 
-const EPISODE_VIEW: ListView<[EpisodeBlacklistEntry], 6> = ListView {
+const EPISODE_VIEW: ListView<[AsSent<EpisodeBlacklistEntry>], 6> = ListView {
     headers: EPISODE_HEADERS,
     rows: episode_rows,
     empty: "No blacklisted episode subtitles.",
 };
-const MOVIE_VIEW: ListView<[MovieBlacklistEntry], 5> = ListView {
+const MOVIE_VIEW: ListView<[AsSent<MovieBlacklistEntry>], 5> = ListView {
     headers: MOVIE_HEADERS,
     rows: movie_rows,
     empty: "No blacklisted movie subtitles.",
 };
 
 impl View for blacklist::ListBlacklist {
-    fn outcome(output: BlacklistItems, _params: &ListBlacklistParams) -> Outcome {
+    fn outcome(output: BlacklistItems, params: &ListBlacklistParams) -> Outcome {
+        let paging = params.paging;
         match output {
             BlacklistItems::Episode(items) => {
-                Outcome::list(&EPISODE_VIEW, items, |items| items, None)
+                Outcome::part_of_list(&EPISODE_VIEW, items, |items| items, paging, false)
             }
-            BlacklistItems::Movie(items) => Outcome::list(&MOVIE_VIEW, items, |items| items, None),
+            BlacklistItems::Movie(items) => {
+                Outcome::part_of_list(&MOVIE_VIEW, items, |items| items, paging, false)
+            }
         }
     }
 }
@@ -72,7 +75,7 @@ fn language_cell(language: Option<&SubtitleLanguage>) -> String {
     language.map_or_default(format::language_label)
 }
 
-fn episode_rows(entries: &[EpisodeBlacklistEntry]) -> Vec<[String; 6]> {
+fn episode_rows(entries: &[AsSent<EpisodeBlacklistEntry>]) -> Vec<[String; 6]> {
     entries
         .iter()
         .map(|e| {
@@ -88,7 +91,7 @@ fn episode_rows(entries: &[EpisodeBlacklistEntry]) -> Vec<[String; 6]> {
         .collect()
 }
 
-fn movie_rows(entries: &[MovieBlacklistEntry]) -> Vec<[String; 5]> {
+fn movie_rows(entries: &[AsSent<MovieBlacklistEntry>]) -> Vec<[String; 5]> {
     entries
         .iter()
         .map(|m| {
@@ -106,7 +109,7 @@ fn movie_rows(entries: &[MovieBlacklistEntry]) -> Vec<[String; 5]> {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use crate::test_support::bare;
+    use crate::test_support::{bare, sent};
     use serde_json::json;
 
     fn forced_en() -> SubtitleLanguage {
@@ -117,8 +120,8 @@ pub(crate) mod tests {
         }
     }
 
-    fn episodes() -> Vec<EpisodeBlacklistEntry> {
-        vec![
+    fn episodes() -> Vec<AsSent<EpisodeBlacklistEntry>> {
+        sent(&[
             EpisodeBlacklistEntry {
                 parsed_timestamp: Some("2026-10-19 10:00:00".to_string()),
                 timestamp: Some("1 hour ago".to_string()),
@@ -133,11 +136,11 @@ pub(crate) mod tests {
                 timestamp: Some("1 hour ago".to_string()),
                 ..bare::<EpisodeBlacklistEntry>(json!({ "sonarrSeriesId": 1 }))
             },
-        ]
+        ])
     }
 
-    fn movies() -> Vec<MovieBlacklistEntry> {
-        vec![
+    fn movies() -> Vec<AsSent<MovieBlacklistEntry>> {
+        sent(&[
             MovieBlacklistEntry {
                 parsed_timestamp: Some("2026-10-19 10:00:00".to_string()),
                 title: Some("Film".to_string()),
@@ -147,7 +150,7 @@ pub(crate) mod tests {
                 ..bare::<MovieBlacklistEntry>(json!({ "radarrId": 1 }))
             },
             bare::<MovieBlacklistEntry>(json!({ "radarrId": 1 })),
-        ]
+        ])
     }
 
     #[test]

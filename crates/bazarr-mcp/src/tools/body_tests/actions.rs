@@ -95,7 +95,7 @@ async fn search_series_missing_calls_the_core_action() {
         .await,
     );
     result.assert_receipt(
-        &json!({"operation": "search_missing", "seriesIds": [1], "count": 1, "queued": false}),
+        &json!({"operation": "search_missing", "seriesIds": [1], "count": 1, "queued": true}),
     );
 }
 
@@ -139,7 +139,7 @@ async fn search_series_wanted_calls_the_core_search() {
     harness.expect_request(
         request_of(async |c| c.library().search_wanted(LibraryKind::Series).await).await,
     );
-    result.assert_receipt(&json!({"operation": "search_wanted", "count": 0, "queued": false}));
+    result.assert_receipt(&json!({"operation": "search_wanted", "count": 0, "queued": true}));
 }
 
 #[tokio::test]
@@ -194,7 +194,7 @@ async fn search_movie_missing_calls_the_core_action() {
         .await,
     );
     result.assert_receipt(
-        &json!({"operation": "search_missing", "movieIds": [7], "count": 1, "queued": false}),
+        &json!({"operation": "search_missing", "movieIds": [7], "count": 1, "queued": true}),
     );
 }
 
@@ -238,7 +238,7 @@ async fn search_movies_wanted_calls_the_core_search() {
     harness.expect_request(
         request_of(async |c| c.library().search_wanted(LibraryKind::Movie).await).await,
     );
-    result.assert_receipt(&json!({"operation": "search_wanted", "count": 0, "queued": false}));
+    result.assert_receipt(&json!({"operation": "search_wanted", "count": 0, "queued": true}));
 }
 
 #[tokio::test]
@@ -254,7 +254,7 @@ async fn an_action_given_the_other_kinds_id_is_refused_before_any_request() {
 
     assert_eq!(
         result.error_text(),
-        "invalid movie_id: media_type series takes no movie_id"
+        "invalid_arguments: invalid movie_id: media_type series takes no movie_id"
     );
     harness.expect_no_requests();
 }
@@ -269,7 +269,7 @@ async fn an_action_without_the_id_of_its_media_type_is_refused_before_any_reques
 
     assert_eq!(
         result.error_text(),
-        "invalid movie_id: media_type movie needs movie_id"
+        "invalid_arguments: invalid movie_id: media_type movie needs movie_id"
     );
     harness.expect_no_requests();
 }

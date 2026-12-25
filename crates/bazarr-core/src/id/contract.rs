@@ -2,6 +2,7 @@ macro_rules! id_contract {
     ($test:ident, $id:ident, $field:literal) => {
         mod $test {
             use super::*;
+            use std::assert_matches;
 
             #[derive(Debug, Deserialize)]
             struct Optional {
@@ -20,11 +21,9 @@ macro_rules! id_contract {
             fn rejects_zero_negative_and_non_numeric_text() {
                 for text in ["0", "-1", "x"] {
                     let err = text.parse::<$id>().unwrap_err();
-                    assert!(
-                        matches!(err, Error::InvalidInput { field: $field, .. }),
-                        "{text}: {err:?}"
-                    );
-                    assert!(err.to_string().contains("must be a positive integer"));
+                    assert_matches!(err, Error::InvalidInput { field: $field, .. }, "{text}");
+                    let message = err.to_string();
+                    assert!(message.contains("must be a positive integer"), "{text}: {message}");
                 }
             }
 
@@ -48,8 +47,8 @@ macro_rules! id_contract {
             #[test]
             fn an_optional_id_reads_zero_null_and_absence_as_none() {
                 for body in [json!({ "id": 0 }), json!({ "id": null }), json!({})] {
-                    let decoded: Optional = serde_json::from_value(body).unwrap();
-                    assert_eq!(decoded.id, None);
+                    let decoded: Optional = serde_json::from_value(body.clone()).unwrap();
+                    assert_eq!(decoded.id, None, "{body}");
                 }
                 let decoded: Optional = serde_json::from_value(json!({ "id": 5 })).unwrap();
                 assert_eq!(decoded.id, $id::new(5));

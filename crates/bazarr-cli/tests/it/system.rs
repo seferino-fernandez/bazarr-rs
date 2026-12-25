@@ -3,12 +3,9 @@
 
 use bazarr_core::Method;
 use bazarr_core::testing::{Canned, fixtures, request_of};
-use bazarr_core::{
-    models::FileBrowserSource, models::JobAction, models::JobId, models::JobQueue,
-    models::JobStatus,
-};
+use bazarr_core::{models::FileBrowserSource, models::JobAction, models::JobId, models::JobStatus};
 
-use crate::common::{MemoryBazarr, assert_write, cells, fixture_json, spawn, with_started_masked};
+use crate::common::{MemoryBazarr, assert_write, cells, fixture_json, spawn};
 use serde_json::json;
 
 const STATUS_CARD: &str = "\
@@ -26,7 +23,7 @@ Paths
   App     /app/bazarr
 Build
   Migration  abc123
-  Started    2021-05-03 00:00
+  Started    2021-05-03 00:00 +00:00
   Timezone   UTC
 ";
 
@@ -39,10 +36,7 @@ async fn assert_status_card(args: &[&str]) {
         Canned::ok(fixtures::SYSTEM_STATUS),
     );
     let run = bazarr.run("table", args).await;
-    assert_eq!(
-        with_started_masked(run.success()),
-        STATUS_CARD.replace("2021-05-03 00:00", "<local time>")
-    );
+    assert_eq!(run.success(), STATUS_CARD);
     assert_eq!(
         bazarr.single_request(),
         request_of(async |c| { c.system().status().await }).await
@@ -370,17 +364,6 @@ async fn system_tasks_list_prints_json() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn system_tasks_run_posts_taskid() {
-    let expected = request_of(async |c| c.tasks().run("update_series").await).await;
-    assert_write(
-        expected,
-        &["system", "tasks", "run", "update_series"],
-        &json!({"operation": "run_system_task", "taskIds": ["update_series"], "count": 1, "queued": false}), "Done run_system_task for task update_series",
-    )
-    .await;
-}
-
-#[tokio::test(flavor = "multi_thread")]
 async fn system_logs_list_prints_table_without_exception() {
     let bazarr = MemoryBazarr::with_response(
         Method::GET,
@@ -433,18 +416,6 @@ async fn system_logs_list_prints_json_with_exception() {
         bazarr.single_request(),
         request_of(async |c| { c.logs().list().await }).await
     );
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn system_logs_clear_deletes_logs() {
-    let expected = request_of(async |c| c.logs().clear().await).await;
-    assert_write(
-        expected,
-        &["system", "logs", "clear", "--yes"],
-        &json!({"operation": "clear_system_logs", "count": 0, "queued": false}),
-        "Done clear_system_logs",
-    )
-    .await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -522,7 +493,7 @@ async fn system_jobs_list_filters_by_status() {
     bazarr
         .run("table", &["system", "jobs", "list", "--status", "failed"])
         .await
-        .assert_line("No jobs.");
+        .assert_line("Nothing matches the filters.");
     assert_eq!(
         bazarr.single_request(),
         request_of(async |c| { c.jobs().list(None, Some(JobStatus::Failed)).await }).await
@@ -544,7 +515,7 @@ async fn system_jobs_list_id_and_status_send_both_filters() {
             ],
         )
         .await
-        .assert_line("No jobs.");
+        .assert_line("Nothing matches the filters.");
     assert_eq!(
         bazarr.single_request(),
         request_of(async |c| {
@@ -603,29 +574,6 @@ async fn system_jobs_move_bottom_posts_action() {
         &["system", "jobs", "move-bottom", "42"],
         &json!({"operation": "control_system_job", "jobIds": [42], "count": 1, "queued": false}),
         "Done control_system_job for job 42",
-    )
-    .await;
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn system_jobs_empty_selects_queue() {
-    let expected = request_of(async |c| c.jobs().empty(JobQueue::Failed).await).await;
-    assert_write(
-        expected,
-        &["system", "jobs", "empty", "--yes", "failed"],
-        &json!({"operation": "empty_system_job_queue", "queueNames": ["failed"], "count": 1, "queued": false}), "Done empty_system_job_queue for queue failed",
-    )
-    .await;
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn system_jobs_delete_deletes_job() {
-    let expected = request_of(async |c| c.jobs().delete(JobId::new(42).unwrap()).await).await;
-    assert_write(
-        expected,
-        &["system", "jobs", "delete", "--yes", "42"],
-        &json!({"operation": "delete_system_job", "jobIds": [42], "count": 1, "queued": false}),
-        "Done delete_system_job for job 42",
     )
     .await;
 }
@@ -711,29 +659,7 @@ async fn system_backups_create_says_queued() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn system_backups_delete_deletes_backup() {
-    let expected = request_of(async |c| {
-        c.backups()
-            .delete("bazarr_backup_v1.6.2.2026.10.20.zip")
-            .await
-    })
-    .await;
-    assert_write(
-        expected,
-        &[
-            "system",
-            "backups",
-            "delete",
-            "--yes",
-            "bazarr_backup_v1.6.2.2026.10.20.zip",
-        ],
-        &json!({"operation": "delete_system_backup", "backupNames": ["bazarr_backup_v1.6.2.2026.10.20.zip"], "count": 1, "queued": false}), "Done delete_system_backup for backup bazarr_backup_v1.6.2.2026.10.20.zip",
-    )
-    .await;
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn system_backups_delete_reports_a_400_as_not_found_without_upstream_body() {
+async fn system_backups_delete_shows_bazarrs_text_for_a_400_and_explains_it() {
     let bazarr = MemoryBazarr::with_response(
         Method::DELETE,
         "/api/system/backups",
@@ -754,10 +680,10 @@ async fn system_backups_delete_reports_a_400_as_not_found_without_upstream_body(
     let stderr = run.failure();
     assert_eq!(
         stderr,
-        "bazarr: backup bazarr_backup_v1.6.2.missing.zip not found\n\
-         bazarr: hint: list the resource to find valid ids\n"
+        "bazarr: Bazarr rejected the request (HTTP 400): Filename not provided\n\
+         bazarr: hint: backup bazarr_backup_v1.6.2.missing.zip does not exist or Bazarr could not \
+         delete it\n"
     );
-    assert!(!stderr.contains("Filename not provided"), "{stderr}");
     assert_eq!(
         bazarr.single_request(),
         request_of(async |c| { c.backups().delete("bazarr_backup_v1.6.2.missing.zip").await })
@@ -862,10 +788,7 @@ async fn system_announcements_list_prints_json() {
         .run("json", &["system", "announcements", "list"])
         .await
         .json();
-    let mut expected = fixture_json(fixtures::SYSTEM_ANNOUNCEMENTS)["data"].clone();
-    // An announcement's `date` is not part of the model, so it is not printed.
-    expected[0].as_object_mut().unwrap().remove("date");
-    assert_eq!(parsed, expected);
+    assert_eq!(parsed, fixture_json(fixtures::SYSTEM_ANNOUNCEMENTS)["data"]);
     assert_eq!(
         bazarr.single_request(),
         request_of(async |c| { c.announcements().list().await }).await

@@ -7,7 +7,8 @@ use bazarr_catalog::ops::subtitles::{
     SyncSubtitleParams, TracksParams,
 };
 use bazarr_core::models::{
-    GuessitInfo, MediaKind, MediaTarget, SubtitleCue, SubtitleTime, SubtitleTracks,
+    AsSent, GuessitInfo, MediaId, MediaKind, MediaTarget, SeriesId, SubtitleCue, SubtitleTime,
+    SubtitleTracks,
 };
 
 use super::{View, receipt_views};
@@ -22,8 +23,8 @@ receipt_views!(
     subtitles::ExtractSubtitles,
     subtitles::ApplySubtitlesMod => |params: &ApplyModParams| {
         format!(
-            "apply mod {} to subtitles {} in place",
-            params.mod_name, params.path
+            "apply mod {} to subtitles {}",
+            params.mod_name.as_str(), params.path
         )
     },
     subtitles::DownloadSubtitles,
@@ -39,21 +40,21 @@ receipt_views!(
 
 /// Names the episode or movie the parameters address, as the confirmation
 /// gate words it.
-pub(super) fn target_label(kind: MediaKind, id: i32, series_id: Option<i32>) -> String {
-    MediaTarget::from_parts(kind, i64::from(id), series_id.map(i64::from)).map_or_else(
+pub(super) fn target_label(kind: MediaKind, id: MediaId, series_id: Option<SeriesId>) -> String {
+    MediaTarget::from_parts(kind, id, series_id).map_or_else(
         |_invalid| format!("{kind} {id}"),
         |target| target.to_string(),
     )
 }
 
 impl View for subtitles::ListMediaTracks {
-    fn outcome(output: SubtitleTracks, _params: &TracksParams) -> Outcome {
+    fn outcome(output: AsSent<SubtitleTracks>, _params: &TracksParams) -> Outcome {
         render_tracks(output)
     }
 }
 
 impl View for subtitles::GuessSubtitlesInfo {
-    fn outcome(output: Vec<GuessitInfo>, _params: &GuessitParams) -> Outcome {
+    fn outcome(output: Vec<AsSent<GuessitInfo>>, _params: &GuessitParams) -> Outcome {
         render_info(output)
     }
 }
@@ -73,8 +74,8 @@ const TRACK_VIEW: ListView<SubtitleTracks, 7> = ListView {
     empty: "No tracks found.",
 };
 
-fn render_tracks(tracks: SubtitleTracks) -> Outcome {
-    Outcome::list(&TRACK_VIEW, tracks, |items| items, None)
+fn render_tracks(tracks: AsSent<SubtitleTracks>) -> Outcome {
+    Outcome::list(&TRACK_VIEW, tracks, |items| items)
 }
 
 fn track_rows(tracks: &SubtitleTracks) -> Vec<[String; 7]> {
@@ -118,17 +119,17 @@ fn track_rows(tracks: &SubtitleTracks) -> Vec<[String; 7]> {
 /// Columns for the guessit `guess-info` view.
 const INFO_HEADERS: [&str; 4] = ["Filename", "Language", "Season", "Episode"];
 
-const INFO_VIEW: ListView<[GuessitInfo], 4> = ListView {
+const INFO_VIEW: ListView<[AsSent<GuessitInfo>], 4> = ListView {
     headers: INFO_HEADERS,
     rows: info_rows,
     empty: "No results.",
 };
 
-fn render_info(info: Vec<GuessitInfo>) -> Outcome {
-    Outcome::list(&INFO_VIEW, info, |items| items, None)
+fn render_info(info: Vec<AsSent<GuessitInfo>>) -> Outcome {
+    Outcome::list(&INFO_VIEW, info, |items| items)
 }
 
-fn info_rows(info: &[GuessitInfo]) -> Vec<[String; 4]> {
+fn info_rows(info: &[AsSent<GuessitInfo>]) -> Vec<[String; 4]> {
     info.iter()
         .map(|guess| {
             [
@@ -144,17 +145,17 @@ fn info_rows(info: &[GuessitInfo]) -> Vec<[String; 4]> {
 /// Columns for the `subtitles cues list` cue view.
 const CUE_HEADERS: [&str; 4] = ["#", "Start", "End", "Text"];
 
-const CUE_VIEW: ListView<[SubtitleCue], 4> = ListView {
+const CUE_VIEW: ListView<[AsSent<SubtitleCue>], 4> = ListView {
     headers: CUE_HEADERS,
     rows: cue_rows,
     empty: "No cues.",
 };
 
-fn render_contents(cues: Vec<SubtitleCue>) -> Outcome {
-    Outcome::list(&CUE_VIEW, cues, |items| items, None)
+fn render_contents(cues: Vec<AsSent<SubtitleCue>>) -> Outcome {
+    Outcome::list(&CUE_VIEW, cues, |items| items)
 }
 
-fn cue_rows(cues: &[SubtitleCue]) -> Vec<[String; 4]> {
+fn cue_rows(cues: &[AsSent<SubtitleCue>]) -> Vec<[String; 4]> {
     cues.iter()
         .map(|cue| {
             [
@@ -167,15 +168,22 @@ fn cue_rows(cues: &[SubtitleCue]) -> Vec<[String; 4]> {
         .collect()
 }
 
-/// Formats a cue timestamp as `HH:MM:SS` from its component fields; empty
-/// unless all three are known.
+/// Formats a cue timestamp as `HH:MM:SS.mmm` from its component fields; empty
+/// unless the first three are known.
 fn fmt_time(time: Option<&SubtitleTime>) -> String {
-    match time.map(|t| (t.hours, t.minutes, t.seconds)) {
-        Some((Some(hours), Some(minutes), Some(seconds))) => {
-            format!("{hours:02}:{minutes:02}:{seconds:02}")
-        }
-        _ => String::new(),
-    }
+    let Some(&SubtitleTime {
+        hours: Some(hours),
+        minutes: Some(minutes),
+        seconds: Some(seconds),
+        microseconds,
+        ..
+    }) = time
+    else {
+        return String::new();
+    };
+    // Subtitle files time their cues to the millisecond at most.
+    let millis = microseconds.map_or_default(|micros| format!(".{:03}", micros / 1000));
+    format!("{hours:02}:{minutes:02}:{seconds:02}{millis}")
 }
 
 #[cfg(test)]
@@ -183,6 +191,7 @@ pub(crate) mod tests {
     use bazarr_core::models::{AudioTrack, EmbeddedSubtitleTrack, ExternalSubtitleTrack};
 
     use super::*;
+    use crate::test_support::sent;
 
     fn tracks() -> SubtitleTracks {
         SubtitleTracks {
@@ -211,8 +220,8 @@ pub(crate) mod tests {
         }
     }
 
-    fn info() -> Vec<GuessitInfo> {
-        vec![
+    fn info() -> Vec<AsSent<GuessitInfo>> {
+        sent(&[
             GuessitInfo {
                 filename: Some("Show.S01E02.mkv".to_string()),
                 subtitle_language: Some("en".to_string()),
@@ -220,7 +229,7 @@ pub(crate) mod tests {
                 episode: Some(2),
             },
             GuessitInfo::default(),
-        ]
+        ])
     }
 
     fn time(hours: i64, minutes: i64, seconds: i64) -> SubtitleTime {
@@ -232,17 +241,20 @@ pub(crate) mod tests {
         }
     }
 
-    fn cues() -> Vec<SubtitleCue> {
-        vec![
+    fn cues() -> Vec<AsSent<SubtitleCue>> {
+        sent(&[
             SubtitleCue {
                 index: Some(1),
                 content: Some("Hello".to_string()),
                 start: Some(time(0, 1, 2)),
-                end: Some(time(1, 1, 5)),
+                end: Some(SubtitleTime {
+                    microseconds: Some(48_000),
+                    ..time(1, 1, 5)
+                }),
                 ..SubtitleCue::default()
             },
             SubtitleCue::default(),
-        ]
+        ])
     }
 
     #[test]
@@ -286,7 +298,7 @@ pub(crate) mod tests {
     fn cue_rows_format_times_and_leave_absent_text_empty() {
         assert_eq!(
             cue_rows(&cues()),
-            vec![["1", "00:01:02", "01:01:05", "Hello"], ["", "", "", ""],]
+            vec![["1", "00:01:02", "01:01:05.048", "Hello"], ["", "", "", ""],]
         );
     }
 }

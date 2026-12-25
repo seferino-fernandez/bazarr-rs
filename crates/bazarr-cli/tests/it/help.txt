@@ -52,7 +52,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -70,7 +70,8 @@ Exit codes:
      or an interactive confirmation declined
   2  usage error, or a destructive command run non-interactively without --yes
   3  a check reported failure (system webhooks test)
-  4  Bazarr only queued the write; check `bazarr system jobs list`
+  4  Bazarr accepted the write but has not done it yet;
+     see `bazarr system jobs list`
 ==== bazarr status
 Show server status (shortcut for `system status`)
 
@@ -105,7 +106,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -158,7 +159,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -218,7 +219,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -263,7 +264,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -312,7 +313,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -357,7 +358,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -402,7 +403,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -447,7 +448,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -497,7 +498,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -542,7 +543,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -554,7 +555,13 @@ Global options:
           
           -q silences logging. When passed, overrides BAZARR_LOG_LEVEL and the configured log.level. RUST_LOG overrides everything.
 ==== bazarr system tasks run
-Run a scheduled task now, by its task id (the `Task Id` column)
+Run a scheduled task now, by its task id (the `Task Id` column).
+
+Some tasks change or remove data: `upgrade_subtitles` replaces subtitle files, `check_health` deletes backups older than Bazarr's retention setting, and `update_bazarr` installs the latest release, unless Bazarr already runs it, and restarts Bazarr.
+
+Bazarr answers before the task runs. A task that is already running is skipped without an error, and `update_bazarr` never shows in `bazarr system jobs list`. Bazarr answers an unknown task id with HTTP 500.
+
+Asks for confirmation before sending; `--yes` skips it.
 
 Usage: bazarr system tasks run [OPTIONS] <TASKID>
 
@@ -591,7 +598,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -641,7 +648,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -686,7 +693,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -733,7 +740,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -787,7 +794,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -840,7 +847,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -857,7 +864,9 @@ Examples:
   bazarr system jobs list --status running
   bazarr -o json system jobs list --status failed
 ==== bazarr system jobs force-start
-Force a pending job to start now
+Force a pending job to start now.
+
+Bazarr reports success even when the job is not pending, and then changes nothing; check `bazarr system jobs list`.
 
 Usage: bazarr system jobs force-start [OPTIONS] <ID>
 
@@ -894,7 +903,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -906,7 +915,9 @@ Global options:
           
           -q silences logging. When passed, overrides BAZARR_LOG_LEVEL and the configured log.level. RUST_LOG overrides everything.
 ==== bazarr system jobs move-top
-Move a pending job to the top of the queue
+Move a pending job to the top of the queue.
+
+Bazarr reports success even when the job is not pending, and then changes nothing; check `bazarr system jobs list`.
 
 Usage: bazarr system jobs move-top [OPTIONS] <ID>
 
@@ -943,7 +954,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -955,7 +966,9 @@ Global options:
           
           -q silences logging. When passed, overrides BAZARR_LOG_LEVEL and the configured log.level. RUST_LOG overrides everything.
 ==== bazarr system jobs move-bottom
-Move a pending job to the bottom of the queue
+Move a pending job to the bottom of the queue.
+
+Bazarr reports success even when the job is not pending, and then changes nothing; check `bazarr system jobs list`.
 
 Usage: bazarr system jobs move-bottom [OPTIONS] <ID>
 
@@ -992,7 +1005,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -1045,7 +1058,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -1096,7 +1109,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -1147,7 +1160,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -1192,7 +1205,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -1239,7 +1252,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -1290,7 +1303,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -1340,7 +1353,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -1385,7 +1398,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -1436,7 +1449,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -1485,7 +1498,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -1532,7 +1545,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -1581,7 +1594,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -1642,7 +1655,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -1691,7 +1704,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -1740,7 +1753,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -1796,7 +1809,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -1888,7 +1901,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -1941,7 +1954,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -1953,7 +1966,9 @@ Global options:
           
           -q silences logging. When passed, overrides BAZARR_LOG_LEVEL and the configured log.level. RUST_LOG overrides everything.
 ==== bazarr series search-missing
-Search providers for this series' missing subtitles
+Search providers for this series' missing subtitles.
+
+Bazarr queues the search as a job; check `bazarr system jobs list` for the result.
 
 Usage: bazarr series search-missing [OPTIONS] <SERIES_ID>
 
@@ -1990,7 +2005,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -2039,7 +2054,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -2053,7 +2068,7 @@ Global options:
 ==== bazarr series search-wanted
 Search providers for every wanted subtitle across the whole library.
 
-Library-wide: takes no id.
+Library-wide: takes no id. Bazarr queues the search as a job; check `bazarr system jobs list` for the result.
 
 Usage: bazarr series search-wanted [OPTIONS]
 
@@ -2086,7 +2101,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -2138,7 +2153,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -2189,7 +2204,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -2238,7 +2253,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -2283,7 +2298,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -2300,7 +2315,7 @@ Browse episodes and their subtitles
 Usage: bazarr episodes [OPTIONS] <COMMAND>
 
 Commands:
-  list       List episodes for one or more series and/or specific episodes
+  list       List the episodes of one or more series, or specific episodes
   subtitles  Search, download, and manage an episode's subtitles
   wanted     List episodes missing subtitles
   blacklist  Manage the subtitle blacklist for episodes
@@ -2336,7 +2351,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -2348,9 +2363,9 @@ Global options:
           
           -q silences logging. When passed, overrides BAZARR_LOG_LEVEL and the configured log.level. RUST_LOG overrides everything.
 ==== bazarr episodes list
-List episodes for one or more series and/or specific episodes.
+List the episodes of one or more series, or specific episodes.
 
-At least one `--series-id` or `--episode-id` is required; Bazarr rejects an unfiltered query.
+Pass either `--series-id` or `--episode-id`, not both; each can be repeated.
 
 Usage: bazarr episodes list [OPTIONS] <--series-id <SERIES_ID>|--episode-id <EPISODE_ID>>
 
@@ -2389,7 +2404,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -2447,7 +2462,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -2498,7 +2513,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -2516,7 +2531,7 @@ Examples:
 ==== bazarr episodes subtitles grab
 Grab a provider subtitle for an episode.
 
-Pass `--provider` and `--subtitle` verbatim from `episodes subtitles search --output json`.
+Pass `--provider` and `--subtitle` verbatim from `episodes subtitles search --output json`. An existing subtitle file for the same language can be replaced, and Bazarr keeps no backup. Bazarr queues the download as a job; check `bazarr system jobs list` for the result.
 
 Usage: bazarr episodes subtitles grab [OPTIONS] --series-id <SERIES_ID> --provider <PROVIDER> --subtitle <SUBTITLE> <EPISODE_ID>
 
@@ -2571,7 +2586,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -2585,7 +2600,7 @@ Global options:
 ==== bazarr episodes subtitles download
 Auto-download a subtitle for an episode.
 
-Bazarr searches providers synchronously, so this can block until a subtitle is found.
+An existing subtitle file for the same language can be replaced, and Bazarr keeps no backup. Bazarr queues the search as a job; check `bazarr system jobs list` for the result.
 
 Usage: bazarr episodes subtitles download [OPTIONS] --series-id <SERIES_ID> --language <LANGUAGE> <EPISODE_ID>
 
@@ -2634,7 +2649,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -2704,7 +2719,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -2718,7 +2733,7 @@ Global options:
 ==== bazarr episodes subtitles upload
 Upload a local subtitle file for an episode.
 
-The file must keep a valid subtitle extension (`.srt`, `.ass`, ...); Bazarr validates the format from the filename.
+The file must keep a valid subtitle extension (`.srt`, `.ass`, ...); Bazarr validates the format from the filename. An existing subtitle file for the same language can be replaced, and Bazarr keeps no backup. Bazarr saves the upload in a queued job; check `bazarr system jobs list` for the result.
 
 Usage: bazarr episodes subtitles upload [OPTIONS] --series-id <SERIES_ID> --language <LANGUAGE> --file <FILE> <EPISODE_ID>
 
@@ -2770,7 +2785,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -2819,7 +2834,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -2837,17 +2852,13 @@ Usage: bazarr episodes wanted list [OPTIONS]
 
 Options:
       --page <PAGE>
-          1-based page number to return
-          
-          [default: 1]
+          1-based page number to return, 1 when omitted. A list filtered by id is paged only when `--page` or `--page-size` is given
 
       --page-size <PAGE_SIZE>
-          Number of rows per page, from 1 to 1000
-          
-          [default: 50]
+          Number of rows per page, from 1 to 1000, 50 when omitted
 
       --episode-id <EPISODE_ID>
-          Filter to specific Sonarr episode ids (repeatable). Bazarr ignores `--page` / `--page-size` when set and returns every match
+          Filter to specific Sonarr episode ids (repeatable)
 
   -h, --help
           Print help (see a summary with '-h')
@@ -2877,7 +2888,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -2895,7 +2906,7 @@ Usage: bazarr episodes blacklist [OPTIONS] <COMMAND>
 
 Commands:
   list    List blacklisted episode subtitles
-  add     Blacklist a subtitle: bans it, DELETES the current subtitle file, and triggers a re-download of a replacement. The provider/subs-id/language/ path come from an `episodes history list` row
+  add     Blacklist a subtitle: bans it, DELETES the current subtitle file, and queues a search for a replacement. The provider/subs-id/language/path come from an `episodes history list` row
   delete  Delete blacklist entries: `--all`, or one entry by `--provider` + `--subs-id`
   help    Print this message or the help of the given subcommand(s)
 
@@ -2928,7 +2939,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -2983,7 +2994,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -2995,7 +3006,7 @@ Global options:
           
           -q silences logging. When passed, overrides BAZARR_LOG_LEVEL and the configured log.level. RUST_LOG overrides everything.
 ==== bazarr episodes blacklist add
-Blacklist a subtitle: bans it, DELETES the current subtitle file, and triggers a re-download of a replacement. The provider/subs-id/language/ path come from an `episodes history list` row.
+Blacklist a subtitle: bans it, DELETES the current subtitle file, and queues a search for a replacement. The provider/subs-id/language/path come from an `episodes history list` row.
 
 Asks for confirmation before sending; `--yes` skips it.
 
@@ -3049,7 +3060,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -3105,7 +3116,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -3154,7 +3165,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -3172,17 +3183,13 @@ Usage: bazarr episodes history list [OPTIONS]
 
 Options:
       --page <PAGE>
-          1-based page number to return
-          
-          [default: 1]
+          1-based page number to return, 1 when omitted. A list filtered by id is paged only when `--page` or `--page-size` is given
 
       --page-size <PAGE_SIZE>
-          Number of rows per page, from 1 to 1000
-          
-          [default: 50]
+          Number of rows per page, from 1 to 1000, 50 when omitted
 
       --episode-id <EPISODE_ID>
-          Filter to one Sonarr episode id (suppresses the paging footer)
+          Filter to one Sonarr episode id
 
   -h, --help
           Print help (see a summary with '-h')
@@ -3212,7 +3219,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -3272,7 +3279,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -3363,7 +3370,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -3420,7 +3427,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -3471,7 +3478,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -3489,7 +3496,7 @@ Examples:
 ==== bazarr movies subtitles grab
 Grab a provider subtitle for a movie.
 
-Pass `--provider` and `--subtitle` verbatim from `movies subtitles search --output json`.
+Pass `--provider` and `--subtitle` verbatim from `movies subtitles search --output json`. An existing subtitle file for the same language can be replaced, and Bazarr keeps no backup. Bazarr queues the download as a job; check `bazarr system jobs list` for the result.
 
 Usage: bazarr movies subtitles grab [OPTIONS] --provider <PROVIDER> --subtitle <SUBTITLE> <MOVIE_ID>
 
@@ -3541,7 +3548,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -3555,7 +3562,7 @@ Global options:
 ==== bazarr movies subtitles download
 Auto-download a subtitle for a movie.
 
-Bazarr searches providers synchronously, so this can block until a subtitle is found.
+An existing subtitle file for the same language can be replaced, and Bazarr keeps no backup. Bazarr queues the search as a job; check `bazarr system jobs list` for the result.
 
 Usage: bazarr movies subtitles download [OPTIONS] --language <LANGUAGE> <MOVIE_ID>
 
@@ -3601,7 +3608,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -3668,7 +3675,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -3682,7 +3689,7 @@ Global options:
 ==== bazarr movies subtitles upload
 Upload a local subtitle file for a movie.
 
-The file must keep a valid subtitle extension (`.srt`, `.ass`, ...); Bazarr validates the format from the filename.
+The file must keep a valid subtitle extension (`.srt`, `.ass`, ...); Bazarr validates the format from the filename. An existing subtitle file for the same language can be replaced, and Bazarr keeps no backup. Bazarr saves the upload in a queued job; check `bazarr system jobs list` for the result.
 
 Usage: bazarr movies subtitles upload [OPTIONS] --language <LANGUAGE> --file <FILE> <MOVIE_ID>
 
@@ -3731,7 +3738,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -3780,7 +3787,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -3792,7 +3799,9 @@ Global options:
           
           -q silences logging. When passed, overrides BAZARR_LOG_LEVEL and the configured log.level. RUST_LOG overrides everything.
 ==== bazarr movies search-missing
-Search providers for this movie's missing subtitles
+Search providers for this movie's missing subtitles.
+
+Bazarr queues the search as a job; check `bazarr system jobs list` for the result.
 
 Usage: bazarr movies search-missing [OPTIONS] <MOVIE_ID>
 
@@ -3829,7 +3838,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -3878,7 +3887,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -3892,7 +3901,7 @@ Global options:
 ==== bazarr movies search-wanted
 Search providers for every wanted subtitle across the whole library.
 
-Library-wide: takes no id.
+Library-wide: takes no id. Bazarr queues the search as a job; check `bazarr system jobs list` for the result.
 
 Usage: bazarr movies search-wanted [OPTIONS]
 
@@ -3925,7 +3934,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -3977,7 +3986,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -4028,7 +4037,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -4077,7 +4086,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -4095,17 +4104,13 @@ Usage: bazarr movies wanted list [OPTIONS]
 
 Options:
       --page <PAGE>
-          1-based page number to return
-          
-          [default: 1]
+          1-based page number to return, 1 when omitted. A list filtered by id is paged only when `--page` or `--page-size` is given
 
       --page-size <PAGE_SIZE>
-          Number of rows per page, from 1 to 1000
-          
-          [default: 50]
+          Number of rows per page, from 1 to 1000, 50 when omitted
 
       --movie-id <MOVIE_ID>
-          Filter to specific Radarr movie ids (repeatable). Bazarr ignores `--page` / `--page-size` when set and returns every match
+          Filter to specific Radarr movie ids (repeatable)
 
   -h, --help
           Print help (see a summary with '-h')
@@ -4135,7 +4140,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -4153,7 +4158,7 @@ Usage: bazarr movies blacklist [OPTIONS] <COMMAND>
 
 Commands:
   list    List blacklisted movie subtitles
-  add     Blacklist a subtitle: bans it, DELETES the current subtitle file, and triggers a re-download of a replacement. The provider/subs-id/language/ path come from a `movies history list` row
+  add     Blacklist a subtitle: bans it, DELETES the current subtitle file, and queues a search for a replacement. The provider/subs-id/language/path come from a `movies history list` row
   delete  Delete blacklist entries: `--all`, or one entry by `--provider` + `--subs-id`
   help    Print this message or the help of the given subcommand(s)
 
@@ -4186,7 +4191,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -4241,7 +4246,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -4253,7 +4258,7 @@ Global options:
           
           -q silences logging. When passed, overrides BAZARR_LOG_LEVEL and the configured log.level. RUST_LOG overrides everything.
 ==== bazarr movies blacklist add
-Blacklist a subtitle: bans it, DELETES the current subtitle file, and triggers a re-download of a replacement. The provider/subs-id/language/ path come from a `movies history list` row.
+Blacklist a subtitle: bans it, DELETES the current subtitle file, and queues a search for a replacement. The provider/subs-id/language/path come from a `movies history list` row.
 
 Asks for confirmation before sending; `--yes` skips it.
 
@@ -4304,7 +4309,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -4360,7 +4365,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -4409,7 +4414,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -4427,17 +4432,13 @@ Usage: bazarr movies history list [OPTIONS]
 
 Options:
       --page <PAGE>
-          1-based page number to return
-          
-          [default: 1]
+          1-based page number to return, 1 when omitted. A list filtered by id is paged only when `--page` or `--page-size` is given
 
       --page-size <PAGE_SIZE>
-          Number of rows per page, from 1 to 1000
-          
-          [default: 50]
+          Number of rows per page, from 1 to 1000, 50 when omitted
 
       --movie-id <MOVIE_ID>
-          Filter to one Radarr movie id (suppresses the paging footer)
+          Filter to one Radarr movie id
 
   -h, --help
           Print help (see a summary with '-h')
@@ -4467,7 +4468,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -4516,7 +4517,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -4561,7 +4562,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -4610,7 +4611,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -4633,7 +4634,7 @@ Options:
           [possible values: week, month, trimester, year]
 
       --action <ACTION>
-          Filter by action label (delete, download, manual, upgrade, upload, sync, translated)
+          Filter by action label (delete, download, manual, upgrade, upload, sync, translated). Without it, Bazarr counts only download, manual and upgrade
 
       --provider <PROVIDER>
           Filter by provider name
@@ -4669,7 +4670,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -4729,7 +4730,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -4743,7 +4744,7 @@ Global options:
 ==== bazarr subtitles sync
 Sync an external subtitle to the media's audio (ffsubsync).
 
-Bazarr queues the sync as a job; check `bazarr system jobs list` for the result. `--reference` is a video track like `a:0` or a subtitle file path (list tracks with `subtitles tracks list`). Unset options fall back to Bazarr's sync settings.
+Bazarr queues the sync as a job; check `bazarr system jobs list` for the result. `--reference` is a video track like `a:0` or a subtitle file path (list tracks with `subtitles tracks list`). `--gss` and `--no-fix-framerate` are off unless given, whatever Bazarr's settings say; other unset options fall back to Bazarr's sync settings.
 
 Asks for confirmation before sending; `--yes` skips it.
 
@@ -4779,13 +4780,13 @@ Options:
           Maximum offset in seconds to allow while syncing
 
       --gss
-          Use Golden-Section Search while syncing
+          Use Golden-Section Search while syncing (off unless given)
 
       --no-gss
           Do not use Golden-Section Search while syncing (sends `gss=False`)
 
       --no-fix-framerate
-          Skip Bazarr's framerate-fix step
+          Skip Bazarr's framerate-fix step (it runs unless this is given)
 
       --fix-framerate
           Run Bazarr's framerate-fix step (sends `no_fix_framerate=False`)
@@ -4827,7 +4828,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -4907,7 +4908,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -4970,7 +4971,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -4984,7 +4985,9 @@ Global options:
 ==== bazarr subtitles apply-mod
 Apply a subtitle mod to an external subtitle.
 
-Common mods: `remove_HI`, `remove_tags`, `OCR_fixes`, `common`, `fix_uppercase`.
+Mods: `remove_HI`, `OCR_fixes`, `common`, `remove_tags`, `emoji`, `fix_uppercase`, `reverse_rtl`, `shift_offset`, `change_FPS`, `two_point_fit`, `color`.
+
+This rewrites the subtitle file. `remove_HI` instead deletes it and saves the result as the normal subtitle for that language, replacing that file if it exists. Bazarr keeps no copy, so this cannot be undone.
 
 Asks for confirmation before sending; `--yes` skips it.
 
@@ -4992,7 +4995,7 @@ Usage: bazarr subtitles apply-mod [OPTIONS] --type <MEDIA_TYPE> --id <ID> --lang
 
 Arguments:
   <MOD_NAME>
-          Mod name to apply (becomes the upstream `action`)
+          Mod to apply. A mod's parameters go in parentheses, such as `shift_offset(ms=500)`
 
 Options:
       --type <MEDIA_TYPE>
@@ -5039,7 +5042,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -5088,7 +5091,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -5144,7 +5147,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -5192,7 +5195,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -5241,7 +5244,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -5289,7 +5292,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -5338,7 +5341,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -5383,7 +5386,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -5432,7 +5435,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -5480,7 +5483,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -5530,7 +5533,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -5578,7 +5581,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -5623,7 +5626,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -5674,7 +5677,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -5723,7 +5726,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]

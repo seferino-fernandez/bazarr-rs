@@ -1,5 +1,6 @@
 use crate::Result;
 use crate::client::System;
+use crate::models::AsSent;
 use serde::Deserialize;
 use serde::Serialize;
 
@@ -44,7 +45,7 @@ impl System<'_> {
     ///
     /// This method is cancel safe. Dropping the future aborts the in-flight HTTP request with no
     /// server-side effect.
-    pub async fn badges(self) -> Result<Badges> {
+    pub async fn badges(self) -> Result<AsSent<Badges>> {
         self.client.send(build::badges()).await
     }
 }
@@ -56,10 +57,10 @@ impl System<'_> {
 /// without a server.
 pub(crate) mod build {
     use crate::call::Call;
-    use crate::models::Badges;
+    use crate::models::{AsSent, Badges};
     use reqwest::Method;
 
-    pub(crate) fn badges() -> Call<Badges> {
+    pub(crate) fn badges() -> Call<AsSent<Badges>> {
         Call::bare(Method::GET, &["api", "badges"])
     }
 }

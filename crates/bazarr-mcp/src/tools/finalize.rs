@@ -1,4 +1,4 @@
-//! Bounds the serialized size of every completed tool result.
+//! Bounds the serialized size of a read-only tool's result.
 //!
 //! Finishing only measures a result: the whole [`CallToolResult`] as it goes
 //! on the wire, `structured_content` and every content block alike, error
@@ -104,7 +104,11 @@ mod tests {
             let size = wire_len(&original);
 
             for limit in [size, size + 1] {
-                assert_eq!(enforce_response_budget(original.clone(), limit), original);
+                assert_eq!(
+                    enforce_response_budget(original.clone(), limit),
+                    original,
+                    "limit {limit}"
+                );
             }
 
             let over = enforce_response_budget(original, size - 1);

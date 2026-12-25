@@ -2,7 +2,8 @@
 source: crates/bazarr-cli/tests/it/render_snapshots.rs
 expression: "capture(&name, &run)"
 ---
-Done download_subtitles for movie 7
+Queued download_subtitles for movie 7
 ␄
+bazarr: note: accepted, not done yet; see `bazarr system jobs list`
 ␄
-exit 0
+exit 4

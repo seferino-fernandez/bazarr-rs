@@ -1,27 +1,68 @@
 ---
 source: crates/bazarr-core/tests/it/goldens.rs
-expression: written
+expression: typed.first().unwrap()
 ---
-{
-  "data": [
-    {
-      "imdbId": "tt2543164",
-      "missing_subtitles": [],
-      "monitored": true,
-      "radarrId": 7,
-      "subtitles": [
-        {
-          "code2": "en",
-          "code3": "eng",
-          "forced": false,
-          "hi": false,
-          "name": "English",
-          "path": "/movies/arrival.en.srt"
-        }
-      ],
-      "title": "Arrival",
-      "year": "2016"
-    }
-  ],
-  "total": 1
+Page {
+    data: [
+        Movie {
+            alternative_titles: None,
+            audio_language: None,
+            created_at_timestamp: Some(
+                "2026-01-02 03:04:05.678901",
+            ),
+            fanart: None,
+            poster: None,
+            overview: None,
+            path: None,
+            year: Some(
+                "2016",
+            ),
+            imdb_id: Some(
+                "tt2543164",
+            ),
+            missing_subtitles: Some(
+                [],
+            ),
+            monitored: Some(
+                true,
+            ),
+            profile_id: None,
+            radarr_id: MovieId(
+                7,
+            ),
+            scene_name: None,
+            subtitles: Some(
+                [
+                    Subtitle {
+                        id: None,
+                        name: Some(
+                            "English",
+                        ),
+                        code2: Some(
+                            "en",
+                        ),
+                        code3: Some(
+                            "eng",
+                        ),
+                        path: Some(
+                            "/movies/arrival.en.srt",
+                        ),
+                        forced: Some(
+                            false,
+                        ),
+                        hi: Some(
+                            false,
+                        ),
+                        file_size: None,
+                        embedded_track_id: None,
+                    },
+                ],
+            ),
+            tags: None,
+            title: Some(
+                "Arrival",
+            ),
+        },
+    ],
+    total: 1,
 }

@@ -13,8 +13,10 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use bazarr_catalog::{McpOperation, NoArgs, Visitor, visit};
-use rmcp::handler::server::common::{schema_for_empty_input, schema_for_input};
+use rmcp::ErrorData;
+use rmcp::handler::server::common::{FromContextPart, schema_for_empty_input, schema_for_input};
 use rmcp::handler::server::router::tool::{ToolRoute, ToolRouter};
+use rmcp::handler::server::tool::ToolCallContext;
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::{CallToolResult, ContentBlock, JsonObject, Tool, ToolAnnotations};
 use schemars::JsonSchema;
@@ -30,10 +32,14 @@ use super::schema::{close_input_schema, output_schema};
 /// How `call_tool` treats one tool, computed once from its operation.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Entry {
+    /// The operation's title, which a confirmation prompt shows.
+    pub(crate) title: &'static str,
+    /// What the operation does to the user's data, if it is destructive.
+    pub(crate) consequence: Option<&'static str>,
     /// The argument keys the tool's parameters accept.
     pub(crate) declared_keys: &'static [&'static str],
-    /// Whether arguments decode into the tool's parameters, or why not.
-    pub(crate) decode: fn(&JsonObject) -> Result<(), String>,
+    /// Whether arguments are valid parameters of the operation, or why not.
+    pub(crate) check: fn(&JsonObject) -> Result<(), String>,
     /// Whether the operation is destructive, so a call is confirmed first.
     pub(crate) needs_confirm: bool,
     /// Whether the operation is read-only, so read-only mode serves it.
@@ -56,8 +62,10 @@ pub(super) fn build() -> Catalogue {
         fn mcp<O: McpOperation>(&mut self) {
             let tool = tool::<O>();
             let entry = Entry {
+                title: O::SPEC.title,
+                consequence: O::SPEC.consequence,
                 declared_keys: declared_keys::<O::Args>(),
-                decode: pipeline::decodes::<O::Args>,
+                check: pipeline::check::<O>,
                 needs_confirm: O::SPEC.policy.is_destructive(),
                 read_only: O::SPEC.policy.read_only,
             };
@@ -182,14 +190,36 @@ pub(super) fn output<T: Serialize>(value: &T) -> Result<CallToolResult, ToolErro
 
 type ToolFuture<'a> = Pin<Box<dyn Future<Output = Result<CallToolResult, ToolError>> + Send + 'a>>;
 
-impl AppTools {
-    fn run<O: McpOperation>(&self, Parameters(args): Parameters<O::Args>) -> ToolFuture<'_> {
-        Box::pin(async move { output(&O::handle(&self.client, args).await?) })
+/// Whether a call's arguments name something by id: a movie, a profile, a job.
+struct NamesAnId(bool);
+
+impl<S> FromContextPart<ToolCallContext<'_, S>> for NamesAnId {
+    fn from_context_part(context: &mut ToolCallContext<'_, S>) -> Result<Self, ErrorData> {
+        let mut arguments = context.arguments.iter().flatten();
+        Ok(Self(arguments.any(|(key, value)| {
+            (key.ends_with("id") || key.ends_with("ids")) && !value.is_null()
+        })))
     }
 }
 
-/// Tells the model where to watch a queued operation's job.
-const JOBS_HINT: &str = "Bazarr only queued a job; check `bazarr_list_system_jobs` for the result.";
+impl AppTools {
+    fn run<O: McpOperation>(
+        &self,
+        NamesAnId(names_an_id): NamesAnId,
+        Parameters(args): Parameters<O::Args>,
+    ) -> ToolFuture<'_> {
+        Box::pin(async move {
+            let result = O::handle(&self.client, args)
+                .await
+                .map_err(|failure| ToolError::of_call(failure, names_an_id))?;
+            output(&result)
+        })
+    }
+}
+
+/// Tells the model where to follow a queued operation. It promises no job:
+/// some tasks never show in the list, and one already running is skipped.
+const JOBS_HINT: &str = "Bazarr accepted this but has not done it yet; `bazarr_list_system_jobs` shows the jobs it has queued, is running and has finished.";
 
 /// Appends [`JOBS_HINT`] as a second text block to a receipt whose `queued`
 /// is `true`, leaving the structured receipt itself unchanged.
@@ -216,7 +246,7 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::{JOBS_HINT, output, point_at_jobs, tool_result};
-    use crate::test_support::tools_over;
+    use crate::test_support::{ToolHarness, tools_over};
     use crate::tools::handler::AppTools;
 
     fn tools() -> AppTools {
@@ -290,6 +320,28 @@ mod tests {
             )
             .collect();
         assert!(over.is_empty(), "schemas over their cap: {over:?}");
+    }
+
+    #[tokio::test]
+    async fn a_not_found_points_at_the_list_tools_only_when_the_call_names_an_id() {
+        // The in-memory Bazarr answers every route it was not told about with 404.
+        let harness = ToolHarness::start();
+        let hint = "use the matching list tool to find valid ids";
+        let subtitle = json!({ "media_type": "movie", "id": 7, "language": "en" });
+        for (tool, arguments, names_an_id) in [
+            ("bazarr_get_system_ping", json!({}), false),
+            (
+                "bazarr_list_library",
+                json!({ "media_type": "movie" }),
+                false,
+            ),
+            ("bazarr_download_subtitles", subtitle, true),
+            ("bazarr_run_system_task", json!({ "taskid": "gone" }), true),
+        ] {
+            let error = harness.call(tool, arguments).await.error_text();
+            assert!(error.contains("HTTP 404"), "{tool}: {error}");
+            assert_eq!(error.contains(hint), names_an_id, "{tool}: {error}");
+        }
     }
 
     #[test]
@@ -414,7 +466,7 @@ mod tests {
     /// The tools that need confirmation, by name: a second declaration that
     /// catches a tool mapped to the wrong operation, which every other test
     /// would accept because it reads the same catalogue.
-    const DESTRUCTIVE_TOOLS: [&str; 10] = [
+    const DESTRUCTIVE_TOOLS: [&str; 11] = [
         "bazarr_add_blacklist",
         "bazarr_apply_subtitles_mod",
         "bazarr_clear_profile",
@@ -424,6 +476,7 @@ mod tests {
         "bazarr_delete_system_backup",
         "bazarr_delete_system_job",
         "bazarr_empty_system_job_queue",
+        "bazarr_run_system_task",
         "bazarr_sync_subtitles",
     ];
 
@@ -494,6 +547,35 @@ mod tests {
                 ],
             ]
         );
+    }
+
+    #[test]
+    fn every_id_argument_is_declared_a_positive_integer() {
+        let mut checked = 0;
+        for tool in tools().all_tools.iter() {
+            for id in ["id", "series_id", "episode_id", "movie_id", "profile_id"] {
+                if let Some(property) = tool.input_schema["properties"].get(id) {
+                    assert_eq!(property["minimum"], 1, "{} {id}: {property}", tool.name);
+                    checked += 1;
+                }
+            }
+        }
+        assert!(checked > 0, "no tool takes an id");
+    }
+
+    #[test]
+    fn the_id_filters_of_the_list_tools_need_at_least_one_id() {
+        let tools = tools();
+        for (name, filters) in [
+            ("bazarr_list_library", ["series_ids", "movie_ids"]),
+            ("bazarr_list_wanted", ["episode_ids", "movie_ids"]),
+            ("bazarr_list_episodes", ["series_ids", "episode_ids"]),
+        ] {
+            let schema = advertised(&tools, name).input_schema;
+            for ids in filters {
+                assert_eq!(schema["properties"][ids]["minItems"], 1, "{name} {ids}");
+            }
+        }
     }
 
     #[test]

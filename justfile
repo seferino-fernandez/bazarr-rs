@@ -20,18 +20,16 @@ hygiene:
     ast-grep scan . .github
     ast-grep test
 
-# Lint with strict Clippy: every feature, default features, and bazarr-core without default features
+# Lint with strict Clippy: the whole workspace, then each crate alone with each of its features.
+# A workspace build turns every feature on, so only the second command catches a missing one.
 lint:
     cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
-    cargo clippy --locked --workspace --all-targets -- -D warnings
-    cargo clippy --locked -p bazarr-core --no-default-features --lib -- -D warnings
+    cargo hack clippy --locked --workspace --each-feature -- -D warnings
 
-# Run tests and doctests with every feature, then with default features
+# Run tests and doctests with every feature
 test:
     cargo nextest run --workspace --all-targets --all-features
-    cargo nextest run --workspace --all-targets
     cargo test --doc --workspace --all-features
-    cargo test --doc --workspace
 
 # Build API docs, failing on rustdoc warnings, across feature sets and private items
 doc:

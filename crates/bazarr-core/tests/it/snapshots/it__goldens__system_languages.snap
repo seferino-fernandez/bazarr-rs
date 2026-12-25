@@ -1,18 +1,34 @@
 ---
 source: crates/bazarr-core/tests/it/goldens.rs
-expression: written
+expression: typed.first().unwrap()
 ---
 [
-  {
-    "code2": "en",
-    "code3": "eng",
-    "enabled": true,
-    "name": "English"
-  },
-  {
-    "code2": "es",
-    "code3": "spa",
-    "enabled": false,
-    "name": "Spanish"
-  }
+    Language {
+        name: Some(
+            "English",
+        ),
+        code2: Some(
+            "en",
+        ),
+        code3: Some(
+            "eng",
+        ),
+        enabled: Some(
+            true,
+        ),
+    },
+    Language {
+        name: Some(
+            "Spanish",
+        ),
+        code2: Some(
+            "es",
+        ),
+        code3: Some(
+            "spa",
+        ),
+        enabled: Some(
+            false,
+        ),
+    },
 ]

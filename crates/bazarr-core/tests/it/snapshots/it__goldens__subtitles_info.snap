@@ -1,18 +1,34 @@
 ---
 source: crates/bazarr-core/tests/it/goldens.rs
-expression: written
+expression: typed.first().unwrap()
 ---
 [
-  {
-    "episode": 2,
-    "filename": "Show.S01E02.en.srt",
-    "season": 1,
-    "subtitle_language": "English"
-  },
-  {
-    "episode": 0,
-    "filename": "Movie.2016.es.srt",
-    "season": 0,
-    "subtitle_language": "Spanish"
-  }
+    GuessitInfo {
+        filename: Some(
+            "Show.S01E02.en.srt",
+        ),
+        subtitle_language: Some(
+            "English",
+        ),
+        season: Some(
+            1,
+        ),
+        episode: Some(
+            2,
+        ),
+    },
+    GuessitInfo {
+        filename: Some(
+            "Movie.2016.es.srt",
+        ),
+        subtitle_language: Some(
+            "Spanish",
+        ),
+        season: Some(
+            0,
+        ),
+        episode: Some(
+            0,
+        ),
+    },
 ]

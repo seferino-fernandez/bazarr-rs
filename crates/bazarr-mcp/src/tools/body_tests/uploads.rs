@@ -1,6 +1,8 @@
 //! Body tests for the upload tools: the typed core call carries the target,
 //! flags and file read from the host.
 
+use std::assert_matches;
+
 use serde_json::json;
 
 use bazarr_core::testing::{RecordedBody, request_of};
@@ -80,16 +82,16 @@ async fn upload_subtitles_for_an_episode_passes_the_file() {
         })
         .await,
     );
-    assert!(matches!(
+    assert_matches!(
         harness.recorded_requests().as_slice(),
         [request] if matches!(
             &request.body,
             RecordedBody::Multipart { filename, bytes, .. }
                 if filename == "episode.en.srt" && bytes == SUBTITLE_BYTES
         )
-    ));
+    );
     result.assert_receipt(
-        &json!({"operation": "upload_subtitles", "episodeIds": [2], "count": 1, "queued": false}),
+        &json!({"operation": "upload_subtitles", "episodeIds": [2], "count": 1, "queued": true}),
     );
 }
 
@@ -129,16 +131,16 @@ async fn upload_subtitles_for_a_movie_passes_the_file() {
         })
         .await,
     );
-    assert!(matches!(
+    assert_matches!(
         harness.recorded_requests().as_slice(),
         [request] if matches!(
             &request.body,
             RecordedBody::Multipart { filename, bytes, .. }
                 if filename == "movie.es.srt" && bytes == SUBTITLE_BYTES
         )
-    ));
+    );
     result.assert_receipt(
-        &json!({"operation": "upload_subtitles", "movieIds": [3], "count": 1, "queued": false}),
+        &json!({"operation": "upload_subtitles", "movieIds": [3], "count": 1, "queued": true}),
     );
 }
 

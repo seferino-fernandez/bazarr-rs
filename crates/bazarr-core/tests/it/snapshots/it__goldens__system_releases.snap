@@ -1,16 +1,26 @@
 ---
 source: crates/bazarr-core/tests/it/goldens.rs
-expression: written
+expression: typed.first().unwrap()
 ---
 [
-  {
-    "body": [
-      "Fixed a bug",
-      "Added a feature"
-    ],
-    "current": true,
-    "date": "2026-01-15",
-    "name": "v1.6.0",
-    "prerelease": false
-  }
+    SystemRelease {
+        body: Some(
+            [
+                "Fixed a bug",
+                "Added a feature",
+            ],
+        ),
+        name: Some(
+            "v1.6.0",
+        ),
+        date: Some(
+            "2026-01-15",
+        ),
+        prerelease: Some(
+            false,
+        ),
+        current: Some(
+            true,
+        ),
+    },
 ]

@@ -1,20 +1,45 @@
 ---
 source: crates/bazarr-core/tests/it/goldens.rs
-expression: written
+expression: typed.first().unwrap()
 ---
 [
-  {
-    "language": {
-      "code2": "es",
-      "code3": "spa",
-      "forced": true,
-      "hi": false,
-      "name": "Spanish"
+    MovieBlacklistEntry {
+        title: Some(
+            "Inception",
+        ),
+        radarr_id: Some(
+            MovieId(
+                7,
+            ),
+        ),
+        provider: Some(
+            "opensubtitles",
+        ),
+        subs_id: Some(
+            "xyz",
+        ),
+        language: Some(
+            SubtitleLanguage {
+                name: Some(
+                    "Spanish",
+                ),
+                code2: Some(
+                    "es",
+                ),
+                code3: Some(
+                    "spa",
+                ),
+                forced: Some(
+                    true,
+                ),
+                hi: Some(
+                    false,
+                ),
+            },
+        ),
+        timestamp: None,
+        parsed_timestamp: Some(
+            "07/09/26 10:00:00",
+        ),
     },
-    "parsed_timestamp": "07/09/26 10:00:00",
-    "provider": "opensubtitles",
-    "radarrId": 7,
-    "subs_id": "xyz",
-    "title": "Inception"
-  }
 ]

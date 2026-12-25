@@ -2,7 +2,7 @@
 
 use bazarr_catalog::NoArgs;
 use bazarr_catalog::ops::system;
-use bazarr_core::models::WebhookTestResult;
+use bazarr_core::models::{AsSent, WebhookTestResult};
 
 use crate::output;
 use crate::output::Outcome;
@@ -12,7 +12,7 @@ const WEBHOOK_TEST_HEADERS: [&str; 2] = ["Success", "Message"];
 
 /// A failed test still prints the response before the error line.
 impl View for system::TestSystemWebhook {
-    fn outcome(output: WebhookTestResult, _params: &NoArgs) -> Outcome {
+    fn outcome(output: AsSent<WebhookTestResult>, _params: &NoArgs) -> Outcome {
         let success = output.success == Some(true);
         Outcome::Webhook {
             detail: Box::new(Outcome::detail(

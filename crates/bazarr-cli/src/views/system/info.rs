@@ -3,7 +3,7 @@
 
 use bazarr_catalog::NoArgs;
 use bazarr_catalog::ops::system;
-use bazarr_core::models::{Badges, Ping, SystemHealthIssue, SystemRelease, SystemStatus};
+use bazarr_core::models::{AsSent, Badges, Ping, SystemHealthIssue, SystemRelease, SystemStatus};
 
 use crate::output::Outcome;
 use crate::output::detail::{DetailView, push_field};
@@ -12,26 +12,30 @@ use crate::views::View;
 
 /// The detail of `system status` and its `status` shortcut.
 impl View for system::GetSystemStatus {
-    fn outcome(output: SystemStatus, _params: &NoArgs) -> Outcome {
-        Outcome::detail(output, status_csv, render_status_detail)
+    fn outcome(output: AsSent<SystemStatus>, _params: &NoArgs) -> Outcome {
+        Outcome::detail(
+            output,
+            |status| status_csv(status),
+            |status, color| render_status_detail(status, color),
+        )
     }
 }
 
 const HEALTH_HEADERS: [&str; 2] = ["Object", "Issue"];
 
-const HEALTH_VIEW: ListView<[SystemHealthIssue], 2> = ListView {
+const HEALTH_VIEW: ListView<[AsSent<SystemHealthIssue>], 2> = ListView {
     headers: HEALTH_HEADERS,
     rows: health_rows,
     empty: "No health issues.",
 };
 
 impl View for system::ListSystemHealthIssues {
-    fn outcome(output: Vec<SystemHealthIssue>, _params: &NoArgs) -> Outcome {
-        Outcome::list(&HEALTH_VIEW, output, |items| items, None)
+    fn outcome(output: Vec<AsSent<SystemHealthIssue>>, _params: &NoArgs) -> Outcome {
+        Outcome::list(&HEALTH_VIEW, output, |items| items)
     }
 }
 
-pub(super) fn health_rows(issues: &[SystemHealthIssue]) -> Vec<[String; 2]> {
+pub(super) fn health_rows(issues: &[AsSent<SystemHealthIssue>]) -> Vec<[String; 2]> {
     issues
         .iter()
         .map(|issue| {
@@ -44,7 +48,7 @@ pub(super) fn health_rows(issues: &[SystemHealthIssue]) -> Vec<[String; 2]> {
 }
 
 impl View for system::PingSystem {
-    fn outcome(output: Ping, _params: &NoArgs) -> Outcome {
+    fn outcome(output: AsSent<Ping>, _params: &NoArgs) -> Outcome {
         Outcome::detail(
             output,
             |ping| (["Status"], vec![output::cell(ping.status.as_ref())]),
@@ -55,19 +59,19 @@ impl View for system::PingSystem {
 
 const RELEASE_HEADERS: [&str; 4] = ["Name", "Date", "Pre-release", "Current"];
 
-const RELEASE_VIEW: ListView<[SystemRelease], 4> = ListView {
+const RELEASE_VIEW: ListView<[AsSent<SystemRelease>], 4> = ListView {
     headers: RELEASE_HEADERS,
     rows: release_rows,
     empty: "No releases.",
 };
 
 impl View for system::ListSystemReleases {
-    fn outcome(output: Vec<SystemRelease>, _params: &NoArgs) -> Outcome {
-        Outcome::list(&RELEASE_VIEW, output, |items| items, None)
+    fn outcome(output: Vec<AsSent<SystemRelease>>, _params: &NoArgs) -> Outcome {
+        Outcome::list(&RELEASE_VIEW, output, |items| items)
     }
 }
 
-pub(super) fn release_rows(releases: &[SystemRelease]) -> Vec<[String; 4]> {
+pub(super) fn release_rows(releases: &[AsSent<SystemRelease>]) -> Vec<[String; 4]> {
     releases
         .iter()
         .map(|r| {
@@ -92,11 +96,11 @@ const BADGE_HEADERS: [&str; 7] = [
 ];
 
 impl View for system::GetSystemBadges {
-    fn outcome(output: Badges, _params: &NoArgs) -> Outcome {
+    fn outcome(output: AsSent<Badges>, _params: &NoArgs) -> Outcome {
         Outcome::detail(
             output,
             |badges| (BADGE_HEADERS, badges_row(badges)),
-            render_badges_detail,
+            |badges, color| render_badges_detail(badges, color),
         )
     }
 }
@@ -290,7 +294,8 @@ pub(super) fn render_status_detail(s: &SystemStatus, color: bool) -> String {
     push_field(
         &mut build,
         "Started",
-        s.start_time.map_or_default(format::started_at),
+        s.start_time
+            .map_or_default(|time| format::started_at(time, s.timezone.as_deref())),
     );
     push_field(&mut build, "Timezone", output::cell(s.timezone.as_ref()));
     if !build.is_empty() {

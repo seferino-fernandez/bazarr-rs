@@ -1,23 +1,53 @@
 ---
 source: crates/bazarr-core/tests/it/goldens.rs
-expression: written
+expression: typed.first().unwrap()
 ---
 [
-  {
-    "episodeTitle": "Pilot",
-    "episode_number": "1x01",
-    "language": {
-      "code2": "en",
-      "code3": "eng",
-      "forced": false,
-      "hi": false,
-      "name": "English"
+    EpisodeBlacklistEntry {
+        series_title: Some(
+            "Breaking Bad",
+        ),
+        episode_number: Some(
+            "1x01",
+        ),
+        episode_title: Some(
+            "Pilot",
+        ),
+        sonarr_series_id: Some(
+            SeriesId(
+                1,
+            ),
+        ),
+        provider: Some(
+            "opensubtitles",
+        ),
+        subs_id: Some(
+            "abc",
+        ),
+        language: Some(
+            SubtitleLanguage {
+                name: Some(
+                    "English",
+                ),
+                code2: Some(
+                    "en",
+                ),
+                code3: Some(
+                    "eng",
+                ),
+                forced: Some(
+                    false,
+                ),
+                hi: Some(
+                    false,
+                ),
+            },
+        ),
+        timestamp: Some(
+            "2 days ago",
+        ),
+        parsed_timestamp: Some(
+            "07/09/26 14:32:01",
+        ),
     },
-    "parsed_timestamp": "07/09/26 14:32:01",
-    "provider": "opensubtitles",
-    "seriesTitle": "Breaking Bad",
-    "sonarrSeriesId": 1,
-    "subs_id": "abc",
-    "timestamp": "2 days ago"
-  }
 ]

@@ -16,8 +16,12 @@ Protocol server.
   `/api`, e.g. `/api/system/status`).
 - Layered `Config` loading (default `config` feature): CLI flag ->
   `BAZARR_*` env -> `BAZARR_*_FILE` secret files -> `config.toml` -> defaults.
-  `Config::load_with_extension` also hands a caller its own tables from the
-  same file read. The API key is a `secrecy::SecretString`.
+  An unknown key in the file is an error. `Config::load_with_extension` also
+  accepts the tables a caller names and hands them over from the same file
+  read. The API key is a `secrecy::SecretString`.
+- Typed records that keep the JSON Bazarr sent: `AsSent<T>` dereferences to the
+  model `T` and serializes to that JSON, with the nulls, zero ids and unknown
+  fields the model does not hold.
 - Typed error model (`Error`) covering transport failures, unreadable or
   undecodable response bodies, API errors, and rate limiting (HTTP 429).
 - Hand-written endpoint methods on resource handles covering system
@@ -26,7 +30,7 @@ Protocol server.
   blacklists. Each one builds a call value and sends it through one private
   `send`, which unwraps Bazarr's `{"data": ...}` envelope where the endpoint
   uses one. Write methods return `()`: Bazarr answers them with no body.
-  Recorded JSON fixtures cover every endpoint's decoding.
+  JSON fixtures cover every endpoint's decoding.
 
 ## Builder
 
@@ -94,7 +98,8 @@ segments are appended under the base URL's path, so `["api", "system",
 `http://host/bazarr`. Add a query with `.query(..)` and a body with `.form(..)`
 or `.json(..)`, then finish with `.send::<T>()`, which decodes the whole JSON
 body, or `.send_empty()`. The request goes through the same transport, status
-mapping, API key masking in errors and tracing as a typed call.
+mapping and API key masking in errors as a typed call. Logs name it `raw`
+instead of its path.
 
 ```rust,no_run
 use bazarr_core::{BazarrClient, Method, SecretString};

@@ -46,7 +46,7 @@ async fn profiles_list_prints_empty_message() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn profiles_list_prints_json_with_normalized_original_format() {
+async fn profiles_list_prints_json_with_the_original_format_as_sent() {
     let bazarr = MemoryBazarr::with_response(
         Method::GET,
         "/api/system/languages/profiles",
@@ -55,7 +55,7 @@ async fn profiles_list_prints_json_with_normalized_original_format() {
     let parsed = bazarr.run("json", &["profiles", "list"]).await.json();
     assert_eq!(parsed[0]["profileId"], 1);
     assert_eq!(parsed[0]["items"][0]["language"], "en");
-    assert_eq!(parsed[0]["originalFormat"], true);
+    assert_eq!(parsed[0]["originalFormat"], "True");
     assert_eq!(
         bazarr.single_request(),
         request_of(async |c| { c.languages().profiles().await }).await

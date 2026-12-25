@@ -1,4 +1,4 @@
-//! Response bodies recorded from Bazarr v1.6.2, one constant per fixture.
+//! Response bodies as Bazarr v1.6.2 sends them, one constant per fixture.
 //!
 //! Adapter tests answer the in-memory transport with these instead of
 //! copying a body, so every crate decodes the same recorded shapes.

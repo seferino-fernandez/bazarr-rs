@@ -7,12 +7,12 @@ use serde::Serialize;
 use std::fmt;
 use std::str::FromStr;
 
-/// Deserializes one entry of the `GET /api/series/tags` and
-/// `GET /api/movies/tags` payloads, `{"tag": "..."}`.
-#[derive(Debug, Deserialize)]
-pub(crate) struct Tag {
+/// Describes one tag in use on series or on movies.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct Tag {
     /// Names the tag.
-    pub(crate) tag: String,
+    pub tag: String,
 }
 
 // Shared nested models. Bazarr marshals mixed field casing within one object
@@ -77,6 +77,9 @@ pub struct Series {
     pub alternative_titles: Option<Vec<String>>,
     /// Lists [`AudioLanguage`] values present across the series' episodes.
     pub audio_language: Option<Vec<AudioLanguage>>,
+    /// Records when Bazarr added the series, in its server's local time, such as
+    /// `2026-01-02 03:04:05.678901`.
+    pub created_at_timestamp: Option<String>,
     /// Indicates whether the series has ended.
     pub ended: Option<bool>,
     /// Counts episode files on disk.
@@ -103,7 +106,7 @@ pub struct Series {
     pub monitored: Option<bool>,
     /// Identifies the [`LanguageProfile`] assigned to the series.
     #[serde(rename = "profileId", default, with = "crate::id::zero_as_none")]
-    #[cfg_attr(feature = "schema", schemars(with = "Option<ProfileId>"))]
+    #[cfg_attr(feature = "schema", schemars(with = "Option<i64>"))]
     pub profile_id: Option<ProfileId>,
     /// Classifies the series as `standard`, `anime`, or `daily`.
     #[serde(rename = "seriesType")]
@@ -148,7 +151,7 @@ pub struct Episode {
     pub sonarr_episode_id: EpisodeId,
     /// Identifies the corresponding Sonarr series.
     #[serde(rename = "sonarrSeriesId", default, with = "crate::id::zero_as_none")]
-    #[cfg_attr(feature = "schema", schemars(with = "Option<SeriesId>"))]
+    #[cfg_attr(feature = "schema", schemars(with = "Option<i64>"))]
     pub sonarr_series_id: Option<SeriesId>,
     /// Lists [`Subtitle`] tracks already present for the episode.
     pub subtitles: Option<Vec<Subtitle>>,
@@ -167,13 +170,16 @@ pub struct Movie {
     pub alternative_titles: Option<Vec<String>>,
     /// Lists [`AudioLanguage`] values present in the movie file.
     pub audio_language: Option<Vec<AudioLanguage>>,
+    /// Records when Bazarr added the movie, in its server's local time, such as
+    /// `2026-01-02 03:04:05.678901`.
+    pub created_at_timestamp: Option<String>,
     /// Locates the movie fanart image.
     pub fanart: Option<String>,
     /// Locates the movie poster image.
     pub poster: Option<String>,
     /// Summarizes the movie.
     pub overview: Option<String>,
-    /// Locates the movie directory.
+    /// Locates the movie file.
     pub path: Option<String>,
     /// Records the release year in Bazarr's string representation.
     pub year: Option<String>,
@@ -186,7 +192,7 @@ pub struct Movie {
     pub monitored: Option<bool>,
     /// Identifies the [`LanguageProfile`] assigned to the movie.
     #[serde(rename = "profileId", default, with = "crate::id::zero_as_none")]
-    #[cfg_attr(feature = "schema", schemars(with = "Option<ProfileId>"))]
+    #[cfg_attr(feature = "schema", schemars(with = "Option<i64>"))]
     pub profile_id: Option<ProfileId>,
     /// Identifies the corresponding Radarr movie.
     #[serde(rename = "radarrId")]
@@ -481,10 +487,11 @@ impl<S: LibrarySort> Default for LibraryQuery<S> {
 }
 
 /// Selects the episodes `GET /api/episodes` lists: those of the given series,
-/// and the given episodes.
+/// or the given episodes.
 ///
-/// At least one id must be given; Bazarr answers an unfiltered episode query
-/// with a 404 that reads like a bad id.
+/// It never holds both, since Bazarr then ignores the series ids. It holds at
+/// least one id, since Bazarr answers an unfiltered episode query with a 404
+/// that reads like a bad id.
 ///
 /// # Examples
 ///
@@ -492,51 +499,86 @@ impl<S: LibrarySort> Default for LibraryQuery<S> {
 /// use bazarr_core::Error;
 /// use bazarr_core::models::{EpisodeId, EpisodeSelector, SeriesId};
 ///
-/// let by_series = EpisodeSelector::new(vec![SeriesId::try_from(1)?], Vec::new())?;
-/// let by_episode = EpisodeSelector::new(Vec::new(), vec![EpisodeId::try_from(10)?])?;
+/// let by_series = EpisodeSelector::series(vec![SeriesId::try_from(1)?])?;
+/// let by_episode = EpisodeSelector::episodes(vec![EpisodeId::try_from(10)?])?;
 /// assert_ne!(by_series, by_episode);
 /// assert!(matches!(
-///     EpisodeSelector::new(Vec::new(), Vec::new()),
+///     EpisodeSelector::series(Vec::new()),
 ///     Err(Error::InvalidInput { field: "selector", .. }),
 /// ));
 /// # Ok::<(), Error>(())
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EpisodeSelector {
-    series_ids: Vec<SeriesId>,
-    episode_ids: Vec<EpisodeId>,
+pub struct EpisodeSelector(SelectedIds);
+
+/// Holds the ids of an [`EpisodeSelector`], never an empty list.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum SelectedIds {
+    Series(Vec<SeriesId>),
+    Episodes(Vec<EpisodeId>),
 }
 
 impl EpisodeSelector {
-    /// Selects the episodes of `series_ids` and the episodes `episode_ids`.
+    /// Selects every episode of the series `ids`.
     ///
     /// # Errors
     ///
-    /// Returns [`Error::InvalidInput`](crate::Error::InvalidInput) when both lists are empty.
-    pub fn new(series_ids: Vec<SeriesId>, episode_ids: Vec<EpisodeId>) -> crate::Result<Self> {
-        if series_ids.is_empty() && episode_ids.is_empty() {
-            Err(crate::Error::invalid_input(
+    /// Returns [`Error::InvalidInput`](crate::Error::InvalidInput) when `ids` is empty.
+    pub fn series(ids: Vec<SeriesId>) -> crate::Result<Self> {
+        Self::from_parts(ids, Vec::new())
+    }
+
+    /// Selects the episodes `ids`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::InvalidInput`](crate::Error::InvalidInput) when `ids` is empty.
+    pub fn episodes(ids: Vec<EpisodeId>) -> crate::Result<Self> {
+        Self::from_parts(Vec::new(), ids)
+    }
+
+    /// Selects by whichever of the two lists holds ids.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::InvalidInput`](crate::Error::InvalidInput) when both
+    /// lists are empty or both hold ids.
+    pub fn from_parts(
+        series_ids: Vec<SeriesId>,
+        episode_ids: Vec<EpisodeId>,
+    ) -> crate::Result<Self> {
+        match (series_ids.is_empty(), episode_ids.is_empty()) {
+            (false, true) => Ok(Self(SelectedIds::Series(series_ids))),
+            (true, false) => Ok(Self(SelectedIds::Episodes(episode_ids))),
+            (true, true) => Err(crate::Error::invalid_input(
                 "selector",
                 "specify at least one series id or episode id",
-            ))
-        } else {
-            Ok(Self {
-                series_ids,
-                episode_ids,
-            })
+            )),
+            (false, false) => Err(crate::Error::invalid_input(
+                "selector",
+                "specify series ids or episode ids, not both",
+            )),
         }
     }
 
-    /// Returns the selected series ids, sent as `seriesid[]`.
+    /// Returns the selected series ids, sent as `seriesid[]`, or none when
+    /// episodes are selected.
     #[must_use]
     pub fn series_ids(&self) -> &[SeriesId] {
-        &self.series_ids
+        match &self.0 {
+            SelectedIds::Series(ids) => ids,
+            SelectedIds::Episodes(_) => &[],
+        }
     }
 
-    /// Returns the selected episode ids, sent as `episodeid[]`.
+    /// Returns the selected episode ids, sent as `episodeid[]`, or none when
+    /// series are selected.
     #[must_use]
     pub fn episode_ids(&self) -> &[EpisodeId] {
-        &self.episode_ids
+        match &self.0 {
+            SelectedIds::Series(_) => &[],
+            SelectedIds::Episodes(ids) => ids,
+        }
     }
 }
 
@@ -567,7 +609,7 @@ pub struct WantedEpisode {
     pub sonarr_episode_id: EpisodeId,
     /// Identifies the corresponding Sonarr series.
     #[serde(rename = "sonarrSeriesId", default, with = "crate::id::zero_as_none")]
-    #[cfg_attr(feature = "schema", schemars(with = "Option<SeriesId>"))]
+    #[cfg_attr(feature = "schema", schemars(with = "Option<i64>"))]
     pub sonarr_series_id: Option<SeriesId>,
     /// Lists tags applied to the parent series.
     pub tags: Option<Vec<String>>,
@@ -637,6 +679,9 @@ pub struct ProfileItem {
     pub language: Option<String>,
     /// Indicates audio-language exclusion as `"True"` or `"False"`.
     pub audio_exclude: Option<String>,
+    /// Indicates as `"True"` or `"False"` whether subtitles are wanted only when
+    /// the audio is in this language.
+    pub audio_only_include: Option<String>,
     /// Indicates a hearing-impaired subtitle preference as `"True"` or `"False"`.
     pub hi: Option<String>,
     /// Indicates a forced-subtitle preference as `"True"` or `"False"`.
@@ -676,6 +721,7 @@ pub struct LanguageProfile {
         default,
         deserialize_with = "deserialize_optional_flexible_bool"
     )]
+    #[cfg_attr(feature = "schema", schemars(with = "serde_json::Value"))]
     pub original_format: Option<bool>,
     /// Restricts the profile to series or movies with a matching tag.
     pub tag: Option<String>,

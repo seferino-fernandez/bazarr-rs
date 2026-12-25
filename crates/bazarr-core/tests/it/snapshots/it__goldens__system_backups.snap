@@ -1,18 +1,34 @@
 ---
 source: crates/bazarr-core/tests/it/goldens.rs
-expression: written
+expression: typed.first().unwrap()
 ---
 [
-  {
-    "date": "Oct 20 2026",
-    "filename": "bazarr_backup_v1.6.2.2026.10.20.zip",
-    "size": "12.3 MB",
-    "type": "backup"
-  },
-  {
-    "date": "Oct 18 2026",
-    "filename": "bazarr_backup_v1.6.2.2026.10.18.zip",
-    "size": "980.1 kB",
-    "type": "backup"
-  }
+    Backup {
+        kind: Some(
+            "backup",
+        ),
+        filename: Some(
+            "bazarr_backup_v1.6.2.2026.10.20.zip",
+        ),
+        size: Some(
+            "12.3 MB",
+        ),
+        date: Some(
+            "Oct 20 2026",
+        ),
+    },
+    Backup {
+        kind: Some(
+            "backup",
+        ),
+        filename: Some(
+            "bazarr_backup_v1.6.2.2026.10.18.zip",
+        ),
+        size: Some(
+            "980.1 kB",
+        ),
+        date: Some(
+            "Oct 18 2026",
+        ),
+    },
 ]

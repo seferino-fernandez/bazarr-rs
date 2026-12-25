@@ -1,7 +1,7 @@
 //! The view of `episodes list`.
 
 use bazarr_catalog::ops::library::{self, ListEpisodesParams};
-use bazarr_core::models::Episode;
+use bazarr_core::models::{AsSent, Episode};
 
 use super::View;
 use crate::output::Outcome;
@@ -10,19 +10,19 @@ use crate::output::{self, ListView, format};
 /// Column headers, shared by table and CSV output.
 const HEADERS: [&str; 6] = ["ID", "Episode", "Title", "Subs", "Missing", "Monitored"];
 
-const VIEW: ListView<[Episode], 6> = ListView {
+const VIEW: ListView<[AsSent<Episode>], 6> = ListView {
     headers: HEADERS,
     rows,
     empty: "No episodes found.",
 };
 
 impl View for library::ListEpisodes {
-    fn outcome(output: Vec<Episode>, _params: &ListEpisodesParams) -> Outcome {
-        Outcome::list(&VIEW, output, |items| items, None)
+    fn outcome(output: Vec<AsSent<Episode>>, _params: &ListEpisodesParams) -> Outcome {
+        Outcome::list(&VIEW, output, |items| items)
     }
 }
 
-fn rows(episodes: &[Episode]) -> Vec<[String; 6]> {
+fn rows(episodes: &[AsSent<Episode>]) -> Vec<[String; 6]> {
     episodes
         .iter()
         .map(|e| {
@@ -45,11 +45,11 @@ pub(crate) mod tests {
     use bazarr_core::models::EpisodeId;
 
     use super::*;
-    use crate::test_support::bare;
+    use crate::test_support::{bare, sent};
     use serde_json::json;
 
-    fn episodes() -> Vec<Episode> {
-        vec![
+    fn episodes() -> Vec<AsSent<Episode>> {
+        sent(&[
             Episode {
                 sonarr_episode_id: EpisodeId::new(9).unwrap(),
                 season: Some(1),
@@ -68,7 +68,7 @@ pub(crate) mod tests {
                 ..bare::<Episode>(json!({ "sonarrEpisodeId": 1, "sonarrSeriesId": 1 }))
             },
             bare::<Episode>(json!({ "sonarrEpisodeId": 1, "sonarrSeriesId": 1 })),
-        ]
+        ])
     }
 
     #[test]

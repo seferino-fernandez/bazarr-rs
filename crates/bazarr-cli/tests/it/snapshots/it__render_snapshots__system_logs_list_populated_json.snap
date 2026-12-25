@@ -6,7 +6,8 @@ expression: "capture(&name, &run)"
   {
     "timestamp": "2026-07-12 10:00:00",
     "type": "INFO",
-    "message": "Started"
+    "message": "Started",
+    "exception": null
   },
   {
     "timestamp": "2026-07-12 10:01:00",

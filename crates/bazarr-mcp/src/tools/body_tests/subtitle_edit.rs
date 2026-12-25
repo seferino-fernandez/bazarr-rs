@@ -52,6 +52,14 @@ pub(super) const COVERAGE: Coverage = &[
         "bazarr_apply_subtitles_mod",
         apply_subtitles_mod_for_a_movie,
     ),
+    (
+        "bazarr_apply_subtitles_mod",
+        apply_subtitles_mod_refuses_other_subtitle_actions_before_any_request,
+    ),
+    (
+        "bazarr_extract_subtitles",
+        extract_subtitles_refuses_a_zero_id_before_any_request,
+    ),
     ("bazarr_extract_subtitles", extract_subtitles_for_an_episode),
     ("bazarr_extract_subtitles", extract_subtitles_for_a_movie),
 ];
@@ -253,7 +261,7 @@ async fn apply_subtitles_mod_for_an_episode() {
                 .apply_mod(
                     MediaRef::Episode(EpisodeId::new(10).unwrap()),
                     &SubtitleModOptions {
-                        mod_name: "remove_HI".to_owned(),
+                        mod_name: "remove_HI".parse().unwrap(),
                         language: "en".to_owned(),
                         path: "/tv/ep.en.srt".to_owned(),
                     },
@@ -289,7 +297,7 @@ async fn apply_subtitles_mod_for_a_movie() {
                 .apply_mod(
                     MediaRef::Movie(MovieId::new(7).unwrap()),
                     &SubtitleModOptions {
-                        mod_name: "OCR_fixes".to_owned(),
+                        mod_name: "OCR_fixes".parse().unwrap(),
                         language: "es".to_owned(),
                         path: "/movies/arrival.es.srt".to_owned(),
                     },
@@ -301,6 +309,35 @@ async fn apply_subtitles_mod_for_a_movie() {
     result.assert_receipt(
         &json!({"operation": "apply_subtitles_mod", "movieIds": [7], "count": 1, "queued": false}),
     );
+}
+
+#[tokio::test]
+async fn apply_subtitles_mod_refuses_other_subtitle_actions_before_any_request() {
+    let harness = ToolHarness::start();
+
+    for action in ["translate", "sync", "extract"] {
+        let result = harness
+            .call(
+                "bazarr_apply_subtitles_mod",
+                json!({
+                    "media_type": "movie",
+                    "id": 7,
+                    "mod_name": action,
+                    "language": "es",
+                    "path": "/movies/arrival.es.srt"
+                }),
+            )
+            .await;
+
+        harness.expect_no_requests();
+        let error = result.error_text();
+        assert!(
+            error.starts_with(
+                "invalid_arguments: mod_name: unknown variant; expected one of `remove_HI`, "
+            ),
+            "{error}"
+        );
+    }
 }
 
 #[tokio::test]
@@ -375,7 +412,7 @@ async fn sync_subtitles_with_out_of_range_ratio_is_rejected_before_any_request()
     harness.expect_no_requests();
     assert_eq!(
         result.error_text(),
-        "invalid quality_min_score: must be between 0.0 and 1.0, got 1.5"
+        "invalid_arguments: invalid quality_min_score: must be between 0.0 and 1.0"
     );
 }
 
@@ -441,7 +478,8 @@ async fn translate_subtitles_with_both_or_neither_source_is_rejected_before_any_
         harness.expect_no_requests();
         assert_eq!(
             result.error_text(),
-            "invalid source: exactly one of path or subtitles_id is required"
+            "invalid_arguments: invalid source: exactly one of path or subtitles_id is required",
+            "{source}"
         );
     }
 }
@@ -504,4 +542,22 @@ async fn extract_subtitles_for_a_movie() {
     result.assert_receipt(
         &json!({"operation": "extract_subtitles", "movieIds": [7], "count": 1, "queued": true}),
     );
+}
+
+#[tokio::test]
+async fn extract_subtitles_refuses_a_zero_id_before_any_request() {
+    let harness = ToolHarness::start();
+
+    let result = harness
+        .call(
+            "bazarr_extract_subtitles",
+            json!({"media_type": "movie", "id": 0, "subtitles_id": 5, "language": "en"}),
+        )
+        .await;
+
+    assert_eq!(
+        result.error_text(),
+        "invalid_arguments: id: invalid id: must be a positive integer"
+    );
+    harness.expect_no_requests();
 }

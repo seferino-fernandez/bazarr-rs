@@ -4,19 +4,21 @@ use crate::Error;
 use crate::models::EpisodeId;
 use crate::models::MediaRef;
 use crate::test_support::*;
+use std::assert_matches;
 use std::io::Write;
 use std::path::Path;
+use std::task::Poll;
 
 #[test]
 fn sync_ratio_rejects_min_score_above_one() {
     let err = SyncRatio::for_option("quality_min_score", 1.5).unwrap_err();
-    assert!(matches!(
+    assert_matches!(
         err,
         Error::InvalidInput {
             field: "quality_min_score",
             ..
         }
-    ));
+    );
     assert_eq!(
         err.to_string(),
         "invalid quality_min_score: must be between 0.0 and 1.0, got 1.5"
@@ -27,7 +29,7 @@ fn sync_ratio_rejects_min_score_above_one() {
 fn sync_ratio_accepts_both_bounds() {
     for value in [0.0, 1.0] {
         let ratio = SyncRatio::try_from(value).unwrap();
-        assert_eq!(ratio.get().to_bits(), value.to_bits());
+        assert_eq!(ratio.get().to_bits(), value.to_bits(), "{value}");
     }
 }
 
@@ -43,6 +45,16 @@ fn sync_ratio_rejects_negative_framerate_deviation() {
 #[test]
 fn sync_ratio_rejects_nan() {
     SyncRatio::try_from(f64::NAN).unwrap_err();
+}
+
+#[test]
+fn subtitle_mod_checks_only_the_case_sensitive_name() {
+    for accepted in ["remove_HI", "OCR_fixes", "change_FPS(from=23.976,to=25)"] {
+        assert_eq!(accepted.parse::<SubtitleMod>().unwrap().as_str(), accepted);
+    }
+    for refused in ["sync", "remove_hi", "remove_HI ", "(ms=500)", ""] {
+        refused.parse::<SubtitleMod>().unwrap_err();
+    }
 }
 
 #[test]
@@ -65,16 +77,18 @@ fn translate_source_maps_a_subtitles_id() {
 fn translate_source_rejects_both_and_neither() {
     for (path, subtitles_id) in [(Some("/tv/ep.en.srt".to_string()), Some(42)), (None, None)] {
         let err = TranslateSource::from_parts(path, subtitles_id).unwrap_err();
-        assert!(matches!(
+        assert_matches!(
             err,
             Error::InvalidInput {
                 field: "source",
                 ..
-            }
-        ));
+            },
+            "{subtitles_id:?}"
+        );
         assert_eq!(
             err.to_string(),
-            "invalid source: exactly one of path or subtitles_id is required"
+            "invalid source: exactly one of path or subtitles_id is required",
+            "{subtitles_id:?}"
         );
     }
 }
@@ -124,6 +138,30 @@ fn subtitle_file(suffix: &str, content: &[u8]) -> tempfile::NamedTempFile {
     let mut file = tempfile::Builder::new().suffix(suffix).tempfile().unwrap();
     file.write_all(content).unwrap();
     file
+}
+
+/// The runtime has one thread for blocking work, and the test keeps it busy,
+/// so an open that runs there is still pending after its first poll.
+#[test]
+fn subtitle_upload_open_leaves_the_async_thread_free() {
+    let file = subtitle_file(".srt", b"hi\n");
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .max_blocking_threads(1)
+        .build()
+        .unwrap();
+    runtime.block_on(async {
+        let (release, held) = std::sync::mpsc::channel();
+        let busy = tokio::task::spawn_blocking(move || held.recv());
+        let mut open = std::pin::pin!(SubtitleUpload::open(file.path()));
+        std::future::poll_fn(|cx| {
+            assert!(open.as_mut().poll(cx).is_pending());
+            Poll::Ready(())
+        })
+        .await;
+        release.send(()).unwrap();
+        busy.await.unwrap().unwrap();
+        assert_eq!(open.await.unwrap().size(), 3);
+    });
 }
 
 #[test]
@@ -271,10 +309,6 @@ fn decodes_subtitle_cues_with_nested_times() {
     assert_eq!(cues[0].end.as_ref().unwrap().microseconds, Some(500_000));
 }
 
-fn cues_json(cues: &[SubtitleCue]) -> serde_json::Value {
-    serde_json::to_value(cues).unwrap()
-}
-
 #[test]
 fn cue_window_keeps_the_same_cues_as_slicing_the_whole_file() {
     let all = decode(
@@ -296,13 +330,9 @@ fn cue_window_keeps_the_same_cues_as_slicing_the_whole_file() {
             &build::subtitles_contents_window("/tv/ep.en.srt", start, length),
             "subtitles_contents_many",
         );
-        let expected: Vec<SubtitleCue> = all.iter().skip(start).take(length).cloned().collect();
+        let expected: Vec<_> = all.iter().skip(start).take(length).cloned().collect();
         assert_eq!(window.total, 7, "start {start}, length {length}");
-        assert_eq!(
-            cues_json(&window.cues),
-            cues_json(&expected),
-            "start {start}, length {length}"
-        );
+        assert_eq!(window.cues, expected, "start {start}, length {length}");
     }
 }
 

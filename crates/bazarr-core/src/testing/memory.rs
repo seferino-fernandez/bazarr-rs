@@ -23,8 +23,27 @@ pub struct InMemory {
 
 #[derive(Debug, Default)]
 struct State {
-    responses: HashMap<(Method, String), VecDeque<Canned>>,
+    responses: HashMap<(Method, String), Responses>,
     requests: Vec<Recorded>,
+}
+
+/// Holds the responses registered for one method and route.
+#[derive(Debug, Default)]
+struct Responses {
+    /// Holds the responses not served yet, in registration order.
+    pending: VecDeque<Canned>,
+    /// Holds the response served last, which repeats while none is pending.
+    last: Option<Canned>,
+}
+
+impl Responses {
+    /// Returns the response to the next request.
+    fn serve(&mut self) -> Option<Canned> {
+        if let Some(response) = self.pending.pop_front() {
+            self.last = Some(response);
+        }
+        self.last.clone()
+    }
 }
 
 impl InMemory {
@@ -60,6 +79,7 @@ impl InMemory {
             .responses
             .entry((method, route.to_owned()))
             .or_default()
+            .pending
             .push_back(response);
     }
 
@@ -128,13 +148,7 @@ impl Transport for InMemory {
             let response = state
                 .responses
                 .get_mut(&key)
-                .and_then(|responses| {
-                    if responses.len() > 1 {
-                        responses.pop_front()
-                    } else {
-                        responses.front().cloned()
-                    }
-                })
+                .and_then(Responses::serve)
                 .unwrap_or_else(|| {
                     Canned::status(
                         StatusCode::NOT_FOUND,

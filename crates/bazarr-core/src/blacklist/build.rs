@@ -8,18 +8,19 @@ use crate::call::Call;
 use crate::pagination::Paging;
 use crate::wire::Query;
 use crate::{
-    models::BlacklistAddOptions, models::BlacklistSelector, models::EpisodeBlacklistEntry,
-    models::MediaKind, models::MediaTarget, models::MovieBlacklistEntry, models::ProviderSubtitle,
+    models::AsSent, models::BlacklistAddOptions, models::BlacklistSelector,
+    models::EpisodeBlacklistEntry, models::MediaKind, models::MediaTarget,
+    models::MovieBlacklistEntry, models::ProviderSubtitle,
 };
 use reqwest::Method;
 
-pub(crate) fn episodes_blacklist(paging: Paging) -> Call<Vec<EpisodeBlacklistEntry>> {
+pub(crate) fn episodes_blacklist(paging: Paging) -> Call<Vec<AsSent<EpisodeBlacklistEntry>>> {
     let mut q = Query::new();
     paging.write(&mut q);
     Call::envelope(Method::GET, &["api", "episodes", "blacklist"]).query(q)
 }
 
-pub(crate) fn movies_blacklist(paging: Paging) -> Call<Vec<MovieBlacklistEntry>> {
+pub(crate) fn movies_blacklist(paging: Paging) -> Call<Vec<AsSent<MovieBlacklistEntry>>> {
     let mut q = Query::new();
     paging.write(&mut q);
     Call::envelope(Method::GET, &["api", "movies", "blacklist"]).query(q)

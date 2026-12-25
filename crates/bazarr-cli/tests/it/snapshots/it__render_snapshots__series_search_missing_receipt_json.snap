@@ -8,8 +8,9 @@ expression: "capture(&name, &run)"
     12
   ],
   "count": 1,
-  "queued": false
+  "queued": true
 }
 ␄
+bazarr: note: accepted, not done yet; see `bazarr system jobs list`
 ␄
-exit 0
+exit 4

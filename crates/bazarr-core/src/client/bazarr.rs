@@ -193,48 +193,75 @@ impl BazarrClient {
             });
         }
         if status.is_success() {
-            return expected
-                .decode
-                .apply(&body)
-                .map_err(|source| Error::Deserialization {
+            return expected.decode.apply(&body).map_err(|source| {
+                let error = Error::Deserialization {
                     endpoint,
                     source: source.into(),
-                });
+                };
+                tracing::debug!(
+                    error = %error.public_message(),
+                    cause = causes(&error).map(tracing::field::display),
+                    "API response rejected"
+                );
+                error
+            });
         }
         if expected.decode_status == Some(status)
             && let Ok(output) = expected.decode.apply(&body)
         {
             return Ok(output);
         }
+        let response = self.refusal(endpoint.method().clone(), status, &body);
         if let Some((mapped, error)) = expected.status_error
             && mapped == status
         {
-            return Err(error.into());
+            return Err(error.into_error(response));
         }
-        Err(Error::Api(ApiError::from_body(
-            status.as_u16(),
-            &body,
-            self.inner.api_key.as_ref(),
-        )))
+        Err(Error::Api(response))
+    }
+
+    /// Reads what Bazarr answered with a non-success `status`.
+    fn refusal(&self, method: Method, status: StatusCode, body: &[u8]) -> ApiError {
+        ApiError::from_body(method, status.as_u16(), body, self.inner.api_key.as_ref())
+    }
+
+    /// Maps 401, 403 and 429 to their errors and passes any other status on.
+    fn check_status(&self, method: Method, incoming: Incoming) -> Result<Incoming> {
+        let response = || self.refusal(method, incoming.status, &incoming.body);
+        match incoming.status {
+            StatusCode::UNAUTHORIZED => Err(Error::Authentication {
+                response: response(),
+            }),
+            StatusCode::FORBIDDEN => Err(Error::Forbidden {
+                response: response(),
+            }),
+            StatusCode::TOO_MANY_REQUESTS => Err(Error::RateLimited {
+                retry_after: incoming.retry_after.unwrap_or(DEFAULT_RETRY_AFTER),
+                response: response(),
+            }),
+            _ => Ok(incoming),
+        }
     }
 
     /// Performs the round trip and maps the statuses whose meaning does not
     /// depend on the endpoint: 401, 403 and 429.
     ///
-    /// Its span and events name the route template, never the URL or query,
-    /// which can carry secrets such as subtitle paths.
+    /// Its span and events name the route template, or `raw` for a raw request,
+    /// never the URL or query, which can carry private text such as subtitle
+    /// paths.
     #[tracing::instrument(
         skip_all,
         fields(method = %outgoing.method, route = %outgoing.target)
     )]
     pub(super) async fn execute(&self, outgoing: Outgoing) -> Result<Incoming> {
         let started = Instant::now();
+        let method = outgoing.method.clone();
         let result = self
             .inner
             .transport
             .execute(outgoing)
             .await
-            .and_then(check_status);
+            .and_then(|incoming| self.check_status(method, incoming));
         let elapsed_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
         match &result {
             Ok(incoming) => {
@@ -245,7 +272,12 @@ impl BazarrClient {
                 );
             }
             Err(error) => {
-                tracing::debug!(error = %error.public_message(), elapsed_ms, "API request failed");
+                tracing::debug!(
+                    error = %error.public_message(),
+                    cause = causes(error).map(tracing::field::display),
+                    elapsed_ms,
+                    "API request failed"
+                );
             }
         }
         result
@@ -266,16 +298,19 @@ const _: fn(&BazarrClient, MediaTarget, SubtitleFlags, SubtitleUpload) =
         );
     };
 
-/// Maps 401, 403 and 429 to their errors and passes any other status on.
-fn check_status(incoming: Incoming) -> Result<Incoming> {
-    match incoming.status {
-        StatusCode::UNAUTHORIZED => Err(Error::Authentication),
-        StatusCode::FORBIDDEN => Err(Error::Forbidden),
-        StatusCode::TOO_MANY_REQUESTS => Err(Error::RateLimited {
-            retry_after: incoming.retry_after.unwrap_or(DEFAULT_RETRY_AFTER),
-        }),
-        _ => Ok(incoming),
+/// Joins the causes behind `error`, which its public message leaves out, or
+/// returns `None` when it has none.
+///
+/// The error types keep URLs and body values out of their causes, so the text
+/// is safe to log.
+fn causes(error: &Error) -> Option<String> {
+    let mut causes = Vec::new();
+    let mut source = std::error::Error::source(error);
+    while let Some(cause) = source {
+        causes.push(cause.to_string());
+        source = cause.source();
     }
+    (!causes.is_empty()).then(|| causes.join(": "))
 }
 
 /// Holds how a response becomes an output: its decoder, a non-success

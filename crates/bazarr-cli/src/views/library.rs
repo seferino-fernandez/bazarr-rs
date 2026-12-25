@@ -5,7 +5,7 @@ use bazarr_catalog::ops::library::{
     self, ClearProfileParams, LibraryKindParams, LibraryPage, ListLibraryParams,
     SearchLibraryParams,
 };
-use bazarr_core::models::{LibraryKind, LibrarySearchResult};
+use bazarr_core::models::{AsSent, LibraryKind, LibrarySearchResult, Tag};
 
 use super::profiles::clear_profile_description;
 use super::{View, movie, receipt_views, series};
@@ -15,15 +15,15 @@ use crate::output::{self, ListView};
 /// Column headers, shared by table and CSV output.
 const HEADERS: [&str; 4] = ["Type", "Id", "Title", "Year"];
 
-const VIEW: ListView<[LibrarySearchResult], 4> = ListView {
+const VIEW: ListView<[AsSent<LibrarySearchResult>], 4> = ListView {
     headers: HEADERS,
     rows,
     empty: "No matching series or movies.",
 };
 
 impl View for library::SearchLibrary {
-    fn outcome(output: Vec<LibrarySearchResult>, _params: &SearchLibraryParams) -> Outcome {
-        Outcome::list(&VIEW, output, |items| items, None)
+    fn outcome(output: Vec<AsSent<LibrarySearchResult>>, _params: &SearchLibraryParams) -> Outcome {
+        Outcome::list(&VIEW, output, |items| items)
     }
 }
 
@@ -49,24 +49,52 @@ receipt_views!(
 
 impl View for library::ListLibrary {
     fn outcome(output: LibraryPage, params: &ListLibraryParams) -> Outcome {
+        let filtered = is_filtered(params);
         match output {
-            LibraryPage::Series { page } => series::render(page, params.paging),
-            LibraryPage::Movie { page } => movie::render(page, params.paging),
+            LibraryPage::Series { page } => series::render(page, params.paging, filtered),
+            LibraryPage::Movie { page } => movie::render(page, params.paging, filtered),
         }
     }
 }
 
+/// Returns whether `params` narrow the list, so that a list without rows does
+/// not mean an empty library.
+fn is_filtered(params: &ListLibraryParams) -> bool {
+    let ListLibraryParams {
+        media_type: _,
+        paging: _,
+        sort_by: _,
+        sort_order: _,
+        series_ids,
+        movie_ids,
+        monitored,
+        profile_id,
+        no_profile,
+        missing,
+        audio_language,
+        tags,
+    } = params;
+    series_ids.is_some()
+        || movie_ids.is_some()
+        || monitored.is_some()
+        || profile_id.is_some()
+        || *no_profile
+        || missing.is_some()
+        || audio_language.is_some()
+        || !tags.is_empty()
+}
+
 impl View for library::ListTags {
-    fn outcome(output: Vec<String>, params: &LibraryKindParams) -> Outcome {
+    fn outcome(output: Vec<AsSent<Tag>>, params: &LibraryKindParams) -> Outcome {
         let view = match params.media_type {
             LibraryKind::Series => &series::TAGS_VIEW,
             LibraryKind::Movie => &movie::TAGS_VIEW,
         };
-        Outcome::list(view, output, |items| items, None)
+        Outcome::list(view, output, |items| items)
     }
 }
 
-fn rows(results: &[LibrarySearchResult]) -> Vec<[String; 4]> {
+fn rows(results: &[AsSent<LibrarySearchResult>]) -> Vec<[String; 4]> {
     results
         .iter()
         .map(|r| {
@@ -83,9 +111,10 @@ fn rows(results: &[LibrarySearchResult]) -> Vec<[String; 4]> {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use crate::test_support::sent;
 
-    fn results() -> Vec<LibrarySearchResult> {
-        vec![
+    fn results() -> Vec<AsSent<LibrarySearchResult>> {
+        sent(&[
             LibrarySearchResult {
                 title: Some("Breaking Bad".to_string()),
                 year: Some("2008".to_string()),
@@ -107,7 +136,7 @@ pub(crate) mod tests {
                 radarr_id: None,
                 poster: None,
             },
-        ]
+        ])
     }
 
     #[test]

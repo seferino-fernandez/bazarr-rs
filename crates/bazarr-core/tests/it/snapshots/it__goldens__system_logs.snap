@@ -1,17 +1,32 @@
 ---
 source: crates/bazarr-core/tests/it/goldens.rs
-expression: written
+expression: typed.first().unwrap()
 ---
 [
-  {
-    "message": "Started",
-    "timestamp": "2026-07-12 10:00:00",
-    "type": "INFO"
-  },
-  {
-    "exception": "Traceback...\n  line 1",
-    "message": "Boom",
-    "timestamp": "2026-07-12 10:01:00",
-    "type": "ERROR"
-  }
+    SystemLogEntry {
+        timestamp: Some(
+            "2026-07-12 10:00:00",
+        ),
+        kind: Some(
+            "INFO",
+        ),
+        message: Some(
+            "Started",
+        ),
+        exception: None,
+    },
+    SystemLogEntry {
+        timestamp: Some(
+            "2026-07-12 10:01:00",
+        ),
+        kind: Some(
+            "ERROR",
+        ),
+        message: Some(
+            "Boom",
+        ),
+        exception: Some(
+            "Traceback...\n  line 1",
+        ),
+    },
 ]

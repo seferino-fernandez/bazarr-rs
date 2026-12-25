@@ -1,5 +1,6 @@
 use crate::Result;
 use crate::client::Backups;
+use crate::models::AsSent;
 use serde::Deserialize;
 use serde::Serialize;
 
@@ -42,7 +43,7 @@ impl Backups<'_> {
     ///
     /// This method is cancel safe. Dropping the future aborts the in-flight HTTP request with no
     /// server-side effect.
-    pub async fn list(self) -> Result<Vec<Backup>> {
+    pub async fn list(self) -> Result<Vec<AsSent<Backup>>> {
         self.client.send(build::system_backups()).await
     }
 
@@ -76,14 +77,14 @@ impl Backups<'_> {
     /// HTTP 400 both for a missing filename and for any failed delete: an
     /// invalid name, a path, or a file that does not exist. The 400 body
     /// (`Filename not provided`) is misleading in the latter cases, so that
-    /// status becomes [`crate::Error::NotFound`] for the backup.
+    /// status becomes [`crate::Error::BackupNotDeleted`].
     ///
     /// # Errors
     ///
     /// Returns [`crate::Error::Http`] or [`crate::Error::Timeout`] on transport failure,
     /// [`crate::Error::Redirected`] on a 3xx response, [`crate::Error::Authentication`] or
     /// [`crate::Error::Forbidden`] on auth failure, [`crate::Error::RateLimited`] on HTTP 429,
-    /// [`crate::Error::NotFound`] if Bazarr answers HTTP 400 because it could not delete
+    /// [`crate::Error::BackupNotDeleted`] if Bazarr answers HTTP 400 because it could not delete
     /// `filename`, and [`crate::Error::Api`] for any other non-success response. When
     /// [`crate::Error::outcome_unknown`] is `true`, Bazarr may already have deleted the archive;
     /// inspect backups before retrying.
@@ -106,11 +107,11 @@ impl Backups<'_> {
 /// without a server.
 pub(crate) mod build {
     use crate::call::{Call, StatusError};
-    use crate::models::Backup;
+    use crate::models::{AsSent, Backup};
     use crate::wire::Query;
     use reqwest::{Method, StatusCode};
 
-    pub(crate) fn system_backups() -> Call<Vec<Backup>> {
+    pub(crate) fn system_backups() -> Call<Vec<AsSent<Backup>>> {
         Call::envelope(Method::GET, &["api", "system", "backups"])
     }
 
@@ -125,9 +126,8 @@ pub(crate) mod build {
             .query(q)
             .status_error(
                 StatusCode::BAD_REQUEST,
-                StatusError::NotFound {
-                    kind: "backup",
-                    id: filename.to_owned(),
+                StatusError::BackupNotDeleted {
+                    filename: filename.to_owned(),
                 },
             )
     }

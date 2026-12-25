@@ -6,17 +6,21 @@ expression: "capture(&name, &run)"
   {
     "profileId": 1,
     "name": "English",
+    "cutoff": null,
     "items": [
       {
         "id": 1,
         "language": "en",
         "audio_exclude": "False",
+        "audio_only_include": "True",
         "hi": "False",
         "forced": "False"
       }
     ],
     "mustContain": [],
-    "mustNotContain": []
+    "mustNotContain": [],
+    "originalFormat": null,
+    "tag": null
   }
 ]
 ␄

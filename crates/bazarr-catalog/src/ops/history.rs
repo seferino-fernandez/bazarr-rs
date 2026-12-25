@@ -2,15 +2,16 @@
 
 use bazarr_core::BazarrClient;
 use bazarr_core::models::{
-    EpisodeHistoryEntry, EpisodeId, HistoryAction, HistoryStats, HistoryStatsOptions,
+    AsSent, EpisodeHistoryEntry, EpisodeId, HistoryAction, HistoryStats, HistoryStatsOptions,
     HistoryTimeFrame, MediaKind, MovieHistoryEntry, MovieId, Page, Paging,
 };
-use serde::{Deserialize, Serialize};
+use serde::de::Error as _;
+use serde::{Deserialize, Deserializer, Serialize};
 
 use super::kind;
 
 #[cfg(feature = "cli")]
-use crate::cli::{CliArgs, LeafHelp, PagingArgs};
+use crate::cli::{CliArgs, IdFilterPagingArgs, LeafHelp};
 use crate::macros::operation;
 use crate::{Result, Run};
 
@@ -22,7 +23,7 @@ operation! {
         policy: READ,
         queued: false,
         cli: [["episodes", "history", "list"] => EpisodeHistoryArgs, ["movies", "history", "list"] => MovieHistoryArgs],
-        mcp: "List episode or movie subtitle-event history, newest first (optional `episode_id` (episodes) or `movie_id` (movies) filter). Each row's `action` is `{ \"code\": N, \"label\": \"Download\" }`; `timestamp` is relative and `parsed_timestamp` absolute; `score` is a percentage string.",
+        mcp: "List episode or movie subtitle-event history, newest first (optional `episode_id` (episodes) or `movie_id` (movies) filter). Each row's `action` is a code: 0 delete, 1 download, 2 manual, 3 upgrade, 4 upload, 5 sync, 6 translated; `timestamp` is relative and `parsed_timestamp` absolute; `score` is a percentage string.",
     }
 }
 
@@ -33,11 +34,9 @@ pub struct ListHistoryParams {
     pub media_type: MediaKind,
     /// The rows to return.
     pub paging: Paging,
-    /// Episodes only: filter to one Sonarr episode id. Bazarr then ignores
-    /// the paging, and the page has no total.
+    /// Episodes only: filter to one Sonarr episode id.
     pub episode_id: Option<EpisodeId>,
-    /// Movies only: filter to one Radarr movie id. Bazarr then ignores the
-    /// paging, and the page has no total.
+    /// Movies only: filter to one Radarr movie id.
     pub movie_id: Option<MovieId>,
 }
 
@@ -49,13 +48,13 @@ pub enum HistoryPage {
     Episode {
         /// The page.
         #[serde(flatten)]
-        page: Page<EpisodeHistoryEntry>,
+        page: Page<AsSent<EpisodeHistoryEntry>>,
     },
     /// Movie history.
     Movie {
         /// The page.
         #[serde(flatten)]
-        page: Page<MovieHistoryEntry>,
+        page: Page<AsSent<MovieHistoryEntry>>,
     },
 }
 
@@ -63,24 +62,28 @@ impl Run for ListHistory {
     type Params = ListHistoryParams;
     type Output = HistoryPage;
 
-    async fn call(client: &BazarrClient, params: ListHistoryParams) -> Result<HistoryPage> {
+    fn check(params: &ListHistoryParams) -> Result<()> {
         let media_type = params.media_type;
-        let paging = params.paging;
-        let history = client.history();
         match media_type {
-            MediaKind::Episode => {
-                kind::refuses(media_type, "movie_id", params.movie_id.is_some())?;
-                Ok(HistoryPage::Episode {
-                    page: history.episodes(paging, params.episode_id).await?,
-                })
-            }
+            MediaKind::Episode => kind::refuses(media_type, "movie_id", params.movie_id.is_some()),
             MediaKind::Movie => {
-                kind::refuses(media_type, "episode_id", params.episode_id.is_some())?;
-                Ok(HistoryPage::Movie {
-                    page: history.movies(paging, params.movie_id).await?,
-                })
+                kind::refuses(media_type, "episode_id", params.episode_id.is_some())
             }
         }
+    }
+
+    async fn call(client: &BazarrClient, params: ListHistoryParams) -> Result<HistoryPage> {
+        Self::check(&params)?;
+        let paging = params.paging;
+        let history = client.history();
+        Ok(match params.media_type {
+            MediaKind::Episode => HistoryPage::Episode {
+                page: history.episodes(paging, params.episode_id).await?,
+            },
+            MediaKind::Movie => HistoryPage::Movie {
+                page: history.movies(paging, params.movie_id).await?,
+            },
+        })
     }
 }
 
@@ -98,8 +101,8 @@ fn list_history_help(kind: &str) -> LeafHelp {
 #[derive(Debug, clap::Args)]
 pub struct EpisodeHistoryArgs {
     #[command(flatten)]
-    paging: PagingArgs,
-    /// Filter to one Sonarr episode id (suppresses the paging footer).
+    paging: IdFilterPagingArgs,
+    /// Filter to one Sonarr episode id.
     #[arg(long = "episode-id")]
     episode_id: Option<EpisodeId>,
 }
@@ -113,7 +116,7 @@ impl CliArgs<ListHistory> for EpisodeHistoryArgs {
     fn params(self) -> Result<ListHistoryParams> {
         Ok(ListHistoryParams {
             media_type: MediaKind::Episode,
-            paging: self.paging.into(),
+            paging: self.paging.paging(self.episode_id.is_some()),
             episode_id: self.episode_id,
             movie_id: None,
         })
@@ -125,8 +128,8 @@ impl CliArgs<ListHistory> for EpisodeHistoryArgs {
 #[derive(Debug, clap::Args)]
 pub struct MovieHistoryArgs {
     #[command(flatten)]
-    paging: PagingArgs,
-    /// Filter to one Radarr movie id (suppresses the paging footer).
+    paging: IdFilterPagingArgs,
+    /// Filter to one Radarr movie id.
     #[arg(long = "movie-id")]
     movie_id: Option<MovieId>,
 }
@@ -140,7 +143,7 @@ impl CliArgs<ListHistory> for MovieHistoryArgs {
     fn params(self) -> Result<ListHistoryParams> {
         Ok(ListHistoryParams {
             media_type: MediaKind::Movie,
-            paging: self.paging.into(),
+            paging: self.paging.paging(self.movie_id.is_some()),
             episode_id: None,
             movie_id: self.movie_id,
         })
@@ -156,7 +159,7 @@ operation! {
         queued: false,
         cli: [["history", "stats"] => HistoryStatsArgs],
         examples: ["bazarr history stats", "bazarr history stats --time-frame week --action download", "bazarr -o json history stats --time-frame year --provider opensubtitlescom"],
-        mcp: "Aggregated day-by-day subtitle-history counts (series and movies) over a timeframe (Bazarr uses month when time_frame is omitted)",
+        mcp: "Aggregated day-by-day subtitle-history counts (series and movies) over a timeframe (Bazarr uses month when time_frame is omitted). Without `action`, only download, manual and upgrade events are counted",
     }
 }
 
@@ -170,9 +173,11 @@ pub struct HistoryStatsParams {
     #[serde(default)]
     pub time_frame: Option<HistoryTimeFrame>,
     /// Filter by action label (delete, download, manual, upgrade, upload, sync,
-    /// translated).
-    #[serde(default)]
-    pub action: Option<String>,
+    /// translated). Omit it and Bazarr counts only download, manual and
+    /// upgrade.
+    #[serde(default, deserialize_with = "action_label")]
+    #[cfg_attr(feature = "mcp", schemars(with = "Option<String>"))]
+    pub action: Option<HistoryAction>,
     /// Filter by provider name.
     #[serde(default)]
     pub provider: Option<String>,
@@ -181,19 +186,30 @@ pub struct HistoryStatsParams {
     pub language: Option<String>,
 }
 
+/// Reads an action by its label, not by the code history rows carry.
+fn action_label<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> std::result::Result<Option<HistoryAction>, D::Error> {
+    Option::<String>::deserialize(deserializer)?
+        .map(|label| {
+            label
+                .parse()
+                .map_err(|_unknown| D::Error::unknown_variant(&label, &HistoryAction::LABELS))
+        })
+        .transpose()
+}
+
 impl Run for GetHistoryStats {
     type Params = HistoryStatsParams;
-    type Output = HistoryStats;
+    type Output = AsSent<HistoryStats>;
 
-    async fn call(client: &BazarrClient, params: HistoryStatsParams) -> Result<HistoryStats> {
-        let action = params
-            .action
-            .as_deref()
-            .map(str::parse::<HistoryAction>)
-            .transpose()?;
+    async fn call(
+        client: &BazarrClient,
+        params: HistoryStatsParams,
+    ) -> Result<AsSent<HistoryStats>> {
         let options = HistoryStatsOptions {
             time_frame: params.time_frame,
-            action,
+            action: params.action,
             provider: params.provider,
             language: params.language,
         };
@@ -209,9 +225,10 @@ pub struct HistoryStatsArgs {
     #[arg(long = "time-frame", value_enum)]
     time_frame: Option<HistoryTimeFrame>,
     /// Filter by action label (delete, download, manual, upgrade, upload,
-    /// sync, translated).
+    /// sync, translated). Without it, Bazarr counts only download, manual and
+    /// upgrade.
     #[arg(long)]
-    action: Option<String>,
+    action: Option<HistoryAction>,
     /// Filter by provider name.
     #[arg(long)]
     provider: Option<String>,
@@ -239,8 +256,8 @@ pub use tool::{EpisodeHistoryView, HistoryItems, ListHistoryToolArgs, MovieHisto
 #[cfg(feature = "mcp")]
 mod tool {
     use bazarr_core::models::{
-        EpisodeHistoryEntry, EpisodeId, HistoryAction, MediaKind, MovieHistoryEntry, MovieId,
-        SeriesId, SubtitleLanguage,
+        AsSent, EpisodeHistoryEntry, EpisodeId, HistoryAction, MediaKind, MovieHistoryEntry,
+        MovieId, SeriesId, SubtitleLanguage,
     };
     use schemars::JsonSchema;
     use serde::{Deserialize, Serialize};
@@ -280,13 +297,13 @@ mod tool {
         Episode {
             /// The page.
             #[serde(flatten)]
-            page: Items<Record<EpisodeHistoryEntry>>,
+            page: Items<Record<AsSent<EpisodeHistoryEntry>>>,
         },
         /// Movie history.
         Movie {
             /// The page.
             #[serde(flatten)]
-            page: Items<Record<MovieHistoryEntry>>,
+            page: Items<Record<AsSent<MovieHistoryEntry>>>,
         },
     }
 
@@ -327,9 +344,11 @@ mod tool {
         pub action: Option<HistoryAction>,
         /// Sonarr series id.
         #[serde(rename = "sonarrSeriesId")]
+        #[schemars(with = "Option<i64>")]
         pub sonarr_series_id: Option<SeriesId>,
         /// Sonarr episode id.
         #[serde(rename = "sonarrEpisodeId")]
+        #[schemars(with = "Option<i64>")]
         pub sonarr_episode_id: Option<EpisodeId>,
         /// Series title.
         #[serde(rename = "seriesTitle")]
@@ -379,6 +398,7 @@ mod tool {
         pub action: Option<HistoryAction>,
         /// Radarr movie id.
         #[serde(rename = "radarrId")]
+        #[schemars(with = "Option<i64>")]
         pub radarr_id: Option<MovieId>,
         /// Movie title.
         pub title: Option<String>,
@@ -412,5 +432,47 @@ mod tool {
                 timestamp: self.timestamp,
             }
         }
+    }
+}
+
+#[cfg(all(test, feature = "cli", feature = "mcp"))]
+mod tests {
+    use bazarr_core::models::HistoryAction;
+    use clap::Args;
+
+    use super::{HistoryStatsArgs, HistoryStatsParams, ListHistory};
+    use crate::Operation;
+
+    /// Joins the lines of a help text.
+    fn one_line(text: &str) -> String {
+        text.split_whitespace().collect::<Vec<_>>().join(" ")
+    }
+
+    #[test]
+    fn help_texts_list_every_action() {
+        let labels = HistoryAction::LABELS.join(", ");
+        let schema = schemars::schema_for!(HistoryStatsParams);
+        let tool = schema.pointer("/properties/action/description").unwrap();
+        assert!(one_line(tool.as_str().unwrap()).contains(&labels), "{tool}");
+
+        let command = HistoryStatsArgs::augment_args(clap::Command::new("stats"));
+        let flag = command
+            .get_arguments()
+            .find(|argument| argument.get_id() == "action")
+            .and_then(|argument| argument.get_long_help().or(argument.get_help()))
+            .unwrap()
+            .to_string();
+        assert!(one_line(&flag).contains(&labels), "{flag}");
+    }
+
+    #[test]
+    fn the_history_tool_names_every_action_code() {
+        let codes: Vec<String> = HistoryAction::LABELS
+            .iter()
+            .enumerate()
+            .map(|(code, label)| format!("{code} {label}"))
+            .collect();
+        let description = ListHistory::SPEC.mcp.unwrap().description;
+        assert!(description.contains(&codes.join(", ")), "{description}");
     }
 }

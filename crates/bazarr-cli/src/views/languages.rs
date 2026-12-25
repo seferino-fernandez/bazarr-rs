@@ -1,7 +1,7 @@
 //! The view of `languages list`.
 
 use bazarr_catalog::ops::system::{self, ListLanguagesParams};
-use bazarr_core::models::Language;
+use bazarr_core::models::{AsSent, Language};
 
 use super::View;
 use crate::output::Outcome;
@@ -10,19 +10,19 @@ use crate::output::{self, ListView};
 /// Column headers, shared by table and CSV output.
 const HEADERS: [&str; 4] = ["Name", "Code2", "Code3", "Enabled"];
 
-const VIEW: ListView<[Language], 4> = ListView {
+const VIEW: ListView<[AsSent<Language>], 4> = ListView {
     headers: HEADERS,
     rows,
     empty: "No languages configured.",
 };
 
 impl View for system::ListLanguages {
-    fn outcome(output: Vec<Language>, _params: &ListLanguagesParams) -> Outcome {
-        Outcome::list(&VIEW, output, |items| items, None)
+    fn outcome(output: Vec<AsSent<Language>>, _params: &ListLanguagesParams) -> Outcome {
+        Outcome::list(&VIEW, output, |items| items)
     }
 }
 
-fn rows(languages: &[Language]) -> Vec<[String; 4]> {
+fn rows(languages: &[AsSent<Language>]) -> Vec<[String; 4]> {
     languages
         .iter()
         .map(|l| {
@@ -39,12 +39,12 @@ fn rows(languages: &[Language]) -> Vec<[String; 4]> {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use crate::test_support::plain;
+    use crate::test_support::{plain, sent};
 
     use crate::output::{OutputFormat, emit};
 
-    fn languages() -> Vec<Language> {
-        vec![
+    fn languages() -> Vec<AsSent<Language>> {
+        sent(&[
             Language {
                 name: Some("English".to_string()),
                 code2: Some("en".to_string()),
@@ -52,12 +52,12 @@ pub(crate) mod tests {
                 enabled: Some(true),
             },
             Language::default(),
-        ]
+        ])
     }
 
-    fn render(format: OutputFormat, languages: &[Language]) -> String {
+    fn render(format: OutputFormat, languages: &[AsSent<Language>]) -> String {
         let mut out = Vec::new();
-        let outcome = Outcome::list(&VIEW, languages.to_vec(), |items| items, None);
+        let outcome = Outcome::list(&VIEW, languages.to_vec(), |items| items);
         emit(&outcome, plain(format), &mut out).unwrap();
         String::from_utf8(out).unwrap()
     }

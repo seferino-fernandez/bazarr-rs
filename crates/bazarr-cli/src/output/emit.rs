@@ -1,16 +1,17 @@
 //! Owned command results and their single output emitter.
 
+use std::borrow::Cow;
 use std::io::{self, Write};
 
 use bazarr_catalog::{Receipt, ReceiptIds};
-use bazarr_core::models::HistoryStats;
+use bazarr_core::models::{AsSent, HistoryStats, Page, Paging};
 use serde::Serialize;
 
 use crate::error::CliError;
 
 use super::{
-    ListView, OutputFormat, Presentation, TableWidth, cell, write_csv, write_json, write_line,
-    write_table_or_empty,
+    ListView, OutputFormat, Presentation, TableWidth, cell, empty_page, paging_footer, write_csv,
+    write_json, write_line, write_table_or_empty,
 };
 
 /// An owned response whose presentations are built only when requested.
@@ -24,6 +25,7 @@ struct ListModel<J, M: ?Sized + 'static, const N: usize> {
     model: J,
     view: &'static ListView<M, N>,
     items: fn(&J) -> &M,
+    empty: Cow<'static, str>,
 }
 
 impl<J, M: ?Sized, const N: usize> ListModel<J, M, N> {
@@ -49,7 +51,7 @@ impl<J: Serialize, M: ?Sized, const N: usize> Render for ListModel<J, M, N> {
             &mut out,
             &self.view.headers,
             self.rows(),
-            self.view.empty,
+            &self.empty,
             presentation.width,
         )
     }
@@ -80,7 +82,7 @@ impl<J: Serialize, const N: usize> Render for DetailModel<J, N> {
 pub(crate) enum Status {
     /// The work is done.
     Done,
-    /// Bazarr only queued a job for the work.
+    /// Bazarr accepted the work but has not done it yet.
     Queued,
     /// The command ran, but what it checked failed.
     Failed(CliError),
@@ -94,7 +96,7 @@ pub(crate) enum Outcome {
         footer: Option<String>,
     },
     Detail(Box<dyn Render>),
-    HistoryStats(HistoryStats),
+    HistoryStats(AsSent<HistoryStats>),
     Webhook {
         detail: Box<Outcome>,
         success: bool,
@@ -108,11 +110,49 @@ impl Outcome {
         view: &'static ListView<M, N>,
         model: J,
         items: fn(&J) -> &M,
-        footer: Option<String>,
+    ) -> Self {
+        Self::part_of_list(view, model, items, Paging::default(), false)
+    }
+
+    /// Does as [`Outcome::list`] for the part of a list that answers `paging`
+    /// or, when `filtered`, some filters. Bazarr sends no total with it, so
+    /// table mode has no footer, but without rows it says why there are none.
+    pub(crate) fn part_of_list<J: Serialize + 'static, M: ?Sized, const N: usize>(
+        view: &'static ListView<M, N>,
+        model: J,
+        items: fn(&J) -> &M,
+        paging: Paging,
+        filtered: bool,
     ) -> Self {
         Self::List {
-            render: Box::new(ListModel { model, view, items }),
-            footer,
+            render: Box::new(ListModel {
+                model,
+                view,
+                items,
+                empty: empty_page(view.empty, paging, None, filtered),
+            }),
+            footer: None,
+        }
+    }
+
+    /// Owns the page of a list that answers `paging`. Table mode ends with a
+    /// paging footer or, without rows, says why there are none; `filtered`
+    /// tells whether the request narrowed the list.
+    pub(crate) fn page<T: Serialize + 'static, const N: usize>(
+        view: &'static ListView<[T], N>,
+        page: Page<T>,
+        paging: Paging,
+        filtered: bool,
+    ) -> Self {
+        let has_rows = !page.data.is_empty();
+        Self::List {
+            footer: has_rows.then(|| paging_footer(paging, page.total)),
+            render: Box::new(ListModel {
+                empty: empty_page(view.empty, paging, Some(page.total), filtered),
+                model: page,
+                view,
+                items: |model| &model.data,
+            }),
         }
     }
 
@@ -228,7 +268,7 @@ const STATS_HEADERS: [&str; 2] = ["Date", "Count"];
 /// Statistics hold only dates and counts, so their table and CSV cells come
 /// straight from the typed points.
 fn emit_stats(
-    stats: &HistoryStats,
+    stats: &AsSent<HistoryStats>,
     presentation: Presentation,
     out: &mut impl Write,
 ) -> io::Result<()> {
@@ -319,7 +359,7 @@ mod tests {
             rows: |_| panic!("JSON shaped list rows"),
             empty: "No names.",
         };
-        let outcome = Outcome::list(&VIEW, model(), |model| model, None);
+        let outcome = Outcome::list(&VIEW, model(), |model| model);
         assert_eq!(
             render(&outcome, OutputFormat::Json),
             b"{\n  \"name\": \"Ann\"\n}\n"
@@ -374,7 +414,7 @@ mod tests {
             rows: |_| vec![["Ann".to_string()]],
             empty: "No names.",
         };
-        let outcome = Outcome::list(&VIEW, NoJson, |model| model, None);
+        let outcome = Outcome::list(&VIEW, NoJson, |model| model);
         assert_eq!(render(&outcome, OutputFormat::Csv), b"Name\nAnn\n");
         assert_eq!(
             render(&outcome, OutputFormat::Table),

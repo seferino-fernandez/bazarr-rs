@@ -14,4 +14,4 @@ pub(crate) mod zero_as_none;
 #[cfg(test)]
 mod tests;
 
-pub use types::{EpisodeId, JobId, MovieId, ProfileId, SeriesId};
+pub use types::{EpisodeId, JobId, MediaId, MovieId, ProfileId, SeriesId};

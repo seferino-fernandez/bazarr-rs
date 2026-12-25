@@ -1,13 +1,29 @@
 ---
 source: crates/bazarr-core/tests/it/goldens.rs
-expression: written
+expression: typed.first().unwrap()
 ---
 [
-  {
-    "is_progress": false,
-    "is_signalr": false,
-    "job_id": 7,
-    "job_name": "Search Wanted Subtitles",
-    "status": "canceled"
-  }
+    SystemJob {
+        job_id: JobId(
+            7,
+        ),
+        job_name: Some(
+            "Search Wanted Subtitles",
+        ),
+        status: Some(
+            Other(
+                "canceled",
+            ),
+        ),
+        last_run_time: None,
+        is_progress: Some(
+            false,
+        ),
+        is_signalr: Some(
+            false,
+        ),
+        progress_value: None,
+        progress_max: None,
+        progress_message: None,
+    },
 ]

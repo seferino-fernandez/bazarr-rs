@@ -1,16 +1,28 @@
 ---
 source: crates/bazarr-core/tests/it/goldens.rs
-expression: written
+expression: typed.first().unwrap()
 ---
 [
-  {
-    "children": true,
-    "name": "movies",
-    "path": "/media/movies/"
-  },
-  {
-    "children": true,
-    "name": "tv",
-    "path": "/media/tv/"
-  }
+    DirectoryEntry {
+        name: Some(
+            "movies",
+        ),
+        path: Some(
+            "/media/movies/",
+        ),
+        children: Some(
+            true,
+        ),
+    },
+    DirectoryEntry {
+        name: Some(
+            "tv",
+        ),
+        path: Some(
+            "/media/tv/",
+        ),
+        children: Some(
+            true,
+        ),
+    },
 ]

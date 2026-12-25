@@ -1,5 +1,6 @@
 use crate::Result;
 use crate::client::Filesystem;
+use crate::models::AsSent;
 use crate::wire_enum::wire_enum;
 use serde::Deserialize;
 use serde::Serialize;
@@ -87,7 +88,7 @@ impl Filesystem<'_> {
         self,
         source: FileBrowserSource,
         path: Option<&str>,
-    ) -> Result<Vec<DirectoryEntry>> {
+    ) -> Result<Vec<AsSent<DirectoryEntry>>> {
         self.client
             .send(build::browse_filesystem(source, path))
             .await
@@ -101,14 +102,14 @@ impl Filesystem<'_> {
 /// without a server.
 pub(crate) mod build {
     use crate::call::Call;
-    use crate::models::{DirectoryEntry, FileBrowserSource};
+    use crate::models::{AsSent, DirectoryEntry, FileBrowserSource};
     use crate::wire::Query;
     use reqwest::Method;
 
     pub(crate) fn browse_filesystem(
         source: FileBrowserSource,
         path: Option<&str>,
-    ) -> Call<Vec<DirectoryEntry>> {
+    ) -> Call<Vec<AsSent<DirectoryEntry>>> {
         let endpoint: &'static [&'static str] = match source {
             FileBrowserSource::Bazarr => &["api", "files"],
             FileBrowserSource::Sonarr => &["api", "files", "sonarr"],

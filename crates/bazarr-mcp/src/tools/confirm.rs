@@ -10,8 +10,8 @@ use std::time::Duration;
 
 use rmcp::model::{
     CallToolRequestParams, ElicitRequest, ElicitRequestParams, ElicitResult, ElicitationAction,
-    ElicitationSchema, InputRequest, InputRequiredResult, ProtocolVersion, RequestStateCodec,
-    SealOptions,
+    ElicitationSchema, InputRequest, InputRequiredResult, JsonObject, ProtocolVersion,
+    RequestStateCodec, SealOptions,
 };
 use rmcp::service::{RequestContext, ServiceError};
 use rmcp::{ErrorData, RoleServer};
@@ -20,6 +20,7 @@ use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
 use super::catalogue::Entry;
+use super::pipeline::reason;
 use crate::config::ConfirmDestructive;
 
 const CONFIRM_KEY: &str = "confirm";
@@ -125,13 +126,15 @@ pub(super) fn client_confirmation(context: &RequestContext<RoleServer>) -> Clien
     }
 }
 
+/// The fingerprint of a call's arguments. Absent arguments and `{}` are the
+/// same call, so they share one.
 #[expect(
     clippy::indexing_slicing,
     reason = "Each masked or shifted byte is a nibble in 0..16, within the hex table"
 )]
-pub(super) fn args_fingerprint(arguments: Option<&rmcp::model::JsonObject>) -> String {
+pub(super) fn args_fingerprint(arguments: Option<&JsonObject>) -> String {
     const HEX: &[u8; 16] = b"0123456789abcdef";
-    let encoded = match serde_json::to_vec(&arguments) {
+    let encoded = match serde_json::to_vec(arguments.unwrap_or(&JsonObject::new())) {
         Ok(encoded) => encoded,
         Err(error) => {
             tracing::error!(%error, "failed to serialize tool arguments for confirmation");
@@ -146,21 +149,53 @@ pub(super) fn args_fingerprint(arguments: Option<&rmcp::model::JsonObject>) -> S
     fingerprint
 }
 
-/// Builds the form-elicitation request parameters for confirming `tool_name`.
-fn form_params(tool_name: &str) -> Result<ElicitRequestParams, String> {
+/// What the user is asked before `request` runs: the operation, what it does to
+/// their data, and every argument it runs with.
+fn prompt(entry: Entry, request: &CallToolRequestParams) -> String {
+    let mut prompt = format!("Run {} ({})?", request.name, entry.title);
+    if let Some(consequence) = entry.consequence {
+        prompt.push('\n');
+        prompt.push_str(consequence);
+    }
+    let arguments: Vec<String> = entry
+        .declared_keys
+        .iter()
+        .filter_map(|key| {
+            let value = request.arguments.as_ref()?.get(*key)?;
+            // `Debug` escapes line breaks and invisible characters, so a text
+            // cannot pass for another line of the prompt.
+            let value = value
+                .as_str()
+                .map_or_else(|| value.to_string(), |text| format!("{text:?}"));
+            Some(format!("{key}: {value}"))
+        })
+        .collect();
+    if !arguments.is_empty() {
+        prompt.push_str("\n\n");
+        prompt.push_str(&arguments.join("\n"));
+    }
+    prompt
+}
+
+/// Builds the form-elicitation request parameters for confirming `request`.
+fn form_params(
+    entry: Entry,
+    request: &CallToolRequestParams,
+) -> Result<ElicitRequestParams, String> {
     let requested_schema = ElicitationSchema::builder()
         .required_bool_with(CONFIRM_KEY, |schema| {
             schema
                 .title("Confirm destructive operation")
                 .description(format!(
-                    "Confirm execution of destructive tool '{tool_name}'."
+                    "Confirm execution of destructive tool '{}'.",
+                    request.name
                 ))
         })
         .build()
         .map_err(|_message| "internal: the confirmation form could not be built".to_owned())?;
     Ok(ElicitRequestParams::FormElicitationParams {
         meta: None,
-        message: format!("Tool '{tool_name}' is destructive and cannot be undone. Confirm?"),
+        message: prompt(entry, request),
         requested_schema,
     })
 }
@@ -211,9 +246,10 @@ pub(super) enum InteractiveVerdict {
 /// Returns the tool error text when the confirmation form cannot be built.
 pub(super) async fn elicit_interactive(
     context: &RequestContext<RoleServer>,
-    tool_name: &str,
+    entry: Entry,
+    request: &CallToolRequestParams,
 ) -> Result<InteractiveVerdict, String> {
-    let params = form_params(tool_name)?;
+    let params = form_params(entry, request)?;
     match context
         .peer
         .create_elicitation_with_timeout(params, Some(SEAL_TTL))
@@ -225,7 +261,7 @@ pub(super) async fn elicit_interactive(
         },
         Err(error) => {
             tracing::warn!(
-                tool = %tool_name,
+                tool = %request.name,
                 %error,
                 "interactive confirmation elicitation failed"
             );
@@ -244,13 +280,23 @@ pub(super) async fn elicit_interactive(
 /// Returns the tool error text when the form or the state cannot be built.
 pub(super) fn confirmation_request(
     codec: &RequestStateCodec,
+    entry: Entry,
     request: &CallToolRequestParams,
 ) -> Result<InputRequiredResult, String> {
-    let elicitation =
-        InputRequest::Elicitation(ElicitRequest::new(form_params(request.name.as_ref())?));
+    let elicitation = InputRequest::Elicitation(ElicitRequest::new(form_params(entry, request)?));
     let mut input_requests = BTreeMap::new();
     input_requests.insert(CONFIRM_KEY.to_string(), elicitation);
-    let sealed = codec
+    let sealed = seal(codec, request, SEAL_TTL)?;
+    Ok(InputRequiredResult::new(Some(input_requests), Some(sealed)))
+}
+
+/// Seals the state that confirms `request` once, until `ttl` has passed.
+fn seal(
+    codec: &RequestStateCodec,
+    request: &CallToolRequestParams,
+    ttl: Duration,
+) -> Result<String, String> {
+    codec
         .seal_json_with(
             &json!({
                 "tool": request.name,
@@ -259,14 +305,13 @@ pub(super) fn confirmation_request(
                 "confirmationId": format!("{:032x}", Uuid::new_v4().as_u128()),
             }),
             &SealOptions::new()
-                .ttl(SEAL_TTL)
+                .ttl(ttl)
                 .associated_data(request.name.as_bytes()),
         )
-        .map_err(|_error| "internal: the confirmation state could not be sealed".to_owned())?;
-
-    Ok(InputRequiredResult::new(Some(input_requests), Some(sealed)))
+        .map_err(|_error| "internal: the confirmation state could not be sealed".to_owned())
 }
 
+#[derive(Debug)]
 pub(super) enum Verdict {
     Confirmed,
     Declined(String),
@@ -306,7 +351,8 @@ pub(super) fn verify_confirmation(
         .and_then(|responses| responses.get(CONFIRM_KEY))
         .ok_or_else(|| ErrorData::invalid_params("missing confirmation response", None))?;
     let elicitation: ElicitResult = serde_json::from_value(response.clone()).map_err(|error| {
-        ErrorData::invalid_params(format!("invalid confirmation response: {error}"), None)
+        let reason = reason(&error.to_string());
+        ErrorData::invalid_params(format!("invalid confirmation response: {reason}"), None)
     })?;
 
     if let Err(reason) = check_elicitation_result(&elicitation) {
@@ -335,15 +381,28 @@ pub(super) fn verify_confirmation(
 
 #[cfg(test)]
 mod tests {
+    use std::assert_matches;
     use std::collections::BTreeMap;
     use std::sync::Mutex;
+    use std::time::Duration;
 
     use rmcp::model::{CallToolRequestParams, JsonObject};
     use serde_json::json;
 
     use super::{
         CONSUMED_CAPACITY, ConsumedConfirmations, RequestStateCodec, SealOptions, Verdict,
-        args_fingerprint, confirmation_request, verify_confirmation,
+        args_fingerprint, confirmation_request, seal, verify_confirmation,
+    };
+    use crate::tools::catalogue::Entry;
+
+    /// The entry of a destructive tool.
+    const DESTRUCTIVE: Entry = Entry {
+        title: "Delete it",
+        consequence: Some("It is gone."),
+        declared_keys: &[],
+        check: |_| Ok(()),
+        needs_confirm: true,
+        read_only: false,
     };
 
     /// A codec with a fixed key, so every call seals and opens alike.
@@ -358,7 +417,7 @@ mod tests {
     }
 
     fn sealed_for(request: &CallToolRequestParams) -> String {
-        confirmation_request(&codec(), request)
+        confirmation_request(&codec(), DESTRUCTIVE, request)
             .expect("confirmation request builds")
             .request_state
             .expect("confirmation request includes sealed state")
@@ -455,9 +514,9 @@ mod tests {
         let verdict = |retry: &CallToolRequestParams| {
             verify_confirmation(&codec(), &consumed, &sealed, retry).expect("state opens")
         };
-        assert!(matches!(verdict(&decline), Verdict::Declined(_)));
-        assert!(matches!(verdict(&accept), Verdict::Confirmed));
-        assert!(matches!(verdict(&accept), Verdict::Replayed));
+        assert_matches!(verdict(&decline), Verdict::Declined(_));
+        assert_matches!(verdict(&accept), Verdict::Confirmed);
+        assert_matches!(verdict(&accept), Verdict::Replayed);
     }
 
     #[test]
@@ -473,7 +532,7 @@ mod tests {
             json!({"action": "accept", "content": {"confirm": true}}),
         );
 
-        assert!(matches!(
+        assert_matches!(
             verify_confirmation(
                 &codec(),
                 &Mutex::default(),
@@ -481,7 +540,7 @@ mod tests {
                 &retry
             ),
             Ok(Verdict::Confirmed)
-        ));
+        );
     }
 
     #[test]
@@ -490,7 +549,7 @@ mod tests {
         let retry =
             retry_with_response(&initial, sealed_for(&initial), json!({"action": "decline"}));
 
-        assert!(matches!(
+        assert_matches!(
             verify_confirmation(
                 &codec(),
                 &Mutex::default(),
@@ -498,7 +557,7 @@ mod tests {
                 &retry
             ),
             Ok(Verdict::Declined(reason)) if reason.contains("decline")
-        ));
+        );
     }
 
     #[test]
@@ -512,7 +571,11 @@ mod tests {
             json!({"action": "accept", "content": {"confirm": true}}),
         );
 
-        assert!(verify_confirmation(&codec(), &Mutex::default(), &sealed, &retry).is_err());
+        let error = verify_confirmation(&codec(), &Mutex::default(), &sealed, &retry).unwrap_err();
+        assert_eq!(
+            error.message,
+            "stale or invalid confirmation state; call the tool again"
+        );
     }
 
     #[test]
@@ -526,7 +589,11 @@ mod tests {
             json!({"action": "accept", "content": {"confirm": true}}),
         );
 
-        assert!(verify_confirmation(&codec(), &Mutex::default(), &sealed, &retry).is_err());
+        let error = verify_confirmation(&codec(), &Mutex::default(), &sealed, &retry).unwrap_err();
+        assert_eq!(
+            error.message,
+            "stale or invalid confirmation state; call the tool again"
+        );
     }
 
     #[test]
@@ -541,8 +608,7 @@ mod tests {
         );
 
         let error = verify_confirmation(&codec(), &Mutex::default(), &sealed, &retry)
-            .err()
-            .expect("changed arguments must be rejected");
+            .expect_err("changed arguments must be rejected");
         assert_eq!(
             error.message,
             "arguments changed between confirmation rounds"
@@ -564,12 +630,58 @@ mod tests {
             json!({"action": "accept", "content": {"confirm": true}}),
         );
         let error = verify_confirmation(&codec(), &Mutex::default(), &sealed, &retry)
-            .err()
-            .expect("missing fingerprint must be rejected");
+            .expect_err("missing fingerprint must be rejected");
         assert_eq!(
             error.message,
             "arguments changed between confirmation rounds"
         );
+    }
+
+    #[test]
+    fn an_expired_state_is_rejected() {
+        let initial = request("bazarr_delete_system_job", 7);
+        let ttl = Duration::from_millis(1);
+        let sealed = seal(&codec(), &initial, ttl).expect("state seals");
+        let retry = retry_with_response(
+            &initial,
+            sealed.clone(),
+            json!({"action": "accept", "content": {"confirm": true}}),
+        );
+        // The codec reads the wall clock, which has no test double.
+        std::thread::sleep(ttl * 10);
+
+        let error = verify_confirmation(&codec(), &Mutex::default(), &sealed, &retry)
+            .expect_err("an expired state must be rejected");
+        assert_eq!(
+            error.message,
+            "stale or invalid confirmation state; call the tool again"
+        );
+    }
+
+    #[test]
+    fn a_missing_response_is_rejected() {
+        let initial = request("bazarr_delete_system_job", 7);
+        let sealed = sealed_for(&initial);
+        let error = verify_confirmation(&codec(), &Mutex::default(), &sealed, &initial)
+            .expect_err("a missing response must be rejected");
+        assert_eq!(error.message, "missing confirmation response");
+    }
+
+    #[test]
+    fn a_malformed_response_is_rejected_without_repeating_it() {
+        let initial = request("bazarr_delete_system_job", 7);
+        let sealed = sealed_for(&initial);
+        for response in [json!({"action": "SENTINEL"}), json!("SENTINEL")] {
+            let retry = retry_with_response(&initial, sealed.clone(), response);
+            let error = verify_confirmation(&codec(), &Mutex::default(), &sealed, &retry)
+                .expect_err("a malformed response must be rejected");
+            assert!(
+                error.message.starts_with("invalid confirmation response: "),
+                "{}",
+                error.message
+            );
+            assert!(!error.message.contains("SENTINEL"), "{}", error.message);
+        }
     }
 
     #[test]
@@ -581,7 +693,7 @@ mod tests {
             json!({"action": "accept", "content": {"confirm": false}}),
         );
 
-        assert!(matches!(
+        assert_matches!(
             verify_confirmation(
                 &codec(),
                 &Mutex::default(),
@@ -589,24 +701,17 @@ mod tests {
                 &retry
             ),
             Ok(Verdict::Declined(reason)) if reason.contains("accept")
-        ));
+        );
     }
 
     #[test]
     fn policy_matrix_covers_all_modes_and_client_capabilities() {
         use super::{ClientConfirmation as Client, Policy, policy};
         use crate::config::ConfirmDestructive as Mode;
-        use crate::tools::catalogue::Entry;
 
-        let destructive = Entry {
-            declared_keys: &[],
-            decode: |_| Ok(()),
-            needs_confirm: true,
-            read_only: false,
-        };
         let safe = Entry {
             needs_confirm: false,
-            ..destructive
+            ..DESTRUCTIVE
         };
         let cases = [
             (Mode::Auto, Client::Stateless, Policy::ElicitStateless),
@@ -624,15 +729,14 @@ mod tests {
             (Mode::Off, Client::Unsupported, Policy::Run),
         ];
         for (mode, client, expected) in cases {
-            assert_eq!(policy(safe, mode, client), Policy::Run);
-            assert_eq!(policy(destructive, mode, client), expected);
+            let case = format!("{mode:?}, {client:?}");
+            assert_eq!(policy(safe, mode, client), Policy::Run, "{case}");
+            assert_eq!(policy(DESTRUCTIVE, mode, client), expected, "{case}");
         }
     }
 
     #[test]
     fn interactive_error_reasons_cover_timeout_cancel_and_other() {
-        use std::time::Duration;
-
         use rmcp::service::ServiceError;
 
         use super::interactive_error_reason;

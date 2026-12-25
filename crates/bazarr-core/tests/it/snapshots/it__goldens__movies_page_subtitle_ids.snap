@@ -1,33 +1,85 @@
 ---
 source: crates/bazarr-core/tests/it/goldens.rs
-expression: written
+expression: typed.first().unwrap()
 ---
-{
-  "data": [
-    {
-      "missing_subtitles": [],
-      "radarrId": 7,
-      "subtitles": [
-        {
-          "code2": "en",
-          "code3": "eng",
-          "embedded_track_id": 2,
-          "forced": false,
-          "hi": false,
-          "id": 42,
-          "name": "English"
+Page {
+    data: [
+        Movie {
+            alternative_titles: None,
+            audio_language: None,
+            created_at_timestamp: None,
+            fanart: None,
+            poster: None,
+            overview: None,
+            path: None,
+            year: None,
+            imdb_id: None,
+            missing_subtitles: Some(
+                [],
+            ),
+            monitored: None,
+            profile_id: None,
+            radarr_id: MovieId(
+                7,
+            ),
+            scene_name: None,
+            subtitles: Some(
+                [
+                    Subtitle {
+                        id: Some(
+                            42,
+                        ),
+                        name: Some(
+                            "English",
+                        ),
+                        code2: Some(
+                            "en",
+                        ),
+                        code3: Some(
+                            "eng",
+                        ),
+                        path: None,
+                        forced: Some(
+                            false,
+                        ),
+                        hi: Some(
+                            false,
+                        ),
+                        file_size: None,
+                        embedded_track_id: Some(
+                            2,
+                        ),
+                    },
+                    Subtitle {
+                        id: None,
+                        name: Some(
+                            "English",
+                        ),
+                        code2: Some(
+                            "en",
+                        ),
+                        code3: Some(
+                            "eng",
+                        ),
+                        path: Some(
+                            "/movies/arrival.en.srt",
+                        ),
+                        forced: Some(
+                            false,
+                        ),
+                        hi: Some(
+                            false,
+                        ),
+                        file_size: None,
+                        embedded_track_id: None,
+                    },
+                ],
+            ),
+            tags: None,
+            title: Some(
+                "Arrival",
+            ),
         },
-        {
-          "code2": "en",
-          "code3": "eng",
-          "forced": false,
-          "hi": false,
-          "name": "English",
-          "path": "/movies/arrival.en.srt"
-        }
-      ],
-      "title": "Arrival"
-    }
-  ],
-  "total": 1
+    ],
+    total: 1,
 }

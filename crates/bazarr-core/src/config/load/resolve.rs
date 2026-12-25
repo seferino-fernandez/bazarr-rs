@@ -2,11 +2,13 @@ use crate::Result;
 use crate::base_url::BaseUrl;
 use crate::config::toml_error;
 use crate::config::{Config, HttpConfig, LogConfig};
-use crate::env::{Env, SystemEnv, env_non_empty, env_non_empty_u64};
+use crate::env::{Env, SystemEnv, env_non_empty, env_non_empty_path};
 use crate::error::{ConfigError, Error};
 use secrecy::{ExposeSecret, SecretString};
 use serde::Deserialize;
 use serde::de::{DeserializeOwned, IgnoredAny, IntoDeserializer};
+use std::io;
+use std::num::NonZeroU64;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -29,9 +31,10 @@ const ENV_TRANSFER_TIMEOUT: &str = "BAZARR_HTTP_TRANSFER_TIMEOUT_SECS";
 /// use bazarr_core::{Config, ConfigOverrides, ExposeSecret, SecretString};
 /// use bazarr_core::env::MapEnv;
 ///
+/// let file = tempfile::NamedTempFile::new()?;
 /// let env = MapEnv::new().with("BAZARR_API_KEY_FILE", "/nonexistent");
 /// let overrides = ConfigOverrides {
-///     config: Some("/nonexistent/config.toml".into()),
+///     config: Some(file.path().to_path_buf()),
 ///     base_url: Some("https://bazarr.example.test".into()),
 ///     api_key: Some(SecretString::from("cli-key")),
 /// };
@@ -51,8 +54,11 @@ pub struct ConfigOverrides {
     pub api_key: Option<SecretString>,
 }
 
-/// Holds the core settings of `config.toml`; unknown keys are ignored so
-/// adapters can keep their own tables in the same file.
+/// Names the keys of [`ConfigFile`].
+const CORE_KEYS: [&str; 5] = ["base_url", "api_key", "api_key_file", "log", "http"];
+
+/// Holds the core settings of `config.toml`. [`parse`] rejects unknown keys
+/// first, because only it knows which tables belong to the caller.
 #[derive(Default, Deserialize)]
 struct ConfigFile {
     base_url: Option<String>,
@@ -65,28 +71,33 @@ struct ConfigFile {
 }
 
 #[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct LogFile {
     level: Option<String>,
 }
 
 #[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct HttpFile {
-    timeout_secs: Option<u64>,
-    transfer_timeout_secs: Option<u64>,
+    timeout_secs: Option<NonZeroU64>,
+    transfer_timeout_secs: Option<NonZeroU64>,
 }
 
 impl Config {
     /// Loads configuration from `overrides`, the process environment and the
     /// configuration file.
     ///
-    /// A missing configuration file is treated as an empty one, so defaults
-    /// and the higher layers still produce a configuration.
+    /// When no file is named and the default one does not exist, it is treated
+    /// as empty, so defaults and the higher layers still produce a
+    /// configuration. The `[mcp]` table of a file shared with `bazarr-mcp` is
+    /// accepted and left unread; any other unknown key is an error.
     ///
     /// # Errors
     ///
-    /// Returns [`Error::Io`] when an existing configuration file cannot be
-    /// read. Returns [`Error::Config`] when the file is not valid TOML
-    /// ([`ConfigError::Toml`]), a `BAZARR_*` variable is malformed
+    /// Returns [`Error::Config`] when the configuration file cannot be read
+    /// or a named one does not exist ([`ConfigError::File`]), the file is not
+    /// valid TOML or has an unknown key ([`ConfigError::Toml`]), a
+    /// `BAZARR_*` variable is malformed
     /// ([`ConfigError::InvalidEnv`]), the winning API-key file cannot be read
     /// ([`ConfigError::SecretFile`]), the winning API key is blank
     /// ([`ConfigError::BlankApiKey`]), the winning base URL is invalid
@@ -108,11 +119,15 @@ impl Config {
     /// use bazarr_core::{Config, ConfigOverrides, ExposeSecret};
     /// use bazarr_core::env::MapEnv;
     ///
+    /// let file = tempfile::NamedTempFile::new()?;
+    /// let overrides = ConfigOverrides {
+    ///     config: Some(file.path().to_path_buf()),
+    ///     ..ConfigOverrides::default()
+    /// };
     /// let env = MapEnv::new()
-    ///     .with("BAZARR_CONFIG", "/nonexistent/config.toml")
     ///     .with("BAZARR_BASE_URL", "https://bazarr.example.test")
     ///     .with("BAZARR_API_KEY", "example-key");
-    /// let config = Config::load_with_env(ConfigOverrides::default(), &env)?;
+    /// let config = Config::load_with_env(overrides, &env)?;
     ///
     /// assert_eq!(config.base_url.as_str(), "https://bazarr.example.test/");
     /// assert_eq!(config.api_key.as_ref().map(|key| key.expose_secret()), Some("example-key"));
@@ -123,15 +138,18 @@ impl Config {
     ///
     /// Returns the same errors as [`load`](Self::load).
     pub fn load_with_env(overrides: ConfigOverrides, env: &impl Env) -> Result<Self> {
-        Self::load_with_extension::<IgnoredAny>(overrides, env).map(|(config, _)| config)
+        // `bazarr-mcp` keeps its settings in the same file and checks them itself.
+        Self::load_with_extension::<IgnoredAny>(overrides, env, &["mcp"]).map(|(config, _)| config)
     }
 
     /// Loads configuration and the caller's own settings from one read of
     /// the configuration file.
     ///
-    /// `X` is deserialized from the whole document, so a type such as
-    /// `struct Extension { #[serde(default)] mcp: McpConfig }` picks out its
-    /// own table. When no file exists, `X` is [`Default::default`].
+    /// `tables` names the caller's top-level tables; any other key that is not
+    /// core's is an error. `X` is deserialized from the whole document, so a
+    /// type such as `struct Extension { #[serde(default)] mcp: McpConfig }`
+    /// picks out its own table. When no file exists, `X` is
+    /// [`Default::default`].
     ///
     /// # Examples
     ///
@@ -156,7 +174,8 @@ impl Config {
     ///     config: Some(file.path().to_path_buf()),
     ///     ..ConfigOverrides::default()
     /// };
-    /// let (config, extension) = Config::load_with_extension::<Extension>(overrides, &MapEnv::new())?;
+    /// let (config, extension) =
+    ///     Config::load_with_extension::<Extension>(overrides, &MapEnv::new(), &["tool"])?;
     ///
     /// assert_eq!(config.base_url.as_str(), "http://h:6767/");
     /// assert_eq!(extension.tool.limit, 7);
@@ -167,16 +186,17 @@ impl Config {
     ///
     /// Returns the same errors as [`load`](Self::load). A value that does not
     /// fit `X` is a [`ConfigError::Toml`] with its position.
-    pub fn load_with_extension<X>(overrides: ConfigOverrides, env: &impl Env) -> Result<(Self, X)>
+    pub fn load_with_extension<X>(
+        overrides: ConfigOverrides,
+        env: &impl Env,
+        tables: &[&str],
+    ) -> Result<(Self, X)>
     where
         X: DeserializeOwned + Default,
     {
-        let (file, extension) = match Self::resolve_config_path(overrides.config.as_deref(), env) {
-            Some(path) if path.exists() => {
-                let text = std::fs::read_to_string(&path)?;
-                parse(&path, &text)?
-            }
-            _ => (ConfigFile::default(), X::default()),
+        let (file, extension) = match read_config_file(overrides.config.as_deref(), env)? {
+            Some((path, text)) => parse(&path, &text, tables)?,
+            None => (ConfigFile::default(), X::default()),
         };
         Ok((resolve(file, overrides, env)?, extension))
     }
@@ -204,21 +224,54 @@ impl Config {
     /// );
     /// ```
     pub fn resolve_config_path(path: Option<&Path>, env: &impl Env) -> Option<PathBuf> {
-        if let Some(p) = path {
-            return Some(p.to_path_buf());
-        }
-        if let Some(p) = env_non_empty(env, ENV_CONFIG) {
-            return Some(PathBuf::from(p));
-        }
-        default_config_path(dirs::config_dir().as_deref(), dirs::home_dir().as_deref())
+        named_config_path(path, env).or_else(platform_config_path)
     }
+}
+
+/// Returns the path that `--config` or `BAZARR_CONFIG` names.
+fn named_config_path(path: Option<&Path>, env: &impl Env) -> Option<PathBuf> {
+    path.map(Path::to_path_buf)
+        .or_else(|| env_non_empty_path(env, ENV_CONFIG))
+}
+
+/// Returns [`default_config_path`] for this platform's directories.
+fn platform_config_path() -> Option<PathBuf> {
+    default_config_path(dirs::config_dir().as_deref(), dirs::home_dir().as_deref())
+}
+
+/// Reads the configuration file and returns its path and text, or `None` when
+/// no file is named and the default one does not exist.
+fn read_config_file(flag: Option<&Path>, env: &impl Env) -> Result<Option<(PathBuf, String)>> {
+    let named = named_config_path(flag, env);
+    let may_be_missing = named.is_none();
+    let Some(path) = named.or_else(platform_config_path) else {
+        return Ok(None);
+    };
+    match std::fs::read_to_string(&path) {
+        Ok(text) => Ok(Some((path, text))),
+        Err(error) if may_be_missing && is_missing(&error) => Ok(None),
+        Err(error) => Err(Error::Config(ConfigError::File {
+            path,
+            kind: error.kind(),
+        })),
+    }
+}
+
+/// Reports whether `error` says the file does not exist, rather than that it
+/// could not be reached.
+fn is_missing(error: &io::Error) -> bool {
+    matches!(
+        error.kind(),
+        io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
+    )
 }
 
 /// Chooses the default configuration file from the platform configuration
 /// and home directories.
 ///
-/// Returns `config_dir/bazarr/config.toml` when that file exists, and
-/// otherwise `home_dir/.config/bazarr/config.toml` whether or not it exists.
+/// Returns `config_dir/bazarr/config.toml` when that file exists or cannot be
+/// checked, and otherwise `home_dir/.config/bazarr/config.toml` whether or not
+/// it exists.
 /// Returns `None` only when neither directory is known.
 ///
 /// # Examples
@@ -235,16 +288,30 @@ impl Config {
 /// ```
 pub fn default_config_path(config_dir: Option<&Path>, home_dir: Option<&Path>) -> Option<PathBuf> {
     match config_dir.map(|dir| dir.join("bazarr").join("config.toml")) {
-        Some(platform) if platform.exists() => Some(platform),
+        Some(platform) if !platform.metadata().is_err_and(|e| is_missing(&e)) => Some(platform),
         _ => home_dir.map(|dir| dir.join(".config").join("bazarr").join("config.toml")),
     }
 }
 
 /// Parses `text` once and deserializes both core's settings and `X` from it,
-/// so each error keeps its line and column.
-fn parse<X: DeserializeOwned>(path: &Path, text: &str) -> Result<(ConfigFile, X)> {
+/// so each error keeps its line and column. A top-level key that is neither
+/// core's nor one of `tables` is an error.
+fn parse<X: DeserializeOwned>(path: &Path, text: &str, tables: &[&str]) -> Result<(ConfigFile, X)> {
     let error = |e: &toml::de::Error| Error::Config(toml_error::describe(path, text, e));
     let document = toml::de::DeTable::parse(text).map_err(|e| error(&e))?;
+    let known: Vec<&str> = CORE_KEYS.iter().chain(tables).copied().collect();
+    let unknown = document
+        .get_ref()
+        .keys()
+        .filter(|key| !known.contains(&key.get_ref().as_ref()))
+        .map(toml::Spanned::span)
+        .min_by_key(|span| span.start);
+    if unknown.is_some() {
+        let expected = format!("one of `{}`", known.join("`, `"));
+        return Err(Error::Config(toml_error::unknown_key(
+            path, text, unknown, &expected,
+        )));
+    }
     let file =
         ConfigFile::deserialize(document.clone().into_deserializer()).map_err(|e| error(&e))?;
     let extension = X::deserialize(document.into_deserializer()).map_err(|e| error(&e))?;
@@ -253,20 +320,28 @@ fn parse<X: DeserializeOwned>(path: &Path, text: &str) -> Result<(ConfigFile, X)
 
 /// Layers `overrides` and the environment over the file's settings.
 fn resolve(file: ConfigFile, overrides: ConfigOverrides, env: &impl Env) -> Result<Config> {
-    let base_url = overrides
-        .base_url
-        .or_else(|| env_non_empty(env, ENV_BASE_URL))
-        .or(file.base_url)
-        .map(|url| BaseUrl::parse(&url).map_err(Error::Config))
-        .transpose()?
-        .unwrap_or_default();
+    let base_url = match overrides.base_url {
+        Some(url) => Some(url),
+        None => env_non_empty(env, ENV_BASE_URL)
+            .map_err(Error::Config)?
+            .or(file.base_url),
+    }
+    .map(|url| BaseUrl::parse(&url).map_err(Error::Config))
+    .transpose()?
+    .unwrap_or_default();
     let api_key = resolve_api_key(overrides.api_key, file.api_key, file.api_key_file, env)?;
     let defaults = HttpConfig::default();
     Ok(Config {
         base_url,
         api_key,
         log: LogConfig {
-            level: env_non_empty(env, ENV_LOG_LEVEL).or(file.log.level),
+            // Adapters ignore an unknown level with a warning, so one that is
+            // not valid Unicode is passed on instead of being an error here.
+            level: env
+                .get(ENV_LOG_LEVEL)
+                .filter(|level| !level.is_empty())
+                .map(|level| level.to_string_lossy().into_owned())
+                .or(file.log.level),
         },
         http: HttpConfig {
             timeout: seconds(env, ENV_TIMEOUT, file.http.timeout_secs)?.unwrap_or(defaults.timeout),
@@ -276,12 +351,27 @@ fn resolve(file: ConfigFile, overrides: ConfigOverrides, env: &impl Env) -> Resu
     })
 }
 
-/// Returns the duration from `var`, or else from the file.
-fn seconds(env: &impl Env, var: &'static str, file: Option<u64>) -> Result<Option<Duration>> {
-    Ok(env_non_empty_u64(env, var)
+/// Returns the duration from `var`, or else from the file. Zero is an error in
+/// both, because every request would fail at once.
+fn seconds(
+    env: &impl Env,
+    var: &'static str,
+    file: Option<NonZeroU64>,
+) -> Result<Option<Duration>> {
+    let from_env = env_non_empty(env, var)
         .map_err(Error::Config)?
+        .map(|value| {
+            value.parse().map_err(|_parse_error| {
+                Error::Config(ConfigError::InvalidEnv {
+                    var,
+                    expected: "a whole number of seconds, at least 1",
+                })
+            })
+        })
+        .transpose()?;
+    Ok(from_env
         .or(file)
-        .map(Duration::from_secs))
+        .map(|seconds: NonZeroU64| Duration::from_secs(seconds.get())))
 }
 
 /// Resolves the API key from the highest layer that supplies one.
@@ -297,12 +387,12 @@ fn resolve_api_key(
 ) -> Result<Option<SecretString>> {
     let (key, layer) = if let Some(v) = override_value {
         (v, "--api-key".to_string())
-    } else if let Some(v) = env_non_empty(env, ENV_API_KEY) {
+    } else if let Some(v) = env_non_empty(env, ENV_API_KEY).map_err(Error::Config)? {
         (SecretString::from(v), ENV_API_KEY.to_string())
-    } else if let Some(p) = env_non_empty(env, ENV_API_KEY_FILE) {
+    } else if let Some(p) = env_non_empty_path(env, ENV_API_KEY_FILE) {
         (
             read_secret_file(ENV_API_KEY_FILE, &p)?,
-            format!("{ENV_API_KEY_FILE} ({p})"),
+            format!("{ENV_API_KEY_FILE} ({})", p.display()),
         )
     } else {
         match (file_value, file_path) {
@@ -311,7 +401,7 @@ fn resolve_api_key(
             }
             (Some(v), None) => (v, "api_key in config.toml".to_string()),
             (None, Some(p)) => (
-                read_secret_file("api_key_file", &p)?,
+                read_secret_file("api_key_file", Path::new(&p))?,
                 "api_key_file in config.toml".to_string(),
             ),
             (None, None) => return Ok(None),
@@ -325,13 +415,13 @@ fn resolve_api_key(
 
 /// Reads a secret from the file that the `source` setting names and removes
 /// surrounding whitespace.
-fn read_secret_file(source: &'static str, path: &str) -> Result<SecretString> {
+fn read_secret_file(source: &'static str, path: &Path) -> Result<SecretString> {
     let raw = std::fs::read_to_string(path)
         .map(SecretString::from)
         .map_err(|error| {
             Error::Config(ConfigError::SecretFile {
                 source,
-                path: PathBuf::from(path),
+                path: path.to_path_buf(),
                 kind: error.kind(),
             })
         })?;

@@ -12,7 +12,7 @@ use bazarr_core::env::MapEnv;
 use bazarr_core::testing::{Canned, fixtures};
 use serde_json::json;
 
-use crate::common::MemoryBazarr;
+use crate::common::{MemoryBazarr, empty_config};
 
 /// The process status of each documented outcome.
 const SUCCESS: u8 = 0;
@@ -116,16 +116,10 @@ impl Ran {
     }
 }
 
-fn config_path() -> String {
-    std::env::temp_dir()
-        .join(format!("bazarr-cli-exit-codes-{}", std::process::id()))
-        .join("missing/config.toml")
-        .to_string_lossy()
-        .into_owned()
-}
-
 fn argv(format: &str, args: &[&str]) -> Vec<String> {
-    let mut argv: Vec<String> = ["bazarr", "--config", &config_path(), "-o", format, "-q"]
+    let config = empty_config();
+    let config = config.to_str().unwrap();
+    let mut argv: Vec<String> = ["bazarr", "--config", config, "-o", format, "-q"]
         .map(ToOwned::to_owned)
         .to_vec();
     argv.extend(args.iter().map(ToString::to_string));
@@ -278,7 +272,7 @@ fn a_queued_write_exits_four_and_notes_the_jobs_list_after_stdout() {
     assert_eq!(ran.stdout(), "Queued sync_subtitles for episode 10\n");
     assert_eq!(
         ran.stderr(),
-        "bazarr: note: queued; check `bazarr system jobs list`\n"
+        "bazarr: note: accepted, not done yet; see `bazarr system jobs list`\n"
     );
     assert_eq!(ran.order(), [Stream::Out, Stream::Err]);
 }
@@ -338,8 +332,12 @@ fn completions_reject_a_machine_output_format_before_writing() {
         let bazarr = MemoryBazarr::new();
         let ran = run(&bazarr, format, &["completions", "zsh"]);
         ran.assert_code(USAGE);
-        assert_eq!(ran.stdout(), "");
-        assert!(ran.stderr().starts_with("bazarr: "), "{}", ran.stderr());
+        assert_eq!(ran.stdout(), "", "{format}");
+        assert!(
+            ran.stderr().starts_with("bazarr: "),
+            "{format}: {}",
+            ran.stderr()
+        );
     }
 }
 
@@ -350,6 +348,20 @@ fn man_rejects_a_machine_output_format_before_writing() {
     let ran = run(&bazarr, "json", &["man", &dir.to_string_lossy()]);
     ran.assert_code(USAGE);
     assert!(!dir.exists());
+}
+
+#[test]
+fn man_names_the_directory_it_cannot_write_to() {
+    // A regular file cannot hold a directory.
+    let dir = empty_config().join("man");
+    let dir = dir.to_str().unwrap();
+    let ran = run(&MemoryBazarr::new(), "table", &["man", dir]);
+    ran.assert_code(RUNTIME);
+    let stderr = ran.stderr();
+    assert!(
+        stderr.starts_with(&format!("bazarr: writing output: {dir}: ")),
+        "{stderr}"
+    );
 }
 
 #[test]
@@ -373,6 +385,64 @@ fn a_not_found_error_adds_a_hint_line() {
         "bazarr: Bazarr rejected the request (HTTP 404): Languages profile not found\n\
          bazarr: hint: list the resource to find valid ids\n"
     );
+}
+
+#[test]
+fn a_gateway_error_on_a_write_warns_before_a_retry_and_on_a_read_does_not() {
+    let hint = "bazarr: hint: the request may have reached Bazarr; check before retrying\n";
+    for (status, method, route, args, hinted) in [
+        (
+            502,
+            Method::POST,
+            "/api/series",
+            &["series", "set-profile", "1", "--profile-id", "3"][..],
+            true,
+        ),
+        (
+            504,
+            Method::PATCH,
+            "/api/movies",
+            &["movies", "scan-disk", "3"],
+            true,
+        ),
+        (502, Method::GET, "/api/system/status", &["status"], false),
+        (504, Method::GET, "/api/system/status", &["status"], false),
+    ] {
+        let response = Canned::status(status.try_into().unwrap(), "");
+        let bazarr = MemoryBazarr::with_response(method, route, response);
+        let ran = run(&bazarr, "table", args);
+        ran.assert_code(RUNTIME);
+        let stderr = ran.stderr();
+        assert!(
+            stderr.contains(&format!("HTTP {status}")),
+            "{args:?}: {stderr}"
+        );
+        assert_eq!(stderr.ends_with(hint), hinted, "{args:?}: {stderr}");
+        assert_eq!(stderr.lines().count(), 1 + usize::from(hinted), "{stderr}");
+    }
+}
+
+#[test]
+fn every_refused_request_prints_the_text_bazarr_sent() {
+    let invalid = r#"{"errors": {"id": "not a valid int"}, "message": "Input payload failed"}"#;
+    for status in [400, 401, 403, 404, 429, 500] {
+        let bazarr = MemoryBazarr::with_response(
+            Method::DELETE,
+            "/api/system/jobs",
+            Canned::status(status.try_into().unwrap(), invalid),
+        );
+        let ran = run(
+            &bazarr,
+            "table",
+            &["system", "jobs", "delete", "5", "--yes"],
+        );
+        ran.assert_code(RUNTIME);
+        let stderr = ran.stderr();
+        let first = stderr.lines().next().unwrap();
+        assert!(first.ends_with(&format!(": {invalid}")), "{stderr}");
+        let explained = stderr.contains("hint: job 5 is not pending or does not exist\n");
+        assert_eq!(explained, status == 400, "{stderr}");
+    }
 }
 
 #[test]

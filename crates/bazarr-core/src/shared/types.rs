@@ -1,5 +1,5 @@
 use crate::models::LibraryKind;
-use crate::models::{EpisodeId, MovieId, SeriesId};
+use crate::models::{EpisodeId, MediaId, MovieId, SeriesId};
 use crate::wire_enum::wire_enum;
 use serde::Deserialize;
 use serde::Serialize;
@@ -106,21 +106,22 @@ impl MediaTarget {
     ///
     /// ```
     /// use bazarr_core::Error;
-    /// use bazarr_core::models::{EpisodeId, MediaKind, MediaTarget, MovieId, SeriesId};
+    /// use bazarr_core::models::{
+    ///     EpisodeId, MediaId, MediaKind, MediaTarget, MovieId, SeriesId,
+    /// };
     ///
+    /// let id = MediaId::try_from(345)?;
+    /// let series = SeriesId::try_from(12)?;
     /// assert_eq!(
-    ///     MediaTarget::from_parts(MediaKind::Episode, 345, Some(12))?,
-    ///     MediaTarget::Episode {
-    ///         series: SeriesId::try_from(12)?,
-    ///         episode: EpisodeId::try_from(345)?,
-    ///     },
+    ///     MediaTarget::from_parts(MediaKind::Episode, id, Some(series))?,
+    ///     MediaTarget::Episode { series, episode: EpisodeId::try_from(345)? },
     /// );
     /// assert_eq!(
-    ///     MediaTarget::from_parts(MediaKind::Movie, 7, None)?,
-    ///     MediaTarget::Movie(MovieId::try_from(7)?),
+    ///     MediaTarget::from_parts(MediaKind::Movie, id, None)?,
+    ///     MediaTarget::Movie(MovieId::try_from(345)?),
     /// );
     /// assert!(matches!(
-    ///     MediaTarget::from_parts(MediaKind::Episode, 345, None),
+    ///     MediaTarget::from_parts(MediaKind::Episode, id, None),
     ///     Err(Error::InvalidInput { field: "series_id", .. }),
     /// ));
     /// # Ok::<(), Error>(())
@@ -129,14 +130,18 @@ impl MediaTarget {
     /// # Errors
     ///
     /// Returns [`Error::InvalidInput`](crate::Error::InvalidInput) for an episode without a
-    /// series id, a movie with one, or an id that is not positive.
-    pub fn from_parts(kind: MediaKind, id: i64, series_id: Option<i64>) -> crate::Result<Self> {
+    /// series id or a movie with one.
+    pub fn from_parts(
+        kind: MediaKind,
+        id: MediaId,
+        series_id: Option<SeriesId>,
+    ) -> crate::Result<Self> {
         match (kind, series_id) {
             (MediaKind::Episode, Some(series)) => Ok(Self::Episode {
-                series: SeriesId::try_from(series)?,
-                episode: EpisodeId::try_from(id)?,
+                series,
+                episode: id.episode(),
             }),
-            (MediaKind::Movie, None) => Ok(Self::Movie(MovieId::try_from(id)?)),
+            (MediaKind::Movie, None) => Ok(Self::Movie(id.movie())),
             _ => Err(crate::Error::invalid_input(
                 "series_id",
                 match kind {
@@ -191,17 +196,17 @@ impl MediaTarget {
 /// # Examples
 ///
 /// ```
-/// use bazarr_core::models::{EpisodeId, MediaKind, MediaRef, MovieId};
+/// use bazarr_core::models::{EpisodeId, MediaId, MediaKind, MediaRef, MovieId};
 ///
+/// let id = MediaId::try_from(7)?;
 /// assert_eq!(
-///     MediaRef::try_from((MediaKind::Episode, 345))?,
-///     MediaRef::Episode(EpisodeId::try_from(345)?),
+///     MediaRef::from((MediaKind::Episode, id)),
+///     MediaRef::Episode(EpisodeId::try_from(7)?),
 /// );
 /// assert_eq!(
-///     MediaRef::try_from((MediaKind::Movie, 7))?,
+///     MediaRef::from((MediaKind::Movie, id)),
 ///     MediaRef::Movie(MovieId::try_from(7)?),
 /// );
-/// assert!(MediaRef::try_from((MediaKind::Movie, 0)).is_err());
 /// # Ok::<(), bazarr_core::Error>(())
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -312,20 +317,13 @@ impl fmt::Display for MediaRef {
     }
 }
 
-impl TryFrom<(MediaKind, i64)> for MediaRef {
-    type Error = crate::Error;
-
+impl From<(MediaKind, MediaId)> for MediaRef {
     /// Addresses the episode or movie `id` names.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Error::InvalidInput`](crate::Error::InvalidInput) when `id`
-    /// is not positive.
-    fn try_from((kind, id): (MediaKind, i64)) -> crate::Result<Self> {
-        Ok(match kind {
-            MediaKind::Episode => Self::Episode(EpisodeId::try_from(id)?),
-            MediaKind::Movie => Self::Movie(MovieId::try_from(id)?),
-        })
+    fn from((kind, id): (MediaKind, MediaId)) -> Self {
+        match kind {
+            MediaKind::Episode => Self::Episode(id.episode()),
+            MediaKind::Movie => Self::Movie(id.movie()),
+        }
     }
 }
 
