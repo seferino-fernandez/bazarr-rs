@@ -260,9 +260,10 @@ impl FromStr for SubtitleMod {
 
 impl<'de> Deserialize<'de> for SubtitleMod {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        String::deserialize(deserializer)?
+        let value = String::deserialize(deserializer)?;
+        value
             .parse()
-            .map_err(serde::de::Error::custom)
+            .map_err(|_unknown| serde::de::Error::unknown_variant(&value, &Self::NAMES))
     }
 }
 

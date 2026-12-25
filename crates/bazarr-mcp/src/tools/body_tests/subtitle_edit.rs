@@ -332,9 +332,9 @@ async fn apply_subtitles_mod_refuses_other_subtitle_actions_before_any_request()
         harness.expect_no_requests();
         let error = result.error_text();
         assert!(
-            error.contains(&format!(
-                "invalid mod_name: unknown mod `{action}` (expected one of: remove_HI, "
-            )),
+            error.starts_with(
+                "invalid_arguments: mod_name: unknown variant; expected one of `remove_HI`, "
+            ),
             "{error}"
         );
     }
