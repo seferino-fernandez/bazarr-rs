@@ -256,7 +256,7 @@ fn every_declared_example_runs_its_own_operation() {
 }
 
 /// Returns the subcommand path `matches` names, such as `["series", "list"]`.
-fn leaf_path(matches: &clap::ArgMatches) -> Vec<&str> {
+pub(crate) fn leaf_path(matches: &clap::ArgMatches) -> Vec<&str> {
     let mut path = Vec::new();
     let mut leaf = matches;
     while let Some((name, sub)) = leaf.subcommand() {
