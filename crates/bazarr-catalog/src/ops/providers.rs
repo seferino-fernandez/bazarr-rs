@@ -2,15 +2,15 @@
 
 use bazarr_core::BazarrClient;
 use bazarr_core::models::{
-    MediaKind, MediaRef, MediaTarget, ProviderGrabOptions, ProviderSearchResult, ProviderStatus,
-    ProviderSubtitle, SubtitleFlags,
+    MediaId, MediaKind, MediaRef, MediaTarget, ProviderGrabOptions, ProviderSearchResult,
+    ProviderStatus, ProviderSubtitle, SeriesId, SubtitleFlags,
 };
 use serde::Deserialize;
 
 #[cfg(feature = "cli")]
 use crate::cli::{
     CliArgs, EpisodeRef, EpisodeTarget, GrabWording, LeafHelp, MediaArgs, MovieTarget,
-    SubtitleFlagArgs, wire_id,
+    SubtitleFlagArgs,
 };
 use crate::macros::operation;
 use crate::{NoArgs, Receipt, ReceiptIds, Result, Run};
@@ -34,7 +34,7 @@ pub struct SearchSubtitleParams {
     /// Media type to search providers for.
     pub media_type: MediaKind,
     /// Sonarr episode id or Radarr movie id.
-    pub id: i32,
+    pub id: MediaId,
 }
 
 impl Run for SearchSubtitles {
@@ -45,7 +45,7 @@ impl Run for SearchSubtitles {
         client: &BazarrClient,
         params: SearchSubtitleParams,
     ) -> Result<Vec<ProviderSearchResult>> {
-        let media = MediaRef::try_from((params.media_type, i64::from(params.id)))?;
+        let media = MediaRef::from((params.media_type, params.id));
         Ok(client.providers().search(media).await?)
     }
 }
@@ -73,7 +73,7 @@ impl CliArgs<SearchSubtitles> for EpisodeRef {
     fn params(self) -> Result<SearchSubtitleParams> {
         Ok(SearchSubtitleParams {
             media_type: MediaKind::Episode,
-            id: wire_id(self.episode_id.get())?,
+            id: self.episode_id.into(),
         })
     }
 }
@@ -87,7 +87,7 @@ impl CliArgs<SearchSubtitles> for MovieTarget {
     fn params(self) -> Result<SearchSubtitleParams> {
         Ok(SearchSubtitleParams {
             media_type: MediaKind::Movie,
-            id: wire_id(self.movie_id.get())?,
+            id: self.movie_id.into(),
         })
     }
 }
@@ -113,11 +113,11 @@ pub struct GrabSubtitleParams {
     /// Media type the subtitle belongs to.
     pub media_type: MediaKind,
     /// Sonarr episode id or Radarr movie id.
-    pub id: i32,
+    pub id: MediaId,
     /// Sonarr series id of the episode. Required when `media_type` is
     /// `episode`; omit it for a movie.
     #[serde(default)]
-    pub series_id: Option<i32>,
+    pub series_id: Option<SeriesId>,
     /// Provider name from the search result.
     pub provider: String,
     /// Opaque subtitle id blob from the search result (pass verbatim).
@@ -138,11 +138,7 @@ impl Run for GrabSubtitles {
     type Output = Receipt;
 
     async fn call(client: &BazarrClient, params: GrabSubtitleParams) -> Result<Receipt> {
-        let target = MediaTarget::from_parts(
-            params.media_type,
-            i64::from(params.id),
-            params.series_id.map(i64::from),
-        )?;
+        let target = MediaTarget::from_parts(params.media_type, params.id, params.series_id)?;
         client
             .providers()
             .grab(
@@ -201,7 +197,7 @@ impl<T: MediaArgs + Send + 'static> CliArgs<GrabSubtitles> for GrabArgs<T> {
     }
 
     fn params(self) -> Result<GrabSubtitleParams> {
-        let (id, series_id) = self.target.wire_ids()?;
+        let (id, series_id) = self.target.ids();
         let flags = SubtitleFlags::from(self.flags);
         Ok(GrabSubtitleParams {
             media_type: T::KIND,
@@ -303,7 +299,7 @@ pub use tool::{ListProvidersToolArgs, ProviderResultView, SearchSubtitlesToolArg
 /// result.
 #[cfg(feature = "mcp")]
 mod tool {
-    use bazarr_core::models::{MediaKind, ProviderSearchResult, ProviderStatus};
+    use bazarr_core::models::{MediaId, MediaKind, ProviderSearchResult, ProviderStatus};
     use schemars::JsonSchema;
     use serde::{Deserialize, Serialize};
 
@@ -318,7 +314,7 @@ mod tool {
         /// Media type to search providers for.
         pub media_type: MediaKind,
         /// Sonarr episode id or Radarr movie id.
-        pub id: i32,
+        pub id: MediaId,
         /// One-based page number (default 1).
         #[serde(default)]
         pub page: Option<PageNumber>,

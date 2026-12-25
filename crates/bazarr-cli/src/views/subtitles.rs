@@ -7,7 +7,8 @@ use bazarr_catalog::ops::subtitles::{
     SyncSubtitleParams, TracksParams,
 };
 use bazarr_core::models::{
-    GuessitInfo, MediaKind, MediaTarget, SubtitleCue, SubtitleTime, SubtitleTracks,
+    GuessitInfo, MediaId, MediaKind, MediaTarget, SeriesId, SubtitleCue, SubtitleTime,
+    SubtitleTracks,
 };
 
 use super::{View, receipt_views};
@@ -39,8 +40,8 @@ receipt_views!(
 
 /// Names the episode or movie the parameters address, as the confirmation
 /// gate words it.
-pub(super) fn target_label(kind: MediaKind, id: i32, series_id: Option<i32>) -> String {
-    MediaTarget::from_parts(kind, i64::from(id), series_id.map(i64::from)).map_or_else(
+pub(super) fn target_label(kind: MediaKind, id: MediaId, series_id: Option<SeriesId>) -> String {
+    MediaTarget::from_parts(kind, id, series_id).map_or_else(
         |_invalid| format!("{kind} {id}"),
         |target| target.to_string(),
     )

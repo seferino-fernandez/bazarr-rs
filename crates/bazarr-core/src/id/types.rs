@@ -29,6 +29,38 @@ positive_id!(
 );
 
 positive_id!(
+    /// Identifies an episode or a movie, for input that names the kind apart,
+    /// such as `{"media_type": "movie", "id": 7}`.
+    MediaId,
+    "id",
+    "7"
+);
+
+impl MediaId {
+    /// Reads the id as an episode's.
+    pub(crate) const fn episode(self) -> EpisodeId {
+        EpisodeId(self.0)
+    }
+
+    /// Reads the id as a movie's.
+    pub(crate) const fn movie(self) -> MovieId {
+        MovieId(self.0)
+    }
+}
+
+impl From<EpisodeId> for MediaId {
+    fn from(id: EpisodeId) -> Self {
+        Self(id.0)
+    }
+}
+
+impl From<MovieId> for MediaId {
+    fn from(id: MovieId) -> Self {
+        Self(id.0)
+    }
+}
+
+positive_id!(
     /// Identifies a Bazarr language profile (`profileId`, sent as `profileid`).
     ProfileId,
     "profile_id",

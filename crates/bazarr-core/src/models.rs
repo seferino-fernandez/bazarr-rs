@@ -16,7 +16,7 @@ pub use crate::history::{
     EpisodeHistoryEntry, HistoryAction, HistoryStatPoint, HistoryStats, HistoryStatsOptions,
     HistoryTimeFrame, MovieHistoryEntry,
 };
-pub use crate::id::{EpisodeId, JobId, MovieId, ProfileId, SeriesId};
+pub use crate::id::{EpisodeId, JobId, MediaId, MovieId, ProfileId, SeriesId};
 pub use crate::library::{
     AudioLanguage, Episode, EpisodeSelector, LanguageProfile, LibraryQuery, LibrarySort, Movie,
     MovieSort, ProfileFilter, ProfileItem, Series, SeriesSort, SortOrder, Subtitle, TargetedAction,

@@ -56,6 +56,10 @@ pub(super) const COVERAGE: Coverage = &[
         "bazarr_apply_subtitles_mod",
         apply_subtitles_mod_refuses_other_subtitle_actions_before_any_request,
     ),
+    (
+        "bazarr_extract_subtitles",
+        extract_subtitles_refuses_a_zero_id_before_any_request,
+    ),
     ("bazarr_extract_subtitles", extract_subtitles_for_an_episode),
     ("bazarr_extract_subtitles", extract_subtitles_for_a_movie),
 ];
@@ -537,4 +541,22 @@ async fn extract_subtitles_for_a_movie() {
     result.assert_receipt(
         &json!({"operation": "extract_subtitles", "movieIds": [7], "count": 1, "queued": true}),
     );
+}
+
+#[tokio::test]
+async fn extract_subtitles_refuses_a_zero_id_before_any_request() {
+    let harness = ToolHarness::start();
+
+    let result = harness
+        .call(
+            "bazarr_extract_subtitles",
+            json!({"media_type": "movie", "id": 0, "subtitles_id": 5, "language": "en"}),
+        )
+        .await;
+
+    assert_eq!(
+        result.error_text(),
+        "invalid_arguments: id: invalid id: must be a positive integer"
+    );
+    harness.expect_no_requests();
 }

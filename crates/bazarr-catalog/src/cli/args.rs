@@ -7,13 +7,13 @@ use std::marker::PhantomData;
 use std::str::FromStr;
 
 use bazarr_core::models::{
-    EpisodeId, LibraryKind, LibraryQuery, LibrarySort, MediaKind, MediaTarget, MovieId, MovieSort,
-    Paging, ProfileFilter, SeriesId, SeriesSort, SortOrder, SubtitleFlags,
+    EpisodeId, LibraryKind, LibraryQuery, LibrarySort, MediaId, MediaKind, MediaTarget, MovieId,
+    MovieSort, Paging, ProfileFilter, SeriesId, SeriesSort, SortOrder, SubtitleFlags,
 };
 use clap::{Arg, ArgAction, ArgMatches, Args, Command, FromArgMatches};
 
+use crate::Result;
 use crate::ops::library::LibrarySortColumn;
-use crate::{Failure, Result};
 
 /// Addresses one Sonarr series by its id.
 #[derive(Debug, Clone, Copy, Args)]
@@ -78,26 +78,7 @@ pub trait MediaArgs: Args + Into<MediaTarget> {
     const HISTORY_ROW: &'static str;
 
     /// Returns the episode or movie id, and the episode's series id.
-    fn ids(&self) -> (u32, Option<u32>);
-
-    /// Returns [`MediaArgs::ids`] as the parameters' wire integers.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Failure::Input`] for an id past `i32::MAX`.
-    fn wire_ids(&self) -> Result<(i32, Option<i32>)> {
-        let (id, series_id) = self.ids();
-        Ok((wire_id(id)?, series_id.map(wire_id).transpose()?))
-    }
-}
-
-/// Converts a validated id into the parameters' wire integer.
-///
-/// # Errors
-///
-/// Returns [`Failure::Input`] for an id past `i32::MAX`.
-pub(crate) fn wire_id(id: u32) -> Result<i32> {
-    i32::try_from(id).map_err(|_overflow| Failure::input(format!("id {id} is out of range")))
+    fn ids(&self) -> (MediaId, Option<SeriesId>);
 }
 
 impl MediaArgs for EpisodeTarget {
@@ -106,8 +87,8 @@ impl MediaArgs for EpisodeTarget {
     const GROUP: &'static str = "episodes";
     const HISTORY_ROW: &'static str = "an `episodes history list` row";
 
-    fn ids(&self) -> (u32, Option<u32>) {
-        (self.episode_id.get(), Some(self.series_id.get()))
+    fn ids(&self) -> (MediaId, Option<SeriesId>) {
+        (self.episode_id.into(), Some(self.series_id))
     }
 }
 
@@ -117,8 +98,8 @@ impl MediaArgs for MovieTarget {
     const GROUP: &'static str = "movies";
     const HISTORY_ROW: &'static str = "a `movies history list` row";
 
-    fn ids(&self) -> (u32, Option<u32>) {
-        (self.movie_id.get(), None)
+    fn ids(&self) -> (MediaId, Option<SeriesId>) {
+        (self.movie_id.into(), None)
     }
 }
 

@@ -5,16 +5,16 @@ use std::path::Path;
 
 use bazarr_core::BazarrClient;
 use bazarr_core::models::{
-    EpisodeId, GuessitInfo, MediaKind, MediaRef, MediaTarget, MovieId, SubtitleDeleteOptions,
-    SubtitleFlags, SubtitleMod, SubtitleModOptions, SubtitleSyncOptions, SubtitleTracks,
-    SubtitleTranslateOptions, SubtitleUpload, SyncRatio, TranslateSource,
+    EpisodeId, GuessitInfo, MediaId, MediaKind, MediaRef, MediaTarget, MovieId, SeriesId,
+    SubtitleDeleteOptions, SubtitleFlags, SubtitleMod, SubtitleModOptions, SubtitleSyncOptions,
+    SubtitleTracks, SubtitleTranslateOptions, SubtitleUpload, SyncRatio, TranslateSource,
 };
 use serde::Deserialize;
 
 #[cfg(feature = "cli")]
 use crate::cli::{
     CliArgs, DownloadWording, EpisodeTarget, ExistingWording, LeafHelp, MediaArgs, MovieTarget,
-    SubtitleFlagArgs, TranslateWording, UploadWording, rejected, tri_state, wire_id,
+    SubtitleFlagArgs, TranslateWording, UploadWording, rejected, tri_state,
 };
 use crate::macros::operation;
 use crate::{Failure, Receipt, Result, Run, SubtitleCuesPage};
@@ -41,7 +41,7 @@ pub struct SyncSubtitleParams {
     /// Media type the subtitle belongs to.
     pub media_type: MediaKind,
     /// Sonarr episode id or Radarr movie id.
-    pub id: i32,
+    pub id: MediaId,
     /// ISO 639-1 language code of the subtitle (e.g. `en`).
     pub language: String,
     /// Path of the external subtitle file to sync.
@@ -112,7 +112,7 @@ impl Run for SyncSubtitles {
             quality_max_offset_seconds: params.quality_max_offset_seconds,
             quality_max_framerate_deviation,
         };
-        let target = MediaRef::try_from((params.media_type, i64::from(params.id)))?;
+        let target = MediaRef::from((params.media_type, params.id));
         client
             .subtitles()
             .sync(target, &params.language, &params.path, &options)
@@ -129,8 +129,8 @@ pub struct SyncArgs {
     #[arg(long = "type", value_enum)]
     media_type: MediaKind,
     /// Sonarr episode id or Radarr movie id.
-    #[arg(long, value_parser = clap::value_parser!(u32).range(1..))]
-    id: u32,
+    #[arg(long)]
+    id: MediaId,
     /// ISO 639-1 language code of the subtitle (e.g. `en`).
     #[arg(long)]
     language: String,
@@ -206,7 +206,7 @@ impl CliArgs<SyncSubtitles> for SyncArgs {
         let flags = SubtitleFlags::from(self.flags);
         Ok(SyncSubtitleParams {
             media_type: self.media_type,
-            id: media_id(self.media_type, self.id)?,
+            id: self.id,
             language: self.language,
             path: self.path,
             forced: flags.forced,
@@ -223,18 +223,6 @@ impl CliArgs<SyncSubtitles> for SyncArgs {
             quality_max_framerate_deviation: self.quality_max_framerate_deviation,
         })
     }
-}
-
-/// Converts a `--type`/`--id` pair's id into the parameters' wire integer.
-///
-/// # Errors
-///
-/// Returns [`Failure::Input`] when the id does not address an episode or
-/// movie.
-#[cfg(feature = "cli")]
-fn media_id(media_type: MediaKind, id: u32) -> Result<i32> {
-    MediaRef::try_from((media_type, i64::from(id))).map_err(|error| rejected(&error))?;
-    wire_id(id)
 }
 
 operation! {
@@ -258,7 +246,7 @@ pub struct TranslateSubtitleParams {
     /// Media type the subtitle belongs to.
     pub media_type: MediaKind,
     /// Sonarr episode id or Radarr movie id.
-    pub id: i32,
+    pub id: MediaId,
     /// Target ISO 639-1 language code to translate into (e.g. `es`). The source
     /// language is auto-detected from the source subtitle.
     pub target_language: String,
@@ -295,7 +283,7 @@ impl Run for TranslateSubtitles {
             },
             original_format: params.original_format,
         };
-        let target = MediaRef::try_from((params.media_type, i64::from(params.id)))?;
+        let target = MediaRef::from((params.media_type, params.id));
         client
             .subtitles()
             .translate(target, &params.target_language, &source, &options)
@@ -317,8 +305,8 @@ pub struct TranslateArgs {
     #[arg(long = "type", value_enum)]
     media_type: MediaKind,
     /// Sonarr episode id or Radarr movie id.
-    #[arg(long, value_parser = clap::value_parser!(u32).range(1..))]
-    id: u32,
+    #[arg(long)]
+    id: MediaId,
     /// Target ISO 639-1 language code to translate into (e.g. `es`).
     #[arg(long)]
     language: String,
@@ -342,7 +330,7 @@ impl CliArgs<TranslateSubtitles> for TranslateArgs {
         let flags = SubtitleFlags::from(self.flags);
         Ok(TranslateSubtitleParams {
             media_type: self.media_type,
-            id: media_id(self.media_type, self.id)?,
+            id: self.id,
             target_language: self.language,
             path: self.path,
             subtitles_id: self.subtitles_id,
@@ -374,7 +362,7 @@ pub struct ExtractSubtitleParams {
     /// Media type the subtitle belongs to.
     pub media_type: MediaKind,
     /// Sonarr episode id or Radarr movie id.
-    pub id: i32,
+    pub id: MediaId,
     /// `id` of the EMBEDDED subtitle to extract: an entry with
     /// `embedded_track_id` set in the item's `subtitles` list.
     pub subtitles_id: i64,
@@ -387,7 +375,7 @@ impl Run for ExtractSubtitles {
     type Output = Receipt;
 
     async fn call(client: &BazarrClient, params: ExtractSubtitleParams) -> Result<Receipt> {
-        let target = MediaRef::try_from((params.media_type, i64::from(params.id)))?;
+        let target = MediaRef::from((params.media_type, params.id));
         client
             .subtitles()
             .extract(target, params.subtitles_id, &params.language)
@@ -404,8 +392,8 @@ pub struct ExtractArgs {
     #[arg(long = "type", value_enum)]
     media_type: MediaKind,
     /// Sonarr episode id or Radarr movie id.
-    #[arg(long, value_parser = clap::value_parser!(u32).range(1..))]
-    id: u32,
+    #[arg(long)]
+    id: MediaId,
     /// Upstream id of the embedded subtitle (the item's `subtitles[].id`).
     #[arg(long = "subtitles-id")]
     subtitles_id: i64,
@@ -419,7 +407,7 @@ impl CliArgs<ExtractSubtitles> for ExtractArgs {
     fn params(self) -> Result<ExtractSubtitleParams> {
         Ok(ExtractSubtitleParams {
             media_type: self.media_type,
-            id: media_id(self.media_type, self.id)?,
+            id: self.id,
             subtitles_id: self.subtitles_id,
             language: self.language,
         })
@@ -447,7 +435,7 @@ pub struct ApplyModParams {
     /// Media type the subtitle belongs to.
     pub media_type: MediaKind,
     /// Sonarr episode id or Radarr movie id.
-    pub id: i32,
+    pub id: MediaId,
     /// Mod to apply. A mod's parameters go in parentheses, such as
     /// `shift_offset(ms=500)`.
     pub mod_name: SubtitleMod,
@@ -462,7 +450,7 @@ impl Run for ApplySubtitlesMod {
     type Output = Receipt;
 
     async fn call(client: &BazarrClient, params: ApplyModParams) -> Result<Receipt> {
-        let target = MediaRef::try_from((params.media_type, i64::from(params.id)))?;
+        let target = MediaRef::from((params.media_type, params.id));
         let options = SubtitleModOptions {
             mod_name: params.mod_name,
             language: params.language,
@@ -484,8 +472,8 @@ pub struct ApplyModArgs {
     #[arg(long = "type", value_enum)]
     media_type: MediaKind,
     /// Sonarr episode id or Radarr movie id.
-    #[arg(long, value_parser = clap::value_parser!(u32).range(1..))]
-    id: u32,
+    #[arg(long)]
+    id: MediaId,
     /// ISO 639-1 language code of the subtitle (e.g. `en`).
     #[arg(long)]
     language: String,
@@ -499,7 +487,7 @@ impl CliArgs<ApplySubtitlesMod> for ApplyModArgs {
     fn params(self) -> Result<ApplyModParams> {
         Ok(ApplyModParams {
             media_type: self.media_type,
-            id: media_id(self.media_type, self.id)?,
+            id: self.id,
             mod_name: self.mod_name,
             language: self.language,
             path: self.path,
@@ -752,11 +740,11 @@ pub struct DownloadSubtitleParams {
     /// Media type the subtitle belongs to.
     pub media_type: MediaKind,
     /// Sonarr episode id or Radarr movie id.
-    pub id: i32,
+    pub id: MediaId,
     /// Sonarr series id of the episode. Required when `media_type` is
     /// `episode`; omit it for a movie.
     #[serde(default)]
-    pub series_id: Option<i32>,
+    pub series_id: Option<SeriesId>,
     /// ISO 639-1 language code (e.g. `en`).
     pub language: String,
     /// Download a forced subtitle.
@@ -772,11 +760,7 @@ impl Run for DownloadSubtitles {
     type Output = Receipt;
 
     async fn call(client: &BazarrClient, params: DownloadSubtitleParams) -> Result<Receipt> {
-        let target = MediaTarget::from_parts(
-            params.media_type,
-            i64::from(params.id),
-            params.series_id.map(i64::from),
-        )?;
+        let target = MediaTarget::from_parts(params.media_type, params.id, params.series_id)?;
         let flags = SubtitleFlags {
             forced: params.forced,
             hi: params.hi,
@@ -819,7 +803,7 @@ impl<T: MediaArgs + Send + 'static> CliArgs<DownloadSubtitles> for DownloadArgs<
     }
 
     fn params(self) -> Result<DownloadSubtitleParams> {
-        let (id, series_id) = self.target.wire_ids()?;
+        let (id, series_id) = self.target.ids();
         let flags = SubtitleFlags::from(self.flags);
         Ok(DownloadSubtitleParams {
             media_type: T::KIND,
@@ -853,11 +837,11 @@ pub struct DeleteSubtitleParams {
     /// Media type the subtitle belongs to.
     pub media_type: MediaKind,
     /// Sonarr episode id or Radarr movie id.
-    pub id: i32,
+    pub id: MediaId,
     /// Sonarr series id of the episode. Required when `media_type` is
     /// `episode`; omit it for a movie.
     #[serde(default)]
-    pub series_id: Option<i32>,
+    pub series_id: Option<SeriesId>,
     /// ISO 639-1 language code (e.g. `en`).
     pub language: String,
     /// Path of the subtitle file to delete (from the item's `subtitles`).
@@ -875,11 +859,7 @@ impl Run for DeleteSubtitles {
     type Output = Receipt;
 
     async fn call(client: &BazarrClient, params: DeleteSubtitleParams) -> Result<Receipt> {
-        let target = MediaTarget::from_parts(
-            params.media_type,
-            i64::from(params.id),
-            params.series_id.map(i64::from),
-        )?;
+        let target = MediaTarget::from_parts(params.media_type, params.id, params.series_id)?;
         let options = SubtitleDeleteOptions {
             language: params.language,
             flags: SubtitleFlags {
@@ -925,7 +905,7 @@ impl<T: MediaArgs + Send + 'static> CliArgs<DeleteSubtitles> for DeleteSubtitles
     }
 
     fn params(self) -> Result<DeleteSubtitleParams> {
-        let (id, series_id) = self.target.wire_ids()?;
+        let (id, series_id) = self.target.ids();
         let flags = SubtitleFlags::from(self.flags);
         Ok(DeleteSubtitleParams {
             media_type: T::KIND,
@@ -959,11 +939,11 @@ pub struct UploadSubtitleParams {
     /// Media type the subtitle belongs to.
     pub media_type: MediaKind,
     /// Sonarr episode id or Radarr movie id.
-    pub id: i32,
+    pub id: MediaId,
     /// Sonarr series id of the episode. Required when `media_type` is
     /// `episode`; omit it for a movie.
     #[serde(default)]
-    pub series_id: Option<i32>,
+    pub series_id: Option<SeriesId>,
     /// ISO 639-1 language code (e.g. `en`).
     pub language: String,
     /// Path to the subtitle file on the server host running this MCP process.
@@ -982,11 +962,7 @@ impl Run for UploadSubtitles {
     type Output = Receipt;
 
     async fn call(client: &BazarrClient, params: UploadSubtitleParams) -> Result<Receipt> {
-        let target = MediaTarget::from_parts(
-            params.media_type,
-            i64::from(params.id),
-            params.series_id.map(i64::from),
-        )?;
+        let target = MediaTarget::from_parts(params.media_type, params.id, params.series_id)?;
         let upload = SubtitleUpload::open(Path::new(&params.file_path)).await?;
         let flags = SubtitleFlags {
             forced: params.forced,
@@ -1033,7 +1009,7 @@ impl<T: MediaArgs + Send + 'static> CliArgs<UploadSubtitles> for UploadArgs<T> {
     }
 
     fn params(self) -> Result<UploadSubtitleParams> {
-        let (id, series_id) = self.target.wire_ids()?;
+        let (id, series_id) = self.target.ids();
         let flags = SubtitleFlags::from(self.flags);
         let file_path = self.file.into_os_string().into_string().map_err(|file| {
             Failure::input(format!(

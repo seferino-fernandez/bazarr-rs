@@ -499,6 +499,20 @@ mod tests {
     }
 
     #[test]
+    fn every_id_argument_is_declared_a_positive_integer() {
+        let mut checked = 0;
+        for tool in tools().all_tools.iter() {
+            for id in ["id", "series_id", "episode_id", "movie_id", "profile_id"] {
+                if let Some(property) = tool.input_schema["properties"].get(id) {
+                    assert_eq!(property["minimum"], 1, "{} {id}: {property}", tool.name);
+                    checked += 1;
+                }
+            }
+        }
+        assert!(checked > 0, "no tool takes an id");
+    }
+
+    #[test]
     fn profile_tools_require_the_media_type_and_take_either_kinds_ids() {
         let tools = tools();
         for (name, takes_profile) in [

@@ -8,12 +8,17 @@ fn media_kind_display_matches_every_wire_value() {
 }
 
 mod from_parts_tests {
-    use crate::models::{EpisodeId, MediaKind, MediaTarget, MovieId, SeriesId};
+    use crate::models::{EpisodeId, MediaId, MediaKind, MediaTarget, MovieId, SeriesId};
 
     #[test]
     fn episode_with_series_id_is_a_target() {
         assert_eq!(
-            MediaTarget::from_parts(MediaKind::Episode, 345, Some(12)).unwrap(),
+            MediaTarget::from_parts(
+                MediaKind::Episode,
+                MediaId::new(345).unwrap(),
+                SeriesId::new(12)
+            )
+            .unwrap(),
             MediaTarget::Episode {
                 series: SeriesId::new(12).unwrap(),
                 episode: EpisodeId::new(345).unwrap(),
@@ -23,7 +28,8 @@ mod from_parts_tests {
 
     #[test]
     fn episode_without_series_id_is_rejected() {
-        let err = MediaTarget::from_parts(MediaKind::Episode, 345, None).unwrap_err();
+        let err = MediaTarget::from_parts(MediaKind::Episode, MediaId::new(345).unwrap(), None)
+            .unwrap_err();
         assert!(matches!(
             err,
             crate::Error::InvalidInput {
@@ -40,14 +46,19 @@ mod from_parts_tests {
     #[test]
     fn movie_without_series_id_is_a_target() {
         assert_eq!(
-            MediaTarget::from_parts(MediaKind::Movie, 7, None).unwrap(),
+            MediaTarget::from_parts(MediaKind::Movie, MediaId::new(7).unwrap(), None).unwrap(),
             MediaTarget::Movie(MovieId::new(7).unwrap())
         );
     }
 
     #[test]
     fn movie_with_series_id_is_rejected() {
-        let err = MediaTarget::from_parts(MediaKind::Movie, 7, Some(12)).unwrap_err();
+        let err = MediaTarget::from_parts(
+            MediaKind::Movie,
+            MediaId::new(7).unwrap(),
+            SeriesId::new(12),
+        )
+        .unwrap_err();
         assert!(matches!(
             err,
             crate::Error::InvalidInput {

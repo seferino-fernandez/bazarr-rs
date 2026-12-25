@@ -6,7 +6,6 @@ mod leaf;
 
 pub(crate) use args::{
     DownloadWording, ExistingWording, GrabWording, TranslateWording, UploadWording, tri_state,
-    wire_id,
 };
 pub use args::{
     EpisodeKind, EpisodeRef, EpisodeTarget, FlagWording, IdFilterPagingArgs, KindLeaf, LeafKind,

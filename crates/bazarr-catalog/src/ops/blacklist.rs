@@ -2,8 +2,8 @@
 
 use bazarr_core::BazarrClient;
 use bazarr_core::models::{
-    BlacklistAddOptions, BlacklistSelector, EpisodeBlacklistEntry, MediaKind, MediaTarget,
-    MovieBlacklistEntry, Paging, ProviderSubtitle,
+    BlacklistAddOptions, BlacklistSelector, EpisodeBlacklistEntry, MediaId, MediaKind, MediaTarget,
+    MovieBlacklistEntry, Paging, ProviderSubtitle, SeriesId,
 };
 use serde::{Deserialize, Serialize};
 #[cfg(feature = "cli")]
@@ -99,11 +99,11 @@ pub struct AddBlacklistParams {
     /// Media type the subtitle belongs to.
     pub media_type: MediaKind,
     /// Sonarr episode id or Radarr movie id.
-    pub id: i32,
+    pub id: MediaId,
     /// Sonarr series id of the episode. Required when `media_type` is
     /// `episode`; omit it for a movie.
     #[serde(default)]
-    pub series_id: Option<i32>,
+    pub series_id: Option<SeriesId>,
     /// Provider that served the subtitle.
     pub provider: String,
     /// Provider subtitle id.
@@ -119,11 +119,7 @@ impl Run for AddBlacklist {
     type Output = Receipt;
 
     async fn call(client: &BazarrClient, params: AddBlacklistParams) -> Result<Receipt> {
-        let target = MediaTarget::from_parts(
-            params.media_type,
-            i64::from(params.id),
-            params.series_id.map(i64::from),
-        )?;
+        let target = MediaTarget::from_parts(params.media_type, params.id, params.series_id)?;
         client
             .blacklist()
             .add(
@@ -180,7 +176,7 @@ impl<T: MediaArgs + Send + 'static> CliArgs<AddBlacklist> for AddBlacklistArgs<T
     }
 
     fn params(self) -> Result<AddBlacklistParams> {
-        let (id, series_id) = self.target.wire_ids()?;
+        let (id, series_id) = self.target.ids();
         Ok(AddBlacklistParams {
             media_type: T::KIND,
             id,
