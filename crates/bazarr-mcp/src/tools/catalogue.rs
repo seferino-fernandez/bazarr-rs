@@ -569,6 +569,7 @@ mod tests {
         for (name, filters) in [
             ("bazarr_list_library", ["series_ids", "movie_ids"]),
             ("bazarr_list_wanted", ["episode_ids", "movie_ids"]),
+            ("bazarr_list_episodes", ["series_ids", "episode_ids"]),
         ] {
             let schema = advertised(&tools, name).input_schema;
             for ids in filters {

@@ -226,7 +226,7 @@ impl<K: LeafKind<LibraryKind> + Send + 'static> CliArgs<SearchWanted> for KindLe
 }
 
 /// The ids a list is filtered to, none without a filter. An empty filter is
-/// refused, because Bazarr would list everything.
+/// refused, because it would count as no filter at all.
 fn id_filter<I>(field: &str, ids: Option<Vec<I>>) -> Result<Vec<I>> {
     let Some(ids) = ids else {
         return Ok(Vec::new());
@@ -1058,7 +1058,7 @@ mod tool {
     use super::{
         LibraryKindParams, LibraryPage, LibrarySortColumn, ListEpisodes, ListEpisodesParams,
         ListLanguageProfiles, ListLibrary, ListLibraryParams, ListTags, ListWanted,
-        ListWantedParams, SearchLibrary, SearchLibraryParams, WantedPage,
+        ListWantedParams, SearchLibrary, SearchLibraryParams, WantedPage, id_filter,
     };
     use crate::macros::sliced;
     use crate::mcp::{Compact, Items, McpOperation, PageNumber, PageSize, Record, Window};
@@ -1251,10 +1251,12 @@ mod tool {
     pub struct ListEpisodesToolArgs {
         /// Sonarr series ids to list episodes for.
         #[serde(default)]
-        pub series_ids: Vec<SeriesId>,
+        #[schemars(length(min = 1))]
+        pub series_ids: Option<Vec<SeriesId>>,
         /// Specific Sonarr episode ids.
         #[serde(default)]
-        pub episode_ids: Vec<EpisodeId>,
+        #[schemars(length(min = 1))]
+        pub episode_ids: Option<Vec<EpisodeId>>,
         /// One-based page number (default 1).
         #[serde(default)]
         pub page: Option<PageNumber>,
@@ -1273,7 +1275,10 @@ mod tool {
 
         fn params(args: ListEpisodesToolArgs) -> Result<(ListEpisodesParams, (Window, bool))> {
             let window = Window::new(args.page, args.page_size);
-            let selector = EpisodeSelector::from_parts(args.series_ids, args.episode_ids)?;
+            let selector = EpisodeSelector::from_parts(
+                id_filter("series_ids", args.series_ids)?,
+                id_filter("episode_ids", args.episode_ids)?,
+            )?;
             Ok((ListEpisodesParams { selector }, (window, args.verbose)))
         }
 

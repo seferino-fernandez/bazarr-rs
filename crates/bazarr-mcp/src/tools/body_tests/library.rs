@@ -230,6 +230,14 @@ async fn list_episodes_needs_one_kind_of_id_before_any_request() {
             json!({"series_ids": [1], "episode_ids": [10]}),
             "invalid_arguments: invalid selector: specify series ids or episode ids, not both",
         ),
+        (
+            json!({"series_ids": [], "episode_ids": [10]}),
+            "invalid_arguments: series_ids must contain at least one id",
+        ),
+        (
+            json!({"episode_ids": []}),
+            "invalid_arguments: episode_ids must contain at least one id",
+        ),
     ] {
         let harness = ToolHarness::start();
         harness.respond_fixture(Method::GET, "/api/episodes", fixtures::EMPTY_ENVELOPE);
