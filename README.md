@@ -294,8 +294,8 @@ For Claude Code, pass the same variables with `-e`, as in
 [Quick start](#quick-start).
 
 Tool names are prefixed `bazarr_`, every tool has a closed input schema
-(`additionalProperties: false`) and rejects unknown arguments, and results are
-capped at `max_response_bytes`. Destructive tools ask the user to confirm
+(`additionalProperties: false`) and rejects unknown arguments, and the results
+of read-only tools are capped at `max_response_bytes`. Destructive tools ask the user to confirm
 through form elicitation when the client supports it. With the default
 `confirm_destructive = "auto"`, clients without it run them directly;
 `"require"` refuses them instead and `"off"` never asks. `--read-only` (or

@@ -1,4 +1,4 @@
-//! Bounds the serialized size of every completed tool result.
+//! Bounds the serialized size of a read-only tool's result.
 //!
 //! Finishing only measures a result: the whole [`CallToolResult`] as it goes
 //! on the wire, `structured_content` and every content block alike, error

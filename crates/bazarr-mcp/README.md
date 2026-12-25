@@ -12,8 +12,9 @@ specification, and negotiates down to every earlier version `rmcp` supports.
 `bazarr-mcp` speaks MCP over stdio: an MCP client such as Claude Desktop or
 Claude Code launches it as a local process and exchanges JSON-RPC over its
 standard input and output. It runs as the local user, so its tools can do
-anything that user's Bazarr API key allows. Tool results are structured JSON
-and are bounded by a configurable response-size limit.
+anything that user's Bazarr API key allows. Tool results are structured JSON.
+A configurable size limit bounds the results of the read-only tools; a write
+always returns its result.
 
 Run `bazarr-mcp --help` for configuration options.
 
@@ -174,7 +175,7 @@ Config file default: `~/.config/bazarr/config.toml` (or `--config` / `BAZARR_CON
 | `BAZARR_API_KEY_FILE`            | Path to a file containing the API key                            |
 | `BAZARR_MCP_READ_ONLY` | Expose and allow only read-only tools (default: `false`) |
 | `BAZARR_MCP_CONFIRM_DESTRUCTIVE` | When destructive tools are confirmed: `auto`, `require` or `off` (default: `auto`) |
-| `BAZARR_MCP_MAX_RESPONSE_BYTES`  | Cap on tool-result size: the whole serialized result in bytes (default: 65536) |
+| `BAZARR_MCP_MAX_RESPONSE_BYTES`  | Cap on the result of a read-only tool: the whole serialized result in bytes (default: 65536) |
 
 The upload tools read `file_path` on the host running the server. The file must
 have a Bazarr subtitle extension, be a regular file, and be at most 2 MiB.

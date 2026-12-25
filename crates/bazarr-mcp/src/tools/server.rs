@@ -1,8 +1,8 @@
 //! Adapts [`AppTools`] to the MCP server protocol.
 //!
 //! Advertised schemas are closed once when the handler is built, destructive
-//! calls can use elicited confirmation, and every completed response,
-//! refusals included, is checked against the byte budget.
+//! calls can use elicited confirmation, and every completed response of a
+//! read-only tool, refusals included, is checked against the byte budget.
 
 use rmcp::handler::server::tool::ToolCallContext;
 use rmcp::model::{
@@ -63,15 +63,22 @@ impl ServerHandler for AppTools {
             }
             response = self.answer(request, context) => response?,
         };
-        Ok(if let CallToolResponse::Complete(result) = response {
-            enforce_response_budget(
-                catalogue::point_at_jobs(result),
-                self.settings.max_response_bytes,
-            )
-            .into()
+        let CallToolResponse::Complete(result) = response else {
+            return Ok(response);
+        };
+        let result = catalogue::point_at_jobs(result);
+        // A write has already run, so an error in place of its result would
+        // invite a second one.
+        let is_write = self
+            .entries
+            .get(name.as_ref())
+            .is_some_and(|entry| !entry.read_only);
+        Ok(if is_write {
+            result
         } else {
-            response
-        })
+            enforce_response_budget(result, self.settings.max_response_bytes)
+        }
+        .into())
     }
 
     fn get_tool(&self, name: &str) -> Option<Tool> {
@@ -115,7 +122,8 @@ mod tests {
 
     use crate::config::ConfirmDestructive;
     use crate::test_support::{
-        McpConnection, SETTINGS, V_MODERN, modern_request, result_of, tools_over, tools_with,
+        McpConnection, SETTINGS, ToolHarness, V_MODERN, modern_request, result_of, tools_over,
+        tools_with,
     };
     use crate::tools::Settings;
 
@@ -710,7 +718,23 @@ mod tests {
         );
     }
 
-    /// The budget applies to every completed result on the wire: a tool's
+    /// Bazarr has already done what a write asked for, so hiding its receipt
+    /// behind an error would invite a second write.
+    #[tokio::test]
+    async fn a_write_returns_its_whole_receipt_whatever_the_budget() {
+        let harness = ToolHarness::with(Settings {
+            confirm_destructive: ConfirmDestructive::Off,
+            max_response_bytes: 1,
+            ..SETTINGS
+        });
+        harness.respond_no_content(Method::DELETE, "/api/system/logs");
+        let result = harness.call("bazarr_clear_system_logs", json!({})).await;
+        result.assert_receipt(
+            &json!({ "operation": "clear_system_logs", "count": 0, "queued": false }),
+        );
+    }
+
+    /// The budget applies to every completed result of a read-only tool: its
     /// output and a refusal from the call pipeline alike.
     #[tokio::test]
     async fn an_oversized_result_or_refusal_is_a_response_too_large_tool_error() {

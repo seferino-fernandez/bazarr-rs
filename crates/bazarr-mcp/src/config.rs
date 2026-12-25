@@ -53,9 +53,10 @@ pub(crate) struct McpConfig {
     pub read_only: bool,
     /// When destructive tools ask the client for confirmation.
     pub confirm_destructive: ConfirmDestructive,
-    /// Maximum size of a tool result: the whole result serialized as JSON, in
-    /// bytes. A larger result is replaced with a `response_too_large` tool
-    /// error. Defaults to 65536.
+    /// Maximum size of a read-only tool's result: the whole result serialized
+    /// as JSON, in bytes. A larger result is replaced with a
+    /// `response_too_large` tool error. A write's result is never replaced.
+    /// Defaults to 65536.
     pub max_response_bytes: usize,
 }
 

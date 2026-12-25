@@ -44,8 +44,8 @@ pub(crate) struct Settings {
     pub(crate) read_only: bool,
     /// When destructive tools ask the client for confirmation.
     pub(crate) confirm_destructive: ConfirmDestructive,
-    /// Maximum size in bytes of a serialized tool result before it is
-    /// replaced with a `response_too_large` tool error.
+    /// Maximum size in bytes of a read-only tool's serialized result before it
+    /// is replaced with a `response_too_large` tool error.
     pub(crate) max_response_bytes: usize,
 }
 
