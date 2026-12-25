@@ -212,8 +212,8 @@ JSON and CSV output is safe to pipe.
 
 Destructive commands (deleting subtitles, blacklist changes, subtitle sync and
 mods, running a system task, clearing logs, emptying or deleting jobs, deleting
-a backup, clearing a language profile) ask `Proceed? [y/N]` on stderr when stdin
-is a terminal. Without a terminal they refuse to run unless `--yes` is given. See
+a backup, clearing a language profile) ask `Proceed? [y/N]` when both stdin and
+stderr are a terminal. Otherwise they refuse to run unless `--yes` is given. See
 the [CLI crate README](crates/bazarr-cli/README.md) for every command.
 
 ### Exit codes

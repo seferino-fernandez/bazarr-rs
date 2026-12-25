@@ -122,8 +122,8 @@ place, running a system task, clearing logs, emptying or deleting jobs, deleting
 backup, and clearing a language profile, ask for confirmation before they send anything. Each one says so in
 its `--help`.
 
-When stdin is a terminal, the command names the operation on stderr and asks
-`Proceed? [y/N]`. Only `y` or `yes` (any case) proceeds; anything else, including an
+When stdin and stderr are both a terminal, the command names the operation on
+stderr and asks `Proceed? [y/N]`. Only `y` or `yes` (any case) proceeds; anything else, including an
 empty answer, aborts and sends nothing.
 
 The global `--yes` / `-y` flag skips the question. It is accepted before or after the
@@ -133,8 +133,8 @@ subcommand:
 bazarr system jobs empty failed --yes
 ```
 
-**Scripts and CI must pass `--yes`.** When stdin is not a terminal and `--yes` is
-absent, a destructive command fails closed: it sends no request, prints
+**Scripts and CI must pass `--yes`.** When stdin or stderr is not a terminal and
+`--yes` is absent, a destructive command fails closed: it sends no request, prints
 `<operation> is destructive; pass --yes to run it non-interactively` on stderr, and
 exits with status 2. Declining an interactive `[y/N]` prompt aborts and exits with
 status 1. Every other command, such as `set-profile --profile-id`,

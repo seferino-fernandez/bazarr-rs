@@ -52,7 +52,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -106,7 +106,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -159,7 +159,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -219,7 +219,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -264,7 +264,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -313,7 +313,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -358,7 +358,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -403,7 +403,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -448,7 +448,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -498,7 +498,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -543,7 +543,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -596,7 +596,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -646,7 +646,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -691,7 +691,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -738,7 +738,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -792,7 +792,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -845,7 +845,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -901,7 +901,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -952,7 +952,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -1003,7 +1003,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -1056,7 +1056,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -1107,7 +1107,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -1158,7 +1158,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -1203,7 +1203,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -1250,7 +1250,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -1301,7 +1301,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -1351,7 +1351,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -1396,7 +1396,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -1447,7 +1447,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -1496,7 +1496,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -1543,7 +1543,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -1592,7 +1592,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -1653,7 +1653,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -1702,7 +1702,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -1751,7 +1751,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -1807,7 +1807,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -1899,7 +1899,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -1952,7 +1952,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -2003,7 +2003,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -2052,7 +2052,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -2099,7 +2099,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -2151,7 +2151,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -2202,7 +2202,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -2251,7 +2251,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -2296,7 +2296,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -2349,7 +2349,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -2402,7 +2402,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -2460,7 +2460,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -2511,7 +2511,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -2584,7 +2584,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -2647,7 +2647,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -2717,7 +2717,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -2783,7 +2783,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -2832,7 +2832,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -2886,7 +2886,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -2937,7 +2937,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -2992,7 +2992,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -3058,7 +3058,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -3114,7 +3114,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -3163,7 +3163,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -3217,7 +3217,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -3277,7 +3277,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -3368,7 +3368,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -3425,7 +3425,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -3476,7 +3476,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -3546,7 +3546,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -3606,7 +3606,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -3673,7 +3673,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -3736,7 +3736,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -3785,7 +3785,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -3836,7 +3836,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -3885,7 +3885,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -3932,7 +3932,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -3984,7 +3984,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -4035,7 +4035,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -4084,7 +4084,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -4138,7 +4138,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -4189,7 +4189,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -4244,7 +4244,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -4307,7 +4307,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -4363,7 +4363,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -4412,7 +4412,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -4466,7 +4466,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -4515,7 +4515,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -4560,7 +4560,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -4609,7 +4609,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -4668,7 +4668,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -4728,7 +4728,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -4826,7 +4826,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -4906,7 +4906,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -4969,7 +4969,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -5038,7 +5038,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -5087,7 +5087,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -5143,7 +5143,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -5191,7 +5191,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -5240,7 +5240,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -5288,7 +5288,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -5337,7 +5337,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -5382,7 +5382,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -5431,7 +5431,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -5479,7 +5479,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -5529,7 +5529,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -5577,7 +5577,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -5622,7 +5622,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -5673,7 +5673,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]
@@ -5722,7 +5722,7 @@ Global options:
   -y, --yes
           Skip the confirmation prompt of destructive commands.
           
-          Without a terminal on stdin, destructive commands refuse to run unless this is set.
+          Destructive commands ask on stderr and read the answer from stdin; unless both are a terminal, they refuse to run without this flag.
 
   -v, --verbose...
           Increase logging verbosity [env: BAZARR_LOG_LEVEL]

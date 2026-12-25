@@ -44,9 +44,7 @@ impl<O: View> Invocation for Ready<O> {
     ) -> Pin<Box<dyn Future<Output = Result<Outcome, CliError>> + 'a>> {
         Box::pin(async move {
             let params = self.0;
-            if O::SPEC.policy.is_destructive() {
-                ctx.confirm::<O>(&O::describe(&params))?;
-            }
+            ctx.confirm::<O>(&O::describe(&params))?;
             match O::call(&ctx.client, params.clone()).await {
                 Ok(output) => Ok(O::outcome(output, &params)),
                 Err(failure) => Err(failure.into()),

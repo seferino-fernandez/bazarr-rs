@@ -59,8 +59,8 @@ pub(crate) struct Cli {
 
     /// Skip the confirmation prompt of destructive commands.
     ///
-    /// Without a terminal on stdin, destructive commands refuse to run unless
-    /// this is set.
+    /// Destructive commands ask on stderr and read the answer from stdin; unless
+    /// both are a terminal, they refuse to run without this flag.
     #[arg(short = 'y', long, global = true, help_heading = GLOBAL)]
     pub(crate) yes: bool,
 

@@ -37,7 +37,8 @@ pub struct Stdio<'a, O: ?Sized, E: ?Sized, I: ?Sized> {
 /// Implemented for [`Vec<u8>`] (non-terminal, uncolored) as well as
 /// [`io::StdoutLock`] and [`io::StderrLock`].
 pub trait Output: Write {
-    /// Returns `true` when table rendering should use terminal-width detection.
+    /// Returns `true` when the handle is a terminal: tables on stdout then fit
+    /// its width, and stderr can ask for confirmation.
     ///
     /// Defaults to `false`.
     fn is_terminal(&self) -> bool {

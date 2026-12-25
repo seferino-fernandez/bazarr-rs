@@ -254,9 +254,28 @@ fn destructive_command_declined_interactively_exits_one_without_a_request() {
         }
     }
 
+    #[derive(Default)]
+    struct TerminalOutput(Vec<u8>);
+
+    impl Write for TerminalOutput {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            self.0.write(bytes)
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    impl Output for TerminalOutput {
+        fn is_terminal(&self) -> bool {
+            true
+        }
+    }
+
     let bazarr = MemoryBazarr::new();
     let mut out = Vec::new();
-    let mut err = Vec::new();
+    let mut err = TerminalOutput::default();
     let mut stdin = TerminalInput(b"n\n");
     let code = run_with_client(
         argv(&["system", "logs", "clear"]),
@@ -271,7 +290,7 @@ fn destructive_command_declined_interactively_exits_one_without_a_request() {
     assert_exit(code, ExitCode::FAILURE);
     assert_eq!(out, [] as [u8; 0]);
     assert_eq!(
-        err,
+        err.0,
         b"bazarr: about to clear the Bazarr log. Proceed? [y/N] bazarr: aborted; nothing was sent\n"
     );
     bazarr.assert_no_request();
