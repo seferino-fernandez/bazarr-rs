@@ -557,6 +557,8 @@ Global options:
 ==== bazarr system tasks run
 Run a scheduled task now, by its task id (the `Task Id` column).
 
+Some tasks change or remove data: `upgrade_subtitles` replaces subtitle files, `check_health` deletes backups older than Bazarr's retention setting, and `update_bazarr` installs the latest release, unless Bazarr already runs it, and restarts Bazarr.
+
 Bazarr answers before the task runs. A task that is already running is skipped without an error, and `update_bazarr` never shows in `bazarr system jobs list`. Bazarr answers an unknown task id with HTTP 500.
 
 Asks for confirmation before sending; `--yes` skips it.

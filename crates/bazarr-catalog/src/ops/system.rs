@@ -150,12 +150,12 @@ operation! {
         name: "bazarr_run_system_task",
         title: "Run system task",
         about: "Run a scheduled task now, by its task id (the `Task Id` column)",
-        long_about: "Run a scheduled task now, by its task id (the `Task Id` column).\n\nBazarr answers before the task runs. A task that is already running is skipped without an error, and `update_bazarr` never shows in `bazarr system jobs list`. Bazarr answers an unknown task id with HTTP 500.\n\nAsks for confirmation before sending; `--yes` skips it.",
+        long_about: "Run a scheduled task now, by its task id (the `Task Id` column).\n\nSome tasks change or remove data: `upgrade_subtitles` replaces subtitle files, `check_health` deletes backups older than Bazarr's retention setting, and `update_bazarr` installs the latest release, unless Bazarr already runs it, and restarts Bazarr.\n\nBazarr answers before the task runs. A task that is already running is skipped without an error, and `update_bazarr` never shows in `bazarr system jobs list`. Bazarr answers an unknown task id with HTTP 500.\n\nAsks for confirmation before sending; `--yes` skips it.",
         policy: DESTRUCTIVE_EXTERNAL_ACTION,
-        consequence: "Runs the scheduled task now. Some tasks change or remove data: `upgrade_subtitles` replaces subtitle files, and `update_bazarr` installs a newer release, if there is one, and restarts Bazarr.",
+        consequence: "Runs the scheduled task now. Some tasks change or remove data: `upgrade_subtitles` replaces subtitle files, `check_health` deletes backups older than Bazarr's retention setting, and `update_bazarr` installs the latest release, unless Bazarr already runs it, and restarts Bazarr.",
         queued: true,
         cli: [["system", "tasks", "run"] => RunTaskArgs],
-        mcp: "Run a scheduled task now, by its task id (a task's `job_id` from bazarr_list_system_tasks). Bazarr answers before the task runs: a task that is already running is skipped without an error, and `update_bazarr` never shows in `bazarr_list_system_jobs`. An unknown task id gets HTTP 500.",
+        mcp: "Run a scheduled task now, by its task id (a task's `job_id` from bazarr_list_system_tasks). Some tasks change or remove data: `upgrade_subtitles` REPLACES subtitle files, `check_health` deletes backups past their retention, and `update_bazarr` installs the latest release and RESTARTS Bazarr. Bazarr answers before the task runs: a task that is already running is skipped without an error, and `update_bazarr` never shows in `bazarr_list_system_jobs`. An unknown task id gets HTTP 500.",
     }
 }
 
