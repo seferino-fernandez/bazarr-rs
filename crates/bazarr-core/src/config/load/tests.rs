@@ -4,6 +4,7 @@ use crate::env::MapEnv;
 use crate::error::{ConfigError, Error};
 use secrecy::{ExposeSecret, SecretString};
 use serde::Deserialize;
+use std::assert_matches;
 #[cfg(unix)]
 use std::ffi::OsString;
 use std::path::Path;
@@ -90,10 +91,7 @@ fn a_toml_error_never_quotes_the_api_key_from_the_file() {
         let error = Config::load_with_env(file(&dir, text), &MapEnv::new()).unwrap_err();
         let rendered = format!("{error} {error:?} {error:#}");
         assert!(!rendered.contains("leak-me"), "{text:?} gave {rendered}");
-        assert!(
-            matches!(&error, Error::Config(ConfigError::Toml { .. })),
-            "{error:?}"
-        );
+        assert_matches!(&error, Error::Config(ConfigError::Toml { .. }));
     }
 }
 
@@ -159,8 +157,9 @@ fn a_table_is_accepted_only_from_a_caller_that_names_it() {
     let dir = tempfile::tempdir().unwrap();
     let overrides = file(&dir, "[adapter]\nenabled = true\n");
     let error = Config::load_with_env(overrides.clone(), &MapEnv::new()).unwrap_err();
-    assert!(
-        matches!(config_error(error), ConfigError::Toml { .. }),
+    assert_matches!(
+        config_error(error),
+        ConfigError::Toml { .. },
         "the table was not named"
     );
     load_adapter(overrides).unwrap();
@@ -196,12 +195,10 @@ fn a_zero_timeout_in_the_file_is_an_error_with_its_position() {
     for key in ["timeout_secs", "transfer_timeout_secs"] {
         let overrides = file(&dir, &format!("[http]\n{key} = 0\n"));
         let error = Config::load_with_env(overrides, &MapEnv::new()).unwrap_err();
-        assert!(
-            matches!(
-                config_error(error),
-                ConfigError::Toml { line: Some(2), column: Some(column), .. }
-                    if column == key.len() + 4
-            ),
+        assert_matches!(
+            config_error(error),
+            ConfigError::Toml { line: Some(2), column: Some(column), .. }
+                if column == key.len() + 4,
             "{key}"
         );
     }
@@ -287,12 +284,14 @@ fn a_variable_that_is_not_unicode_does_not_count_as_unset() {
 
     // A path need not be Unicode, so it is used as it is.
     let config_file = load("BAZARR_CONFIG", ConfigOverrides::default()).unwrap_err();
-    assert!(
-        matches!(config_error(config_file), ConfigError::File { path, .. } if path == Path::new(&value))
+    assert_matches!(
+        config_error(config_file),
+        ConfigError::File { path, .. } if path == Path::new(&value)
     );
     let key_file = load("BAZARR_API_KEY_FILE", empty_config()).unwrap_err();
-    assert!(
-        matches!(config_error(key_file), ConfigError::SecretFile { path, .. } if path == Path::new(&value))
+    assert_matches!(
+        config_error(key_file),
+        ConfigError::SecretFile { path, .. } if path == Path::new(&value)
     );
 
     // An adapter ignores an unknown level with a warning, so it has to see it.
@@ -305,13 +304,10 @@ fn a_missing_winning_toml_key_file_names_the_key_and_the_path() {
     let dir = tempfile::tempdir().unwrap();
     let overrides = file(&dir, "api_key_file = \"/nonexistent/key\"\n");
     let error = config_error(Config::load_with_env(overrides, &MapEnv::new()).unwrap_err());
-    assert!(
-        matches!(
-            &error,
-            ConfigError::SecretFile { source: "api_key_file", path, .. }
-                if path == Path::new("/nonexistent/key")
-        ),
-        "{error:?}"
+    assert_matches!(
+        &error,
+        ConfigError::SecretFile { source: "api_key_file", path, .. }
+            if path == Path::new("/nonexistent/key")
     );
 }
 
@@ -400,10 +396,7 @@ fn an_extension_value_of_the_wrong_type_is_located_and_masked() {
 fn an_invalid_winning_base_url_is_a_config_error() {
     let env = MapEnv::new().with("BAZARR_BASE_URL", "ftp://h");
     let error = config_error(Config::load_with_env(empty_config(), &env).unwrap_err());
-    assert!(
-        matches!(error, ConfigError::InvalidBaseUrl { .. }),
-        "{error:?}"
-    );
+    assert_matches!(error, ConfigError::InvalidBaseUrl { .. });
 }
 
 #[test]

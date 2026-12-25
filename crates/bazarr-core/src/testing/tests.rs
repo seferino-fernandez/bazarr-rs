@@ -5,6 +5,7 @@ use crate::{
     models::SubtitleUpload,
 };
 use reqwest::{Method, StatusCode};
+use std::assert_matches;
 use std::time::Duration;
 
 #[tokio::test]
@@ -84,8 +85,9 @@ async fn responses_are_ordered_per_route_and_the_last_repeats() {
     clone.respond(Method::DELETE, "/api/system/logs", Canned::no_content());
     let client = adapter.client();
     let cloned_client = client.clone();
-    assert!(
-        matches!(client.system().ping().await, Err(Error::Api(api)) if api.status() == 503 && api.message() == "starting")
+    assert_matches!(
+        client.system().ping().await,
+        Err(Error::Api(api)) if api.status() == 503 && api.message() == "starting"
     );
     cloned_client.logs().clear().await.unwrap();
     assert_eq!(
@@ -143,9 +145,10 @@ async fn a_response_registered_between_requests_answers_the_next_one() {
         );
         for _repeat in 0..2 {
             let error = client.system().ping().await.unwrap_err();
-            assert!(
-                matches!(error, Error::RateLimited { retry_after } if retry_after == Duration::from_secs(delay)),
-                "{delay}: {error:?}"
+            assert_matches!(
+                error,
+                Error::RateLimited { retry_after } if retry_after == Duration::from_secs(delay),
+                "{delay}"
             );
         }
     }
@@ -155,8 +158,9 @@ async fn a_response_registered_between_requests_answers_the_next_one() {
 async fn missing_response_records_the_request_and_returns_404() {
     let adapter = InMemory::new();
     let error = adapter.client().system().ping().await.unwrap_err();
-    assert!(
-        matches!(error, Error::Api(api) if api.status() == 404 && api.message() == "no canned response for GET /api/system/ping")
+    assert_matches!(
+        error,
+        Error::Api(api) if api.status() == 404 && api.message() == "no canned response for GET /api/system/ping"
     );
     assert_eq!(
         adapter.requests(),
@@ -187,14 +191,14 @@ async fn rate_limit_uses_canned_retry_after_and_default() {
         Canned::status(StatusCode::TOO_MANY_REQUESTS, Vec::new()),
     );
     let client = adapter.client();
-    assert!(matches!(
+    assert_matches!(
         client.system().ping().await,
         Err(Error::RateLimited { retry_after }) if retry_after == Duration::from_secs(7)
-    ));
-    assert!(matches!(
+    );
+    assert_matches!(
         client.system().ping().await,
         Err(Error::RateLimited { retry_after }) if retry_after == Duration::from_mins(1)
-    ));
+    );
 }
 
 #[tokio::test]

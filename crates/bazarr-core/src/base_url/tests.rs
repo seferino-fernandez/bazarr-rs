@@ -1,5 +1,6 @@
 use super::BaseUrl;
 use crate::{Error, error::ConfigError};
+use std::assert_matches;
 
 /// Returns the reason `input` is rejected, failing if it parses.
 fn rejection(input: &str) -> &'static str {
@@ -94,9 +95,10 @@ fn a_segment_that_would_change_the_path_is_rejected() {
     // The URL parser drops tabs and line breaks, which would leave `..`.
     for segment in [".", "..", ".\t.", ".\n.", "\r..", "se\tries"] {
         let error = base.endpoint(&["api", segment]).unwrap_err();
-        assert!(
-            matches!(error, Error::InvalidInput { field: "path", .. }),
-            "{segment:?}: {error:?}"
+        assert_matches!(
+            error,
+            Error::InvalidInput { field: "path", .. },
+            "{segment:?}"
         );
     }
 }

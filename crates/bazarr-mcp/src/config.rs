@@ -147,6 +147,7 @@ mod tests {
     use super::*;
     use bazarr_core::env::MapEnv;
     use bazarr_core::{ExposeSecret, SecretString, error::ConfigError};
+    use std::assert_matches;
     use std::path::Path;
 
     fn at(path: &Path) -> ConfigOverrides {
@@ -239,10 +240,7 @@ mod tests {
             "[mcp]\nconfirm_destructive = false\n",
         ] {
             let error = load_text(text).unwrap_err();
-            assert!(
-                matches!(error, Error::Config(ConfigError::Toml { .. })),
-                "{text:?}: {error:?}"
-            );
+            assert_matches!(error, Error::Config(ConfigError::Toml { .. }), "{text:?}");
         }
         for value in ["true", "false", "1", "0"] {
             let env = MapEnv::new().with(ENV_MCP_CONFIRM_DESTRUCTIVE, value);

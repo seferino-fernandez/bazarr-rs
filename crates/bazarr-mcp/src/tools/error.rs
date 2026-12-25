@@ -113,6 +113,8 @@ impl IntoContents for ToolError {
 
 #[cfg(test)]
 mod tests {
+    use std::assert_matches;
+
     use super::ToolError;
     use bazarr_core::error::TimeoutKind;
     use bazarr_core::testing::{Canned, InMemory};
@@ -180,7 +182,7 @@ mod tests {
     #[tokio::test]
     async fn a_decode_failure_names_no_serde_position_or_value() {
         let error = ping_error(Canned::json(&serde_json::json!({ "status": 12345 }))).await;
-        assert!(matches!(error, Error::Deserialization { .. }), "{error:?}");
+        assert_matches!(error, Error::Deserialization { .. });
         let message = text(error);
         assert_eq!(
             message,

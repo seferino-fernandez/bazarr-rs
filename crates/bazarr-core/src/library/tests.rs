@@ -4,6 +4,7 @@ use crate::models::LibraryKind;
 use crate::models::{EpisodeId, MovieId, ProfileId, SeriesId};
 use crate::pagination::Paging;
 use crate::test_support::*;
+use std::assert_matches;
 
 #[test]
 fn series_sort_display_matches_every_wire_value() {
@@ -97,13 +98,13 @@ fn profile_filter_parses_an_id_or_none_and_rejects_anything_else() {
     );
     for bad in ["abc", ""] {
         let err = bad.parse::<ProfileFilter>().unwrap_err();
-        assert!(matches!(
+        assert_matches!(
             &err,
             Error::InvalidInput {
                 field: "profile",
                 ..
             }
-        ));
+        );
         assert_eq!(
             err.to_string(),
             format!("invalid profile: `{bad}` is not a numeric profile id or `none`")
@@ -167,13 +168,13 @@ fn profile_filter_is_absent_when_unset() {
 #[test]
 fn profile_filter_rejects_both() {
     let err = ProfileFilter::from_parts(Some(ProfileId::new(3).unwrap()), true).unwrap_err();
-    assert!(matches!(
+    assert_matches!(
         err,
         Error::InvalidInput {
             field: "profile",
             ..
         }
-    ));
+    );
     assert_eq!(
         err.to_string(),
         "invalid profile: set either profile_id or no_profile, not both"

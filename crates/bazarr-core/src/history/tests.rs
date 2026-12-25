@@ -4,6 +4,7 @@ use crate::models::{EpisodeId, MovieId};
 use crate::pagination::Paging;
 use crate::test_support::*;
 use serde_json::json;
+use std::assert_matches;
 
 #[test]
 fn history_time_frame_display_matches_every_wire_value() {
@@ -69,13 +70,13 @@ fn history_action_parses_each_label_case_insensitively() {
 #[test]
 fn history_action_rejects_an_unknown_label() {
     let err = "nope".parse::<HistoryAction>().unwrap_err();
-    assert!(matches!(
+    assert_matches!(
         err,
         Error::InvalidInput {
             field: "action",
             ..
         }
-    ));
+    );
     assert_eq!(
         err.to_string(),
         "invalid action: unknown action label 'nope' (expected one of: delete, download, manual, \

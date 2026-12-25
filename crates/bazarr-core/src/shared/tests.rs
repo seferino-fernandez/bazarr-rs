@@ -9,6 +9,7 @@ fn media_kind_display_matches_every_wire_value() {
 
 mod from_parts_tests {
     use crate::models::{EpisodeId, MediaId, MediaKind, MediaTarget, MovieId, SeriesId};
+    use std::assert_matches;
 
     #[test]
     fn episode_with_series_id_is_a_target() {
@@ -30,13 +31,13 @@ mod from_parts_tests {
     fn episode_without_series_id_is_rejected() {
         let err = MediaTarget::from_parts(MediaKind::Episode, MediaId::new(345).unwrap(), None)
             .unwrap_err();
-        assert!(matches!(
+        assert_matches!(
             err,
             crate::Error::InvalidInput {
                 field: "series_id",
                 ..
             }
-        ));
+        );
         assert_eq!(
             err.to_string(),
             "invalid series_id: an episode needs its series id"
@@ -59,13 +60,13 @@ mod from_parts_tests {
             SeriesId::new(12),
         )
         .unwrap_err();
-        assert!(matches!(
+        assert_matches!(
             err,
             crate::Error::InvalidInput {
                 field: "series_id",
                 ..
             }
-        ));
+        );
         assert_eq!(
             err.to_string(),
             "invalid series_id: a movie takes no series id"

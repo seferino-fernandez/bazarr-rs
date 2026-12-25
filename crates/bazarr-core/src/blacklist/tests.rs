@@ -4,6 +4,7 @@ use crate::models::ProviderSubtitle;
 use crate::models::{MovieId, SeriesId};
 use crate::pagination::Paging;
 use crate::test_support::*;
+use std::assert_matches;
 
 #[test]
 fn blacklist_selector_accepts_all() {
@@ -27,13 +28,13 @@ fn blacklist_selector_accepts_a_complete_entry() {
 #[test]
 fn blacklist_selector_rejects_none() {
     let err = BlacklistSelector::from_parts(false, None, None).unwrap_err();
-    assert!(matches!(
+    assert_matches!(
         err,
         Error::InvalidInput {
             field: "selector",
             ..
         }
-    ));
+    );
     assert_eq!(
         err.to_string(),
         "invalid selector: specify either all, or both a provider and a subtitle id"

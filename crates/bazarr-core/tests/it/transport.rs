@@ -12,6 +12,7 @@ use bazarr_core::models::{
     ProviderSubtitle, SeriesId, SeriesSort, SortOrder, SubtitleFlags, SubtitleUpload,
 };
 use bazarr_core::{BaseUrl, BazarrClient, Config, Error, Method, SecretString};
+use std::assert_matches;
 use std::process::Output;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -51,13 +52,13 @@ async fn only_request(server: &MockServer) -> wiremock::Request {
 #[test]
 fn missing_api_key_is_rejected() {
     let err = BazarrClient::from_config(&Config::default()).unwrap_err();
-    assert!(matches!(err, Error::MissingApiKey));
+    assert_matches!(err, Error::MissingApiKey);
 }
 
 #[test]
 fn a_builder_without_an_api_key_is_rejected() {
     let err = BazarrClient::builder().build().unwrap_err();
-    assert!(matches!(err, Error::MissingApiKey), "{err:?}");
+    assert_matches!(err, Error::MissingApiKey);
 }
 
 #[test]
@@ -66,10 +67,7 @@ fn a_blank_api_key_is_rejected() {
         .api_key(SecretString::from(" \t "))
         .build()
         .unwrap_err();
-    assert!(
-        matches!(err, Error::Config(ConfigError::BlankApiKey { .. })),
-        "{err:?}"
-    );
+    assert_matches!(err, Error::Config(ConfigError::BlankApiKey { .. }));
 }
 
 #[tokio::test]
@@ -175,7 +173,7 @@ async fn a_raw_request_maps_statuses_like_a_typed_call() {
         .await
         .unwrap_err();
 
-    assert!(matches!(err, Error::Authentication), "{err:?}");
+    assert_matches!(err, Error::Authentication);
 }
 
 #[tokio::test]
@@ -189,10 +187,7 @@ async fn a_raw_request_that_cannot_encode_its_query_sends_nothing() {
         .await
         .unwrap_err();
 
-    assert!(
-        matches!(err, Error::InvalidInput { field: "query", .. }),
-        "{err:?}"
-    );
+    assert_matches!(err, Error::InvalidInput { field: "query", .. });
     assert_eq!(server.received_requests().await.unwrap().len(), 0);
 }
 
@@ -253,12 +248,9 @@ async fn rate_limit_uses_retry_after() {
         .status()
         .await
         .unwrap_err();
-    assert!(
-        matches!(
-            err,
-            Error::RateLimited { retry_after } if retry_after == Duration::from_secs(30)
-        ),
-        "{err:?}"
+    assert_matches!(
+        err,
+        Error::RateLimited { retry_after } if retry_after == Duration::from_secs(30)
     );
 }
 
@@ -274,9 +266,9 @@ async fn rate_limit_with_a_past_retry_after_date_retries_at_once() {
         .status()
         .await
         .unwrap_err();
-    assert!(
-        matches!(err, Error::RateLimited { retry_after } if retry_after == Duration::ZERO),
-        "{err:?}"
+    assert_matches!(
+        err,
+        Error::RateLimited { retry_after } if retry_after == Duration::ZERO
     );
 }
 
@@ -290,12 +282,9 @@ async fn rate_limit_without_retry_after_defaults_to_sixty_seconds() {
         .reset()
         .await
         .unwrap_err();
-    assert!(
-        matches!(
-            err,
-            Error::RateLimited { retry_after } if retry_after == Duration::from_mins(1)
-        ),
-        "{err:?}"
+    assert_matches!(
+        err,
+        Error::RateLimited { retry_after } if retry_after == Duration::from_mins(1)
     );
 }
 
@@ -308,7 +297,7 @@ async fn unauthorized_is_an_authentication_error() {
         .status()
         .await
         .unwrap_err();
-    assert!(matches!(err, Error::Authentication), "{err:?}");
+    assert_matches!(err, Error::Authentication);
 }
 
 #[tokio::test]
@@ -320,7 +309,7 @@ async fn forbidden_is_a_forbidden_error() {
         .status()
         .await
         .unwrap_err();
-    assert!(matches!(err, Error::Forbidden), "{err:?}");
+    assert_matches!(err, Error::Forbidden);
 }
 
 #[tokio::test]
@@ -334,7 +323,7 @@ async fn closed_port_is_a_refused_connection_without_the_url() {
         .status()
         .await
         .unwrap_err();
-    assert!(matches!(err, Error::Http(_)), "{err:?}");
+    assert_matches!(err, Error::Http(_));
     assert!(!err.outcome_unknown(), "{err:?}");
     let message = err.public_message();
     assert!(message.contains("connection refused"), "{message}");
@@ -427,15 +416,12 @@ async fn redirect_without_location_reports_no_target() {
         .status()
         .await
         .unwrap_err();
-    assert!(
-        matches!(
-            err,
-            Error::Redirected {
-                status: 301,
-                location: None
-            }
-        ),
-        "{err:?}"
+    assert_matches!(
+        err,
+        Error::Redirected {
+            status: 301,
+            location: None
+        }
     );
     assert_eq!(
         err.to_string(),
@@ -483,12 +469,9 @@ async fn plain_text_error_body_is_kept_verbatim() {
         .await
         .unwrap_err();
     assert_eq!(err.to_string(), "API error (500): provider timed out");
-    assert!(
-        matches!(
-            &err,
-            Error::Api(api) if api.status() == 500 && api.message() == "provider timed out"
-        ),
-        "{err:?}"
+    assert_matches!(
+        &err,
+        Error::Api(api) if api.status() == 500 && api.message() == "provider timed out"
     );
 }
 
@@ -505,9 +488,9 @@ async fn backup_delete_maps_a_400_to_not_found() {
         .delete("missing.zip")
         .await
         .unwrap_err();
-    assert!(
-        matches!(&err, Error::NotFound { kind: "backup", id } if id == "missing.zip"),
-        "{err:?}"
+    assert_matches!(
+        &err,
+        Error::NotFound { kind: "backup", id } if id == "missing.zip"
     );
     assert!(err.is_not_found());
 }
@@ -521,9 +504,9 @@ async fn backup_delete_passes_other_failures_through_as_api_errors() {
         .delete("bazarr_backup.zip")
         .await
         .unwrap_err();
-    assert!(
-        matches!(&err, Error::Api(api) if api.status() == 500 && api.message() == "disk on fire"),
-        "{err:?}"
+    assert_matches!(
+        &err,
+        Error::Api(api) if api.status() == 500 && api.message() == "disk on fire"
     );
 }
 
@@ -671,9 +654,9 @@ async fn webhook_test_maps_500_to_api_error() {
         .test()
         .await
         .unwrap_err();
-    assert!(
-        matches!(&err, Error::Api(api) if api.status() == 500 && api.message() == "Internal Server Error"),
-        "{err:?}"
+    assert_matches!(
+        &err,
+        Error::Api(api) if api.status() == 500 && api.message() == "Internal Server Error"
     );
 }
 
@@ -697,9 +680,9 @@ async fn webhook_test_decodes_a_400_result_body_and_keeps_other_400s() {
         .test()
         .await
         .unwrap_err();
-    assert!(
-        matches!(&err, Error::Api(api) if api.status() == 400 && api.message() == "Bad Request"),
-        "{err:?}"
+    assert_matches!(
+        &err,
+        Error::Api(api) if api.status() == 400 && api.message() == "Bad Request"
     );
 }
 
@@ -720,7 +703,7 @@ async fn truncated_body_is_a_transport_error() {
 
     let err = client_for(&base_url).system().status().await.unwrap_err();
     stub.await.unwrap();
-    assert!(matches!(err, Error::Http(_)), "{err:?}");
+    assert_matches!(err, Error::Http(_));
     assert!(!err.outcome_unknown(), "a read has no outcome to lose");
 }
 
@@ -956,7 +939,7 @@ async fn truncated_success_body_is_read_even_for_an_empty_decoder() {
 
     let error = client_for(&base_url).logs().clear().await.unwrap_err();
     stub.await.unwrap();
-    assert!(matches!(error, Error::Http(_)), "{error:?}");
+    assert_matches!(error, Error::Http(_));
     assert!(error.outcome_unknown(), "{error:?}");
 }
 
@@ -968,10 +951,7 @@ async fn a_dot_dot_segment_is_rejected_before_any_request() {
         .send_empty()
         .await
         .unwrap_err();
-    assert!(
-        matches!(error, Error::InvalidInput { field: "path", .. }),
-        "{error:?}"
-    );
+    assert_matches!(error, Error::InvalidInput { field: "path", .. });
     assert!(server.received_requests().await.unwrap().is_empty());
 }
 
@@ -1016,15 +996,12 @@ async fn a_response_slower_than_the_request_timeout_is_a_request_timeout() {
         server_answering(ResponseTemplate::new(204).set_delay(Duration::from_millis(500))).await;
     let client = client_with_timeouts(&server, Duration::from_millis(100), Duration::from_secs(5));
     let error = client.system().ping().await.unwrap_err();
-    assert!(
-        matches!(
-            error,
-            Error::Timeout {
-                kind: TimeoutKind::Request,
-                ..
-            }
-        ),
-        "{error:?}"
+    assert_matches!(
+        error,
+        Error::Timeout {
+            kind: TimeoutKind::Request,
+            ..
+        }
     );
     assert!(!error.outcome_unknown(), "a read has no outcome to lose");
 }
@@ -1035,15 +1012,12 @@ async fn an_upload_slower_than_the_transfer_timeout_is_a_transfer_timeout() {
         server_answering(ResponseTemplate::new(204).set_delay(Duration::from_millis(500))).await;
     let client = client_with_timeouts(&server, Duration::from_secs(5), Duration::from_millis(100));
     let error = upload_a_subtitle(&client).await.unwrap_err();
-    assert!(
-        matches!(
-            error,
-            Error::Timeout {
-                kind: TimeoutKind::Transfer,
-                ..
-            }
-        ),
-        "{error:?}"
+    assert_matches!(
+        error,
+        Error::Timeout {
+            kind: TimeoutKind::Transfer,
+            ..
+        }
     );
     assert!(error.outcome_unknown(), "Bazarr may have kept the upload");
 }

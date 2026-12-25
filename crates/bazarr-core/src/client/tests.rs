@@ -6,6 +6,7 @@ use crate::models::JobId;
 use crate::testing::fixtures::{SYSTEM_PING, WEBHOOK_TEST_RAISED};
 use crate::testing::{Canned, InMemory};
 use reqwest::{Method, StatusCode};
+use std::assert_matches;
 use std::time::Duration;
 
 const PING: &str = "/api/system/ping";
@@ -98,14 +99,14 @@ async fn a_decoded_failure_status_returns_its_body_and_any_other_body_is_an_api_
     let result = client.webhooks().test().await.unwrap();
     assert_eq!(result.success, Some(false));
     let plain = client.webhooks().test().await.unwrap_err();
-    assert!(
-        matches!(&plain, Error::Api(api) if api.status() == 400 && api.message() == "Bad Request"),
-        "{plain:?}"
+    assert_matches!(
+        &plain,
+        Error::Api(api) if api.status() == 400 && api.message() == "Bad Request"
     );
     let server_error = client.webhooks().test().await.unwrap_err();
-    assert!(
-        matches!(&server_error, Error::Api(api) if api.status() == 500),
-        "{server_error:?}"
+    assert_matches!(
+        &server_error,
+        Error::Api(api) if api.status() == 500
     );
 }
 
@@ -147,13 +148,13 @@ async fn a_mapped_status_becomes_its_own_error_and_other_statuses_stay_api_error
     );
     let client = upstream.client();
     let missing = client.backups().delete("nightly.zip").await.unwrap_err();
-    assert!(
-        matches!(&missing, Error::NotFound { kind: "backup", id } if id == "nightly.zip"),
-        "{missing:?}"
+    assert_matches!(
+        &missing,
+        Error::NotFound { kind: "backup", id } if id == "nightly.zip"
     );
     let server_error = client.backups().delete("nightly.zip").await.unwrap_err();
-    assert!(
-        matches!(&server_error, Error::Api(api) if api.status() == 500 && api.message() == "disk full"),
-        "{server_error:?}"
+    assert_matches!(
+        &server_error,
+        Error::Api(api) if api.status() == 500 && api.message() == "disk full"
     );
 }

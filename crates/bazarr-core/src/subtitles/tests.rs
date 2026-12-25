@@ -4,6 +4,7 @@ use crate::Error;
 use crate::models::EpisodeId;
 use crate::models::MediaRef;
 use crate::test_support::*;
+use std::assert_matches;
 use std::io::Write;
 use std::path::Path;
 use std::task::Poll;
@@ -11,13 +12,13 @@ use std::task::Poll;
 #[test]
 fn sync_ratio_rejects_min_score_above_one() {
     let err = SyncRatio::for_option("quality_min_score", 1.5).unwrap_err();
-    assert!(matches!(
+    assert_matches!(
         err,
         Error::InvalidInput {
             field: "quality_min_score",
             ..
         }
-    ));
+    );
     assert_eq!(
         err.to_string(),
         "invalid quality_min_score: must be between 0.0 and 1.0, got 1.5"
@@ -76,13 +77,13 @@ fn translate_source_maps_a_subtitles_id() {
 fn translate_source_rejects_both_and_neither() {
     for (path, subtitles_id) in [(Some("/tv/ep.en.srt".to_string()), Some(42)), (None, None)] {
         let err = TranslateSource::from_parts(path, subtitles_id).unwrap_err();
-        assert!(matches!(
+        assert_matches!(
             err,
             Error::InvalidInput {
                 field: "source",
                 ..
             }
-        ));
+        );
         assert_eq!(
             err.to_string(),
             "invalid source: exactly one of path or subtitles_id is required"

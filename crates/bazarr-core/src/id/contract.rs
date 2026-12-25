@@ -2,6 +2,7 @@ macro_rules! id_contract {
     ($test:ident, $id:ident, $field:literal) => {
         mod $test {
             use super::*;
+            use std::assert_matches;
 
             #[derive(Debug, Deserialize)]
             struct Optional {
@@ -20,10 +21,7 @@ macro_rules! id_contract {
             fn rejects_zero_negative_and_non_numeric_text() {
                 for text in ["0", "-1", "x"] {
                     let err = text.parse::<$id>().unwrap_err();
-                    assert!(
-                        matches!(err, Error::InvalidInput { field: $field, .. }),
-                        "{text}: {err:?}"
-                    );
+                    assert_matches!(err, Error::InvalidInput { field: $field, .. }, "{text}");
                     assert!(err.to_string().contains("must be a positive integer"));
                 }
             }

@@ -213,6 +213,7 @@ const fn invalid(var: &'static str, expected: &'static str) -> ConfigError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
 
     #[test]
     fn bool_recognizes_false_spellings() {
@@ -245,7 +246,7 @@ mod tests {
     fn u64_rejects_a_non_number_without_keeping_it() {
         let env = MapEnv::new().with("N", "-1");
         let error = env_non_empty_u64(&env, "N").unwrap_err();
-        assert!(matches!(error, ConfigError::InvalidEnv { var: "N", .. }));
+        assert_matches!(error, ConfigError::InvalidEnv { var: "N", .. });
         assert!(!format!("{error} {error:?}").contains("-1"));
     }
 }
