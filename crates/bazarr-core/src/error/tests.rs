@@ -428,6 +428,18 @@ fn deserialization_error_keeps_syntax_text() {
 }
 
 #[test]
+fn file_config_error_names_the_file_and_the_failure_kind() {
+    let error = ConfigError::File {
+        path: "/etc/bazarr.toml".into(),
+        kind: std::io::ErrorKind::PermissionDenied,
+    };
+    assert_eq!(
+        error.to_string(),
+        "could not read the config file /etc/bazarr.toml: permission denied"
+    );
+}
+
+#[test]
 fn toml_config_error_names_the_file_line_and_column() {
     let error = ConfigError::Toml {
         path: "config.toml".into(),

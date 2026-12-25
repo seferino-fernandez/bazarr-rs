@@ -569,11 +569,11 @@ async fn rejected_parameters_are_a_usage_error_before_config_loads() {
     let valid = bazarr
         .run_with_config(unreadable.clone(), "table", &args)
         .await;
-    assert!(
-        valid.failure().starts_with("bazarr: I/O error"),
-        "{}",
-        valid.stderr
+    let expected = format!(
+        "bazarr: configuration error: could not read the config file {}: ",
+        unreadable.display()
     );
+    assert!(valid.failure().starts_with(&expected), "{}", valid.stderr);
 
     let mut both_ids = args.to_vec();
     both_ids.extend(["--movie-id", "3"]);
@@ -588,6 +588,31 @@ async fn rejected_parameters_are_a_usage_error_before_config_loads() {
     );
     assert!(!stderr.contains("config"), "{stderr}");
     bazarr.assert_no_request();
+}
+
+#[cfg(unix)]
+#[test]
+fn the_default_config_file_may_be_missing_but_not_unreadable() {
+    let home = std::env::temp_dir().join(format!("bazarr-cli-home-{}", std::process::id()));
+    // An empty variable counts as unset, which leaves the default path.
+    let env = [("BAZARR_CONFIG", ""), ("HOME", home.to_str().unwrap())];
+    let missing = spawn("table", &["status"], &env);
+
+    let config = home.join(".config/bazarr/config.toml");
+    std::fs::create_dir_all(&config).unwrap();
+    let unreadable = spawn("table", &["status"], &env);
+    std::fs::remove_dir_all(&home).unwrap();
+
+    assert!(
+        attempted_request().eval(missing.failure()),
+        "{}",
+        missing.stderr
+    );
+    assert!(
+        contains(format!("config file {}", config.display())).eval(unreadable.failure()),
+        "{}",
+        unreadable.stderr
+    );
 }
 
 /// Matches stderr carrying core's debug-level line for a failed request.

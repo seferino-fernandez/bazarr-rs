@@ -22,6 +22,15 @@ use std::path::PathBuf;
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ConfigError {
+    /// Reports a configuration file that could not be read. A default file
+    /// that does not exist is not an error; one named by `--config` or
+    /// `BAZARR_CONFIG` is.
+    File {
+        /// Names the file.
+        path: PathBuf,
+        /// Contains the kind of I/O failure.
+        kind: std::io::ErrorKind,
+    },
     /// Reports a configuration file that is not valid TOML for its settings.
     Toml {
         /// Names the file.
@@ -72,6 +81,13 @@ pub enum ConfigError {
 impl fmt::Display for ConfigError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::File { path, kind } => {
+                write!(
+                    f,
+                    "could not read the config file {}: {kind}",
+                    path.display()
+                )
+            }
             Self::Toml {
                 path,
                 line,

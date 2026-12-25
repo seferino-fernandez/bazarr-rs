@@ -172,6 +172,28 @@ fn timeouts_come_from_the_file_and_the_environment_wins() {
 }
 
 #[test]
+fn a_named_config_file_that_cannot_be_read_is_an_error_naming_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let missing = dir.path().join("missing.toml");
+    for path in [missing.as_path(), dir.path()] {
+        let kind = std::fs::read_to_string(path).unwrap_err().kind();
+        let env = MapEnv::new().with("BAZARR_CONFIG", path.to_str().unwrap());
+        for loaded in [
+            Config::load_with_env(at(path), &MapEnv::new()),
+            Config::load_with_env(ConfigOverrides::default(), &env),
+        ] {
+            assert_eq!(
+                config_error(loaded.unwrap_err()),
+                ConfigError::File {
+                    path: path.to_path_buf(),
+                    kind
+                }
+            );
+        }
+    }
+}
+
+#[test]
 fn a_missing_winning_env_key_file_names_the_variable_and_the_path() {
     let env = MapEnv::new().with("BAZARR_API_KEY_FILE", "/nonexistent");
     let error = config_error(Config::load_with_env(empty_config(), &env).unwrap_err());
@@ -209,6 +231,21 @@ fn the_default_path_prefers_an_existing_platform_file() {
     let platform = config_dir.path().join("bazarr").join("config.toml");
     std::fs::create_dir_all(platform.parent().unwrap()).unwrap();
     std::fs::write(&platform, "").unwrap();
+    assert_eq!(
+        default_config_path(Some(config_dir.path()), Some(Path::new("/home/me"))),
+        Some(platform)
+    );
+}
+
+/// A link to itself cannot be followed, like a file in a directory the user
+/// may not search. Falling back to another file would hide that.
+#[cfg(unix)]
+#[test]
+fn the_default_path_keeps_a_platform_file_that_cannot_be_checked() {
+    let config_dir = tempfile::tempdir().unwrap();
+    let platform = config_dir.path().join("bazarr").join("config.toml");
+    std::fs::create_dir_all(platform.parent().unwrap()).unwrap();
+    std::os::unix::fs::symlink(&platform, &platform).unwrap();
     assert_eq!(
         default_config_path(Some(config_dir.path()), Some(Path::new("/home/me"))),
         Some(platform)

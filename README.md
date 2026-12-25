@@ -318,7 +318,8 @@ highest first:
 
 The config file is `--config <path>`, else `BAZARR_CONFIG`, else `config.toml`
 under `bazarr/` in the platform configuration directory when it exists, else
-`~/.config/bazarr/config.toml`. See
+`~/.config/bazarr/config.toml`. A default file may be missing, but one you name
+must exist. See
 [`config.toml.example`](config.toml.example) for a commented example.
 
 | Key | Environment variable | Default |

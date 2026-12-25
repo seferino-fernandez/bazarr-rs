@@ -132,7 +132,7 @@ pub enum Error {
     #[error("configuration error: {0}")]
     Config(ConfigError),
 
-    /// Reports a failure reading a configuration file.
+    /// Reports a local I/O failure that no other variant describes.
     #[error("I/O error")]
     Io(#[from] std::io::Error),
 

@@ -7,6 +7,7 @@ use crate::error::{ConfigError, Error};
 use secrecy::{ExposeSecret, SecretString};
 use serde::Deserialize;
 use serde::de::{DeserializeOwned, IgnoredAny, IntoDeserializer};
+use std::io;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -80,14 +81,15 @@ impl Config {
     /// Loads configuration from `overrides`, the process environment and the
     /// configuration file.
     ///
-    /// A missing configuration file is treated as an empty one, so defaults
-    /// and the higher layers still produce a configuration.
+    /// When no file is named and the default one does not exist, it is treated
+    /// as empty, so defaults and the higher layers still produce a
+    /// configuration.
     ///
     /// # Errors
     ///
-    /// Returns [`Error::Io`] when an existing configuration file cannot be
-    /// read. Returns [`Error::Config`] when the file is not valid TOML
-    /// ([`ConfigError::Toml`]), a `BAZARR_*` variable is malformed
+    /// Returns [`Error::Config`] when the configuration file cannot be read
+    /// or a named one does not exist ([`ConfigError::File`]), the file is not
+    /// valid TOML ([`ConfigError::Toml`]), a `BAZARR_*` variable is malformed
     /// ([`ConfigError::InvalidEnv`]), the winning API-key file cannot be read
     /// ([`ConfigError::SecretFile`]), the winning API key is blank
     /// ([`ConfigError::BlankApiKey`]), the winning base URL is invalid
@@ -176,12 +178,9 @@ impl Config {
     where
         X: DeserializeOwned + Default,
     {
-        let (file, extension) = match Self::resolve_config_path(overrides.config.as_deref(), env) {
-            Some(path) if path.exists() => {
-                let text = std::fs::read_to_string(&path)?;
-                parse(&path, &text)?
-            }
-            _ => (ConfigFile::default(), X::default()),
+        let (file, extension) = match read_config_file(overrides.config.as_deref(), env)? {
+            Some((path, text)) => parse(&path, &text)?,
+            None => (ConfigFile::default(), X::default()),
         };
         Ok((resolve(file, overrides, env)?, extension))
     }
@@ -209,21 +208,54 @@ impl Config {
     /// );
     /// ```
     pub fn resolve_config_path(path: Option<&Path>, env: &impl Env) -> Option<PathBuf> {
-        if let Some(p) = path {
-            return Some(p.to_path_buf());
-        }
-        if let Some(p) = env_non_empty(env, ENV_CONFIG) {
-            return Some(PathBuf::from(p));
-        }
-        default_config_path(dirs::config_dir().as_deref(), dirs::home_dir().as_deref())
+        named_config_path(path, env).or_else(platform_config_path)
     }
+}
+
+/// Returns the path that `--config` or `BAZARR_CONFIG` names.
+fn named_config_path(path: Option<&Path>, env: &impl Env) -> Option<PathBuf> {
+    path.map(Path::to_path_buf)
+        .or_else(|| env_non_empty(env, ENV_CONFIG).map(PathBuf::from))
+}
+
+/// Returns [`default_config_path`] for this platform's directories.
+fn platform_config_path() -> Option<PathBuf> {
+    default_config_path(dirs::config_dir().as_deref(), dirs::home_dir().as_deref())
+}
+
+/// Reads the configuration file and returns its path and text, or `None` when
+/// no file is named and the default one does not exist.
+fn read_config_file(flag: Option<&Path>, env: &impl Env) -> Result<Option<(PathBuf, String)>> {
+    let named = named_config_path(flag, env);
+    let may_be_missing = named.is_none();
+    let Some(path) = named.or_else(platform_config_path) else {
+        return Ok(None);
+    };
+    match std::fs::read_to_string(&path) {
+        Ok(text) => Ok(Some((path, text))),
+        Err(error) if may_be_missing && is_missing(&error) => Ok(None),
+        Err(error) => Err(Error::Config(ConfigError::File {
+            path,
+            kind: error.kind(),
+        })),
+    }
+}
+
+/// Reports whether `error` says the file does not exist, rather than that it
+/// could not be reached.
+fn is_missing(error: &io::Error) -> bool {
+    matches!(
+        error.kind(),
+        io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
+    )
 }
 
 /// Chooses the default configuration file from the platform configuration
 /// and home directories.
 ///
-/// Returns `config_dir/bazarr/config.toml` when that file exists, and
-/// otherwise `home_dir/.config/bazarr/config.toml` whether or not it exists.
+/// Returns `config_dir/bazarr/config.toml` when that file exists or cannot be
+/// checked, and otherwise `home_dir/.config/bazarr/config.toml` whether or not
+/// it exists.
 /// Returns `None` only when neither directory is known.
 ///
 /// # Examples
@@ -240,7 +272,7 @@ impl Config {
 /// ```
 pub fn default_config_path(config_dir: Option<&Path>, home_dir: Option<&Path>) -> Option<PathBuf> {
     match config_dir.map(|dir| dir.join("bazarr").join("config.toml")) {
-        Some(platform) if platform.exists() => Some(platform),
+        Some(platform) if !platform.metadata().is_err_and(|e| is_missing(&e)) => Some(platform),
         _ => home_dir.map(|dir| dir.join(".config").join("bazarr").join("config.toml")),
     }
 }
