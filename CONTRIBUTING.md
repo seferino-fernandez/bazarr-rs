@@ -22,11 +22,11 @@ Run `just` to list the recipes.
 
 ## Before you open a pull request
 
-`just verify` runs the same checks as CI: hygiene checks (typos, TOML format and
-lint, ast-grep rules), `cargo fmt --check`, Clippy with warnings denied, every
-test and doctest, rustdoc with warnings denied, `cargo deny` and `cargo shear`.
-Clippy also checks each crate alone with each of its features. Run it locally and make it pass. `just fmt`
-formats the Rust code and `tombi format` the TOML.
+Run `just verify` and make it pass. It runs the same checks as CI: hygiene checks
+(typos, TOML format and lint, ast-grep rules), `cargo fmt --check`, Clippy with
+warnings denied, every test and doctest, rustdoc with warnings denied,
+`cargo deny` and `cargo shear`. Clippy also checks each crate alone with each of
+its features. `just fmt` formats the Rust code and `tombi format` the TOML.
 
 No Bazarr server is needed. Most tests answer requests from an in-memory
 transport with JSON recorded from a real Bazarr, in
@@ -44,7 +44,10 @@ and the MCP server:
    `bazarr-core`, with a recorded fixture.
 2. In `crates/bazarr-catalog/src/ops/`, declare the operation with the
    `operation!` macro (tool name, title, help, safety policy, CLI path, tool
-   description) and implement `Run` for it. Register it in
+   description) and implement `Run` for it. A destructive operation also states
+   its `consequence`, which the MCP server shows when it asks for confirmation.
+   When some parameters do not fit together, implement `Run::check` to refuse
+   them before that question. Register the operation in
    `crates/bazarr-catalog/src/visit.rs`.
 3. In `crates/bazarr-cli/src/views/`, add how its output renders.
 
