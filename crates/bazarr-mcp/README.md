@@ -94,8 +94,8 @@ bazarr-mcp
 
 ## Logging verbosity
 
-`-v`/`--verbose` and `-q`/`--quiet` adjust the log level (`-q` silent; `-v` warn,
-`-vv` info, `-vvv` debug, `-vvvv` trace). Default level precedence, highest first:
+`-v`/`--verbose` and `-q`/`--quiet` step up and down from `info` (`-v` debug,
+`-vv` trace; `-q` warn, `-qq` error, `-qqq` off). Level precedence, highest first:
 
 `RUST_LOG` > `-v`/`-q` (when passed) > `BAZARR_LOG_LEVEL` / config `log.level` > default (`info`)
 

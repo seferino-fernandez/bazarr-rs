@@ -354,9 +354,10 @@ the `[mcp]` table without checking what it holds.
 ## Logging
 
 Both binaries log to stderr, never stdout. `-v`/`--verbose` and `-q`/`--quiet`
-adjust the level: `-q` silences logging, and each `-v` steps up (`-v` warn,
-`-vv` info, `-vvv` debug, `-vvvv` trace). Place the flags before the
-subcommand: `bazarr -v status`.
+adjust the level. For `bazarr`, `-q` silences logging, and each `-v` steps up
+(`-v` warn, `-vv` info, `-vvv` debug, `-vvvv` trace). `bazarr-mcp` steps from
+`info` (`-v` debug, `-vv` trace; `-q` warn, `-qq` error, `-qqq` off). Place the
+flags before the subcommand: `bazarr -v status`.
 
 The level resolves the same way in both binaries, highest first:
 
