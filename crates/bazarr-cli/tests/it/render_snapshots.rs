@@ -14,7 +14,7 @@ use bazarr_core::Method;
 use bazarr_core::testing::{Canned, fixtures};
 use serde_json::Value;
 
-use crate::common::{MemoryBazarr, Run, SubtitleFile, spawn, with_started_masked};
+use crate::common::{MemoryBazarr, Run, SubtitleFile, spawn};
 
 const FORMATS: [&str; 3] = ["table", "csv", "json"];
 const MARKER: char = '␄';
@@ -119,13 +119,9 @@ fn capture(name: &str, run: &Run) -> String {
         !run.stdout.contains('\r') && !run.stderr.contains('\r'),
         "{name} wrote a carriage return"
     );
-    let stdout = if run.stdout.contains("  Started    ") {
-        with_started_masked(&run.stdout)
-    } else {
-        run.stdout.clone()
-    };
     format!(
-        "{stdout}{MARKER}\n{}{MARKER}\nexit {}\n",
+        "{}{MARKER}\n{}{MARKER}\nexit {}\n",
+        run.stdout,
         run.stderr,
         run.code()
             .map_or_else(|| "by signal".to_owned(), |code| code.to_string())

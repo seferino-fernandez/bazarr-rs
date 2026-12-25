@@ -1,6 +1,8 @@
 //! Value formatting helpers for the `bazarr` CLI.
 
 use bazarr_core::models::{Paging, Subtitle, SubtitleLanguage};
+use jiff::tz::TimeZone;
+use jiff::{Timestamp, ZonedDateTime};
 use std::borrow::Cow;
 use std::fmt::Display;
 
@@ -88,7 +90,11 @@ pub(crate) fn season_episode(season: Option<i32>, episode: Option<i32>) -> Strin
     }
 }
 
-/// Formats a Unix-epoch instant in local time as `YYYY-MM-DD HH:MM`.
+/// Formats a Unix-epoch instant as `YYYY-MM-DD HH:MM` and its UTC offset.
+///
+/// The time is in `zone`, the name Bazarr gives its own time zone, or in local
+/// time when that names none; Bazarr sends a phrase such as `Undefined` when it
+/// cannot tell.
 ///
 /// Bazarr reports `start_time` as fractional epoch seconds (Python's
 /// `time.time()`). Output is minute precision, so sub-second nanoseconds are
@@ -98,16 +104,21 @@ pub(crate) fn season_episode(season: Option<i32>, episode: Option<i32>) -> Strin
     clippy::cast_possible_truncation,
     reason = "epoch seconds are whole numbers within i64 range; an out-of-range f64 saturates to a value Timestamp::from_second rejects -> empty string"
 )]
-pub(crate) fn started_at(epoch_secs: f64) -> String {
+pub(crate) fn started_at(epoch_secs: f64, zone: Option<&str>) -> String {
     let secs = epoch_secs.trunc() as i64;
-    match jiff::Timestamp::from_second(secs) {
-        Ok(ts) => jiff::tz::TimeZone::system()
-            .to_datetime(ts)
-            .strftime("%Y-%m-%d %H:%M")
+    let zone = zone
+        .and_then(|name| TimeZone::get(name).ok())
+        .unwrap_or_else(TimeZone::system);
+    match Timestamp::from_second(secs) {
+        Ok(started) => ZonedDateTime::new(started, zone)
+            .strftime(STARTED_AT)
             .to_string(),
         Err(_out_of_range) => String::new(),
     }
 }
+
+/// How [`started_at`] writes an instant.
+const STARTED_AT: &str = "%Y-%m-%d %H:%M %:z";
 
 /// The table-mode label for a flag: `"Yes"` / `"No"`, or empty when Bazarr
 /// did not send it.
@@ -175,28 +186,35 @@ fn records(total: u64) -> String {
 mod tests {
     use super::*;
 
+    /// When the sample Bazarr started: 2026-07-04 21:18:51.919 UTC.
+    const STARTED: f64 = 1_783_199_931.919_142_7;
+
     #[test]
-    fn started_at_formats_epoch_to_minute_shape() {
-        // Local time varies by machine; assert the stable `YYYY-MM-DD HH:MM`
-        // shape rather than an exact instant, so the test is TZ-independent.
-        let out = started_at(1_783_199_931.919_142_7);
-        assert_eq!(out.len(), 16, "expected `YYYY-MM-DD HH:MM`: {out}");
-        let bytes = out.as_bytes();
-        assert_eq!(bytes[4], b'-', "{out}");
-        assert_eq!(bytes[7], b'-', "{out}");
-        assert_eq!(bytes[10], b' ', "{out}");
-        assert_eq!(bytes[13], b':', "{out}");
-        assert!(
-            out.chars()
-                .enumerate()
-                .all(|(i, c)| matches!(i, 4 | 7 | 10 | 13) || c.is_ascii_digit()),
-            "non-separator chars must be digits: {out}"
-        );
+    fn started_at_uses_the_time_zone_of_bazarr() {
+        for (zone, expected) in [
+            ("UTC", "2026-07-04 21:18 +00:00"),
+            ("America/Phoenix", "2026-07-04 14:18 -07:00"),
+            ("Asia/Kolkata", "2026-07-05 02:48 +05:30"),
+        ] {
+            assert_eq!(started_at(STARTED, Some(zone)), expected, "{zone}");
+        }
+    }
+
+    #[test]
+    fn started_at_falls_back_to_local_time_without_a_known_zone() {
+        for zone in [None, Some(""), Some("Undefined")] {
+            let out = started_at(STARTED, zone);
+            // The host's zone varies, so read the instant back.
+            let parsed = jiff::fmt::strtime::parse(STARTED_AT, &out)
+                .and_then(|time| time.to_timestamp())
+                .unwrap_or_else(|error| panic!("{zone:?} gave {out:?}: {error}"));
+            assert_eq!(parsed, "2026-07-04T21:18Z".parse().unwrap(), "{zone:?}");
+        }
     }
 
     #[test]
     fn started_at_out_of_range_is_empty() {
-        assert_eq!(started_at(f64::MAX), "");
+        assert_eq!(started_at(f64::MAX, Some("UTC")), "");
     }
 
     #[test]

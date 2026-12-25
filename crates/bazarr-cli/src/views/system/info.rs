@@ -290,7 +290,8 @@ pub(super) fn render_status_detail(s: &SystemStatus, color: bool) -> String {
     push_field(
         &mut build,
         "Started",
-        s.start_time.map_or_default(format::started_at),
+        s.start_time
+            .map_or_default(|time| format::started_at(time, s.timezone.as_deref())),
     );
     push_field(&mut build, "Timezone", output::cell(s.timezone.as_ref()));
     if !build.is_empty() {

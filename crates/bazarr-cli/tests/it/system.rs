@@ -8,7 +8,7 @@ use bazarr_core::{
     models::JobStatus,
 };
 
-use crate::common::{MemoryBazarr, assert_write, cells, fixture_json, spawn, with_started_masked};
+use crate::common::{MemoryBazarr, assert_write, cells, fixture_json, spawn};
 use serde_json::json;
 
 const STATUS_CARD: &str = "\
@@ -26,7 +26,7 @@ Paths
   App     /app/bazarr
 Build
   Migration  abc123
-  Started    2021-05-03 00:00
+  Started    2021-05-03 00:00 +00:00
   Timezone   UTC
 ";
 
@@ -39,10 +39,7 @@ async fn assert_status_card(args: &[&str]) {
         Canned::ok(fixtures::SYSTEM_STATUS),
     );
     let run = bazarr.run("table", args).await;
-    assert_eq!(
-        with_started_masked(run.success()),
-        STATUS_CARD.replace("2021-05-03 00:00", "<local time>")
-    );
+    assert_eq!(run.success(), STATUS_CARD);
     assert_eq!(
         bazarr.single_request(),
         request_of(async |c| { c.system().status().await }).await

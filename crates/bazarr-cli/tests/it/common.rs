@@ -446,22 +446,3 @@ pub(crate) fn without_nulls(value: Value) -> Value {
         scalar @ (Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_)) => scalar,
     }
 }
-
-/// Replaces the card's `Started` time, which the CLI shows in the host's
-/// local time zone, with a marker once it has the `YYYY-MM-DD HH:MM` shape.
-pub(crate) fn with_started_masked(card: &str) -> String {
-    card.lines()
-        .map(|line| match line.strip_prefix("  Started    ") {
-            Some(time) => {
-                let shape: String = time
-                    .chars()
-                    .map(|c| if c.is_ascii_digit() { '9' } else { c })
-                    .collect();
-                assert_eq!(shape, "9999-99-99 99:99", "{line}");
-                "  Started    <local time>".to_owned()
-            }
-            None => line.to_owned(),
-        })
-        .map(|line| line + "\n")
-        .collect()
-}

@@ -16,7 +16,7 @@ Paths
   App     /app/bazarr
 Build
   Migration  abc123
-  Started    <local time>
+  Started    2021-05-03 00:00 +00:00
   Timezone   UTC
 ␄
 ␄
