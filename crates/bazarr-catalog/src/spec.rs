@@ -92,8 +92,8 @@ impl Policy {
         destructive: Some(true),
         ..Self::CLOSED_UPDATE
     };
-    /// Rewrites data in place, such as modding a subtitle file; repeating it
-    /// changes the data again.
+    /// Rewrites data, such as modding a subtitle file; repeating it changes the
+    /// data again.
     pub const DESTRUCTIVE_EDIT: Self = Self {
         idempotent: false,
         ..Self::DESTRUCTIVE_UPDATE

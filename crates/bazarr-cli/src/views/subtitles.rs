@@ -23,7 +23,7 @@ receipt_views!(
     subtitles::ExtractSubtitles,
     subtitles::ApplySubtitlesMod => |params: &ApplyModParams| {
         format!(
-            "apply mod {} to subtitles {} in place",
+            "apply mod {} to subtitles {}",
             params.mod_name.as_str(), params.path
         )
     },

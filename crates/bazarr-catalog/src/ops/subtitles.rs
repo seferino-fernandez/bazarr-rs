@@ -448,12 +448,12 @@ operation! {
         name: "bazarr_apply_subtitles_mod",
         title: "Apply mod to subtitles",
         about: "Apply a subtitle mod to an external subtitle",
-        long_about: "Apply a subtitle mod to an external subtitle.\n\nMods: `remove_HI`, `OCR_fixes`, `common`, `remove_tags`, `emoji`, `fix_uppercase`, `reverse_rtl`, `shift_offset`, `change_FPS`, `two_point_fit`, `color`.\n\nAsks for confirmation before sending; `--yes` skips it.",
+        long_about: "Apply a subtitle mod to an external subtitle.\n\nMods: `remove_HI`, `OCR_fixes`, `common`, `remove_tags`, `emoji`, `fix_uppercase`, `reverse_rtl`, `shift_offset`, `change_FPS`, `two_point_fit`, `color`.\n\nThis rewrites the subtitle file. `remove_HI` instead deletes it and saves the result as the normal subtitle for that language, replacing that file if it exists. Bazarr keeps no copy, so this cannot be undone.\n\nAsks for confirmation before sending; `--yes` skips it.",
         policy: DESTRUCTIVE_EDIT,
-        consequence: "Rewrites the subtitle file in place. Bazarr keeps no copy of the original, so this cannot be undone.",
+        consequence: "Rewrites the subtitle file. `remove_HI` instead deletes it and saves the result as the normal subtitle for that language, replacing that file if it exists. Bazarr keeps no copy, so this cannot be undone.",
         queued: false,
         cli: [["subtitles", "apply-mod"] => ApplyModArgs],
-        mcp: "Apply a subtitle mod (e.g. `remove_HI`, `OCR_fixes`, `common`) to an external subtitle. This REWRITES the subtitle file in place and cannot be undone. `path` comes from the item's `subtitles` list.",
+        mcp: "Apply a subtitle mod (e.g. `remove_HI`, `OCR_fixes`, `common`) to an external subtitle. This REWRITES the subtitle file and cannot be undone. `remove_HI` instead DELETES it and saves the result as the normal subtitle for that language, replacing that file if it exists. `path` comes from the item's `subtitles` list.",
     }
 }
 

@@ -210,6 +210,10 @@ impl Subtitles<'_> {
     /// modifications Bazarr has.
     /// `target` identifies the episode or movie owning the subtitle.
     ///
+    /// Bazarr rewrites the file at `options.path`. For `remove_HI` it deletes
+    /// that file instead and writes the result as the language's normal
+    /// subtitle, replacing that file if it exists. It keeps no copy.
+    ///
     /// # Errors
     ///
     /// Returns [`crate::Error::Http`] or [`crate::Error::Timeout`] on transport failure,

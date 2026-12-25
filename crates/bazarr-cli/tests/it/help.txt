@@ -4987,6 +4987,8 @@ Apply a subtitle mod to an external subtitle.
 
 Mods: `remove_HI`, `OCR_fixes`, `common`, `remove_tags`, `emoji`, `fix_uppercase`, `reverse_rtl`, `shift_offset`, `change_FPS`, `two_point_fit`, `color`.
 
+This rewrites the subtitle file. `remove_HI` instead deletes it and saves the result as the normal subtitle for that language, replacing that file if it exists. Bazarr keeps no copy, so this cannot be undone.
+
 Asks for confirmation before sending; `--yes` skips it.
 
 Usage: bazarr subtitles apply-mod [OPTIONS] --type <MEDIA_TYPE> --id <ID> --language <LANGUAGE> --path <PATH> <MOD_NAME>

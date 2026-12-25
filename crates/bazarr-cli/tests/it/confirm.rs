@@ -357,7 +357,7 @@ const SUBTITLES_APPLY_MOD: Case = Case {
         "--path",
         "/movies/Arrival.en.srt",
     ],
-    description: "apply mod remove_HI to subtitles /movies/Arrival.en.srt in place",
+    description: "apply mod remove_HI to subtitles /movies/Arrival.en.srt",
     core: |c| {
         Box::pin(async move {
             let _result = c
