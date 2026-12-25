@@ -248,14 +248,23 @@ fn execute(
             Ok(None)
         }
         Command::Operation(invocation) => {
-            let runtime = tokio::runtime::Builder::new_current_thread()
-                .enable_all()
-                .build()
-                .map_err(|error| CliError::Runtime(error.into()))?;
-            let outcome = runtime.block_on(dispatch(invocation, session, env, err, stdin))?;
+            let outcome = block_on(dispatch(invocation, session, env, err, stdin))?;
             Ok(Some((outcome, format)))
         }
     }
+}
+
+/// Runs `future` on a Tokio runtime of its own, and returns without waiting
+/// for blocking work the future gave up on. A DNS lookup is such work: it can
+/// hang long after the connect timeout ended the request.
+fn block_on<T>(future: impl Future<Output = Result<T, CliError>>) -> Result<T, CliError> {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .map_err(|error| CliError::Runtime(error.into()))?;
+    let result = runtime.block_on(future);
+    runtime.shutdown_background();
+    result
 }
 
 /// What an operation runs with besides its streams: the injected client, if
@@ -331,4 +340,29 @@ fn init_tracing(verbosity: Verbosity<LogLevels>, config: &Config, err: &mut impl
                 && std::env::var_os("NO_COLOR").is_none_or(|value| value.is_empty()),
         )
         .try_init();
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    use super::block_on;
+    use crate::error::CliError;
+
+    #[test]
+    fn a_failed_run_does_not_wait_for_a_stuck_blocking_task() {
+        let (release, released) = mpsc::channel::<()>();
+        let (finish, finished) = mpsc::channel();
+        let result: Result<(), CliError> = block_on(async move {
+            tokio::task::spawn_blocking(move || {
+                let _timed_out = released.recv_timeout(Duration::from_secs(5)).is_err();
+                finish.send(())
+            });
+            Err(CliError::Usage("the request timed out".to_owned()))
+        });
+        assert!(result.is_err());
+        assert_eq!(finished.try_recv(), Err(mpsc::TryRecvError::Empty));
+        drop(release);
+    }
 }
