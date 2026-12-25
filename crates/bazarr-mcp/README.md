@@ -58,6 +58,10 @@ The prompt names the operation, says what it does to your data and lists every
 argument of the call. It says the change cannot be undone only when Bazarr keeps
 nothing to restore from.
 
+Once a call is cancelled, nothing more is sent to Bazarr for it, even if its
+prompt is accepted afterwards. A request that was already sent cannot be taken
+back, so Bazarr may still carry it out.
+
 Before anyone is asked, a call with an unknown argument key, an argument that
 does not decode or arguments that do not fit together, such as an episode
 without its `series_id`, is refused with `invalid_arguments:`.

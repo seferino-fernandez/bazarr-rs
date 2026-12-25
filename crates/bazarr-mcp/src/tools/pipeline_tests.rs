@@ -593,6 +593,43 @@ async fn legacy_2025_06_18_decline_cancel_false_and_error_block_the_destructive_
     }
 }
 
+#[tokio::test]
+async fn a_cancelled_call_does_not_run_when_its_open_prompt_is_then_accepted() {
+    let upstream = InMemory::new();
+    upstream.respond(Method::DELETE, "/api/system/logs", Canned::no_content());
+    let mut connection = McpConnection::open(confirming(&upstream, ConfirmDestructive::Require));
+    init_legacy(&mut connection, "2025-06-18", json!({ "elicitation": {} })).await;
+
+    connection
+        .notify(json!({
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "tools/call",
+            "params": { "name": "bazarr_clear_system_logs" }
+        }))
+        .await;
+    let elicit_req = connection.next_message().await;
+    assert_eq!(elicit_req["method"], "elicitation/create", "{elicit_req}");
+    connection
+        .notify(json!({
+            "jsonrpc": "2.0",
+            "method": "notifications/cancelled",
+            "params": { "requestId": 2 }
+        }))
+        .await;
+    connection
+        .notify(json!({ "jsonrpc": "2.0", "id": elicit_req["id"], "result": accept() }))
+        .await;
+
+    // The server reads in order, so it has handled the acceptance once it
+    // answers this.
+    let ping = connection
+        .request(json!({ "jsonrpc": "2.0", "id": 3, "method": "ping" }))
+        .await;
+    assert!(ping["result"].is_object(), "{ping}");
+    assert_eq!(upstream.requests(), no_requests());
+}
+
 #[tokio::test(start_paused = true)]
 async fn legacy_2025_06_18_elicitation_timeout_declines_without_upstream_request() {
     let upstream = InMemory::new();

@@ -50,11 +50,18 @@ impl ServerHandler for AppTools {
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, McpError> {
         tracing::info!(tool = %request.name, "call_tool");
-        let response = if let Some(response) = self.admit(&request, &context).await? {
-            response
-        } else {
-            let tool_call_context = ToolCallContext::new(self, request, context);
-            self.router.call(tool_call_context).await?
+        let name = request.name.clone();
+        let cancelled = context.ct.clone();
+        let response = tokio::select! {
+            // In this order, so a cancellation wins over an acceptance of the
+            // open prompt that arrives with it.
+            biased;
+            () = cancelled.cancelled() => {
+                tracing::info!(tool = %name, "call cancelled");
+                // rmcp drops the response to a cancelled request.
+                return Err(McpError::internal_error("the call was cancelled", None));
+            }
+            response = self.answer(request, context) => response?,
         };
         Ok(if let CallToolResponse::Complete(result) = response {
             enforce_response_budget(
@@ -74,6 +81,24 @@ impl ServerHandler for AppTools {
             .ok()
             .and_then(|index| advertised.get(index))
             .cloned()
+    }
+}
+
+impl AppTools {
+    /// Checks `request` and, unless a check ends it, runs it.
+    ///
+    /// Dropping the future sends nothing more to Bazarr. A request already
+    /// sent can still take effect there.
+    async fn answer(
+        &self,
+        request: CallToolRequestParams,
+        context: RequestContext<RoleServer>,
+    ) -> Result<CallToolResponse, McpError> {
+        if let Some(response) = self.admit(&request, &context).await? {
+            return Ok(response);
+        }
+        let tool_call_context = ToolCallContext::new(self, request, context);
+        self.router.call(tool_call_context).await
     }
 }
 
