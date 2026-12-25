@@ -8,6 +8,7 @@
 
 mod common;
 
+mod checks;
 mod inventory;
 mod policy;
 mod receipts;

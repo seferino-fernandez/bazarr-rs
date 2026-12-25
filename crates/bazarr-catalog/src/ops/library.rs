@@ -117,6 +117,10 @@ impl Run for ScanDisk {
     type Params = LibraryActionParams;
     type Output = Receipt;
 
+    fn check(params: &LibraryActionParams) -> Result<()> {
+        params.target().map(drop)
+    }
+
     async fn call(client: &BazarrClient, params: LibraryActionParams) -> Result<Receipt> {
         library_action::<Self>(client, params, TargetedAction::ScanDisk).await
     }
@@ -138,6 +142,10 @@ impl Run for SearchMissing {
     type Params = LibraryActionParams;
     type Output = Receipt;
 
+    fn check(params: &LibraryActionParams) -> Result<()> {
+        params.target().map(drop)
+    }
+
     async fn call(client: &BazarrClient, params: LibraryActionParams) -> Result<Receipt> {
         library_action::<Self>(client, params, TargetedAction::SearchMissing).await
     }
@@ -158,6 +166,10 @@ operation! {
 impl Run for SyncMetadata {
     type Params = LibraryActionParams;
     type Output = Receipt;
+
+    fn check(params: &LibraryActionParams) -> Result<()> {
+        params.target().map(drop)
+    }
 
     async fn call(client: &BazarrClient, params: LibraryActionParams) -> Result<Receipt> {
         library_action::<Self>(client, params, TargetedAction::Sync).await
@@ -237,7 +249,7 @@ operation! {
 }
 
 /// A library sort column. Columns of both kinds are accepted here and
-/// checked against the `media_type` when the list runs.
+/// checked against the `media_type` before the list runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[cfg_attr(feature = "mcp", derive(schemars::JsonSchema))]
 #[serde(
@@ -309,7 +321,38 @@ pub struct ListLibraryParams {
     pub tags: Vec<String>,
 }
 
+/// The library query of one media type.
+enum KindQuery {
+    Series(LibraryQuery<SeriesSort>),
+    Movies(LibraryQuery<MovieSort>),
+}
+
 impl ListLibraryParams {
+    /// The query of `media_type`, refusing the other kind's ids and sort
+    /// columns, an empty id list and two profile filters.
+    fn into_query(mut self) -> Result<KindQuery> {
+        let media_type = self.media_type;
+        let sort_by = self.sort_by.take();
+        match media_type {
+            LibraryKind::Series => {
+                kind::refuses(media_type, "movie_ids", self.movie_ids.is_some())?;
+                let sort_by = sort_by
+                    .map(|column| column.to_sort(media_type))
+                    .transpose()?;
+                let ids = id_filter("series_ids", self.series_ids.take())?;
+                self.query(ids, sort_by).map(KindQuery::Series)
+            }
+            LibraryKind::Movie => {
+                kind::refuses(media_type, "series_ids", self.series_ids.is_some())?;
+                let sort_by = sort_by
+                    .map(|column| column.to_sort(media_type))
+                    .transpose()?;
+                let ids = id_filter("movie_ids", self.movie_ids.take())?;
+                self.query(ids, sort_by).map(KindQuery::Movies)
+            }
+        }
+    }
+
     /// The query of sort type `S`, given the ids and sort already checked
     /// against the media type.
     fn query<S: LibrarySort>(self, ids: Vec<S::Id>, sort_by: Option<S>) -> Result<LibraryQuery<S>> {
@@ -349,33 +392,19 @@ impl Run for ListLibrary {
     type Params = ListLibraryParams;
     type Output = LibraryPage;
 
-    async fn call(client: &BazarrClient, mut params: ListLibraryParams) -> Result<LibraryPage> {
-        let media_type = params.media_type;
-        let sort_by = params.sort_by.take();
-        match media_type {
-            LibraryKind::Series => {
-                kind::refuses(media_type, "movie_ids", params.movie_ids.is_some())?;
-                let sort_by = sort_by
-                    .map(|column| column.to_sort(media_type))
-                    .transpose()?;
-                let ids = id_filter("series_ids", params.series_ids.take())?;
-                let query = params.query::<SeriesSort>(ids, sort_by)?;
-                Ok(LibraryPage::Series {
-                    page: client.series().list(&query).await?,
-                })
-            }
-            LibraryKind::Movie => {
-                kind::refuses(media_type, "series_ids", params.series_ids.is_some())?;
-                let sort_by = sort_by
-                    .map(|column| column.to_sort(media_type))
-                    .transpose()?;
-                let ids = id_filter("movie_ids", params.movie_ids.take())?;
-                let query = params.query::<MovieSort>(ids, sort_by)?;
-                Ok(LibraryPage::Movie {
-                    page: client.movies().list(&query).await?,
-                })
-            }
-        }
+    fn check(params: &ListLibraryParams) -> Result<()> {
+        params.clone().into_query().map(drop)
+    }
+
+    async fn call(client: &BazarrClient, params: ListLibraryParams) -> Result<LibraryPage> {
+        Ok(match params.into_query()? {
+            KindQuery::Series(query) => LibraryPage::Series {
+                page: client.series().list(&query).await?,
+            },
+            KindQuery::Movies(query) => LibraryPage::Movie {
+                page: client.movies().list(&query).await?,
+            },
+        })
     }
 }
 
@@ -680,6 +709,11 @@ impl Run for SetProfile {
     type Params = SetProfileParams;
     type Output = Receipt;
 
+    fn check(params: &SetProfileParams) -> Result<()> {
+        let params = params.clone();
+        ProfileTargets::select(params.media_type, params.series_ids, params.movie_ids).map(drop)
+    }
+
     async fn call(client: &BazarrClient, params: SetProfileParams) -> Result<Receipt> {
         let targets =
             ProfileTargets::select(params.media_type, params.series_ids, params.movie_ids)?;
@@ -784,6 +818,11 @@ pub struct ClearProfileParams {
 impl Run for ClearProfile {
     type Params = ClearProfileParams;
     type Output = Receipt;
+
+    fn check(params: &ClearProfileParams) -> Result<()> {
+        let params = params.clone();
+        ProfileTargets::select(params.media_type, params.series_ids, params.movie_ids).map(drop)
+    }
 
     async fn call(client: &BazarrClient, params: ClearProfileParams) -> Result<Receipt> {
         let targets =
@@ -900,25 +939,37 @@ impl Run for ListWanted {
     type Params = ListWantedParams;
     type Output = WantedPage;
 
-    async fn call(client: &BazarrClient, params: ListWantedParams) -> Result<WantedPage> {
+    fn check(params: &ListWantedParams) -> Result<()> {
         let media_type = params.media_type;
-        let paging = params.paging;
         match media_type {
             MediaKind::Episode => {
                 kind::refuses(media_type, "movie_ids", params.movie_ids.is_some())?;
-                let ids = id_filter("episode_ids", params.episode_ids)?;
-                Ok(WantedPage::Episode {
-                    page: client.wanted().episodes(paging, &ids).await?,
-                })
+                id_filter("episode_ids", params.episode_ids.clone()).map(drop)
             }
             MediaKind::Movie => {
                 kind::refuses(media_type, "episode_ids", params.episode_ids.is_some())?;
-                let ids = id_filter("movie_ids", params.movie_ids)?;
-                Ok(WantedPage::Movie {
-                    page: client.wanted().movies(paging, &ids).await?,
-                })
+                id_filter("movie_ids", params.movie_ids.clone()).map(drop)
             }
         }
+    }
+
+    async fn call(client: &BazarrClient, params: ListWantedParams) -> Result<WantedPage> {
+        Self::check(&params)?;
+        let paging = params.paging;
+        Ok(match params.media_type {
+            MediaKind::Episode => WantedPage::Episode {
+                page: client
+                    .wanted()
+                    .episodes(paging, &params.episode_ids.unwrap_or_default())
+                    .await?,
+            },
+            MediaKind::Movie => WantedPage::Movie {
+                page: client
+                    .wanted()
+                    .movies(paging, &params.movie_ids.unwrap_or_default())
+                    .await?,
+            },
+        })
     }
 }
 

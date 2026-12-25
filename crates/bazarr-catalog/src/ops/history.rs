@@ -62,24 +62,28 @@ impl Run for ListHistory {
     type Params = ListHistoryParams;
     type Output = HistoryPage;
 
-    async fn call(client: &BazarrClient, params: ListHistoryParams) -> Result<HistoryPage> {
+    fn check(params: &ListHistoryParams) -> Result<()> {
         let media_type = params.media_type;
-        let paging = params.paging;
-        let history = client.history();
         match media_type {
-            MediaKind::Episode => {
-                kind::refuses(media_type, "movie_id", params.movie_id.is_some())?;
-                Ok(HistoryPage::Episode {
-                    page: history.episodes(paging, params.episode_id).await?,
-                })
-            }
+            MediaKind::Episode => kind::refuses(media_type, "movie_id", params.movie_id.is_some()),
             MediaKind::Movie => {
-                kind::refuses(media_type, "episode_id", params.episode_id.is_some())?;
-                Ok(HistoryPage::Movie {
-                    page: history.movies(paging, params.movie_id).await?,
-                })
+                kind::refuses(media_type, "episode_id", params.episode_id.is_some())
             }
         }
+    }
+
+    async fn call(client: &BazarrClient, params: ListHistoryParams) -> Result<HistoryPage> {
+        Self::check(&params)?;
+        let paging = params.paging;
+        let history = client.history();
+        Ok(match params.media_type {
+            MediaKind::Episode => HistoryPage::Episode {
+                page: history.episodes(paging, params.episode_id).await?,
+            },
+            MediaKind::Movie => HistoryPage::Movie {
+                page: history.movies(paging, params.movie_id).await?,
+            },
+        })
     }
 }
 

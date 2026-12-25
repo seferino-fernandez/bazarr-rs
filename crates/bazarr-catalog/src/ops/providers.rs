@@ -137,6 +137,11 @@ impl Run for GrabSubtitles {
     type Params = GrabSubtitleParams;
     type Output = Receipt;
 
+    fn check(params: &GrabSubtitleParams) -> Result<()> {
+        MediaTarget::from_parts(params.media_type, params.id, params.series_id)?;
+        Ok(())
+    }
+
     async fn call(client: &BazarrClient, params: GrabSubtitleParams) -> Result<Receipt> {
         let target = MediaTarget::from_parts(params.media_type, params.id, params.series_id)?;
         client

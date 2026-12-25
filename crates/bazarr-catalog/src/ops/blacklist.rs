@@ -118,6 +118,11 @@ impl Run for AddBlacklist {
     type Params = AddBlacklistParams;
     type Output = Receipt;
 
+    fn check(params: &AddBlacklistParams) -> Result<()> {
+        MediaTarget::from_parts(params.media_type, params.id, params.series_id)?;
+        Ok(())
+    }
+
     async fn call(client: &BazarrClient, params: AddBlacklistParams) -> Result<Receipt> {
         let target = MediaTarget::from_parts(params.media_type, params.id, params.series_id)?;
         client
@@ -223,6 +228,12 @@ pub struct DeleteBlacklistParams {
 impl Run for DeleteBlacklist {
     type Params = DeleteBlacklistParams;
     type Output = Receipt;
+
+    fn check(params: &DeleteBlacklistParams) -> Result<()> {
+        let params = params.clone();
+        BlacklistSelector::from_parts(params.all, params.provider, params.subs_id)?;
+        Ok(())
+    }
 
     async fn call(client: &BazarrClient, params: DeleteBlacklistParams) -> Result<Receipt> {
         let selector = BlacklistSelector::from_parts(params.all, params.provider, params.subs_id)?;

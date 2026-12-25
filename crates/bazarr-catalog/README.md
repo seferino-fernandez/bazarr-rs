@@ -16,8 +16,9 @@ zero-sized type implementing `Operation`, whose `Spec` carries:
 - its MCP face (`mcp` feature): the tool description.
 
 Each operation also implements `Run`: its `Params` (`NoArgs` when it takes
-none), its `Output` and an async `call` that runs it against a
-`BazarrClient`. A list returns a `Vec`, or a core `Page` when Bazarr pages
+none), its `Output`, a `check` that refuses `Params` that do not fit together
+before anyone is asked to confirm them, and an async `call` that runs it
+against a `BazarrClient`. A list returns a `Vec`, or a core `Page` when Bazarr pages
 it, and a write returns a `Receipt`.
 
 `visit` walks every operation in one list, so tests and adapters can check

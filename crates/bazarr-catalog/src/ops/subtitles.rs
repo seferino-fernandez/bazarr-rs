@@ -98,16 +98,30 @@ fn sync_ratio(option: &'static str, value: Option<f64>) -> Result<Option<SyncRat
         })
 }
 
+impl SyncSubtitleParams {
+    /// The minimum score and the maximum framerate deviation of the sync
+    /// quality check.
+    fn quality_ratios(&self) -> Result<(Option<SyncRatio>, Option<SyncRatio>)> {
+        Ok((
+            sync_ratio("quality_min_score", self.quality_min_score)?,
+            sync_ratio(
+                "quality_max_framerate_deviation",
+                self.quality_max_framerate_deviation,
+            )?,
+        ))
+    }
+}
+
 impl Run for SyncSubtitles {
     type Params = SyncSubtitleParams;
     type Output = Receipt;
 
+    fn check(params: &SyncSubtitleParams) -> Result<()> {
+        params.quality_ratios().map(drop)
+    }
+
     async fn call(client: &BazarrClient, params: SyncSubtitleParams) -> Result<Receipt> {
-        let quality_min_score = sync_ratio("quality_min_score", params.quality_min_score)?;
-        let quality_max_framerate_deviation = sync_ratio(
-            "quality_max_framerate_deviation",
-            params.quality_max_framerate_deviation,
-        )?;
+        let (quality_min_score, quality_max_framerate_deviation) = params.quality_ratios()?;
         let options = SubtitleSyncOptions {
             flags: SubtitleFlags {
                 forced: params.forced,
@@ -282,6 +296,11 @@ pub struct TranslateSubtitleParams {
 impl Run for TranslateSubtitles {
     type Params = TranslateSubtitleParams;
     type Output = Receipt;
+
+    fn check(params: &TranslateSubtitleParams) -> Result<()> {
+        TranslateSource::from_parts(params.path.clone(), params.subtitles_id)?;
+        Ok(())
+    }
 
     async fn call(client: &BazarrClient, params: TranslateSubtitleParams) -> Result<Receipt> {
         let source = TranslateSource::from_parts(params.path, params.subtitles_id)?;
@@ -532,21 +551,30 @@ pub struct TracksParams {
     pub radarr_movie_id: Option<MovieId>,
 }
 
+impl TracksParams {
+    /// The episode or movie that owns the media file, if one is named.
+    fn media(&self) -> Result<Option<MediaRef>> {
+        match (self.sonarr_episode_id, self.radarr_movie_id) {
+            (Some(_), Some(_)) => Err(Failure::input(
+                "give at most one of sonarr_episode_id and radarr_movie_id",
+            )),
+            (Some(episode), None) => Ok(Some(MediaRef::Episode(episode))),
+            (None, Some(movie)) => Ok(Some(MediaRef::Movie(movie))),
+            (None, None) => Ok(None),
+        }
+    }
+}
+
 impl Run for ListMediaTracks {
     type Params = TracksParams;
     type Output = SubtitleTracks;
 
+    fn check(params: &TracksParams) -> Result<()> {
+        params.media().map(drop)
+    }
+
     async fn call(client: &BazarrClient, params: TracksParams) -> Result<SubtitleTracks> {
-        let media = match (params.sonarr_episode_id, params.radarr_movie_id) {
-            (Some(_), Some(_)) => {
-                return Err(Failure::input(
-                    "give at most one of sonarr_episode_id and radarr_movie_id",
-                ));
-            }
-            (Some(episode), None) => Some(MediaRef::Episode(episode)),
-            (None, Some(movie)) => Some(MediaRef::Movie(movie)),
-            (None, None) => None,
-        };
+        let media = params.media()?;
         Ok(client
             .subtitles()
             .tracks(&params.subtitles_path, media)
@@ -683,19 +711,27 @@ fn cue_window_length(length: Option<u32>) -> Result<usize> {
     }
 }
 
+impl SubtitleCuesParams {
+    /// The first cue to return, and how many.
+    fn window(&self) -> Result<(usize, usize)> {
+        if self.whole_file {
+            return Ok((0, usize::MAX));
+        }
+        let start = self.start.map_or(0, |start| start as usize);
+        Ok((start, cue_window_length(self.length)?))
+    }
+}
+
 impl Run for ListSubtitlesCues {
     type Params = SubtitleCuesParams;
     type Output = SubtitleCuesPage;
 
+    fn check(params: &SubtitleCuesParams) -> Result<()> {
+        params.window().map(drop)
+    }
+
     async fn call(client: &BazarrClient, params: SubtitleCuesParams) -> Result<SubtitleCuesPage> {
-        let (start, length) = if params.whole_file {
-            (0, usize::MAX)
-        } else {
-            (
-                params.start.map_or(0, |start| start as usize),
-                cue_window_length(params.length)?,
-            )
-        };
+        let (start, length) = params.window()?;
         // Bazarr has no server-side paging for this endpoint, so the whole file
         // is fetched and windowed here to stay under the response budget. Only
         // the window's cues are decoded.
@@ -767,6 +803,11 @@ pub struct DownloadSubtitleParams {
 impl Run for DownloadSubtitles {
     type Params = DownloadSubtitleParams;
     type Output = Receipt;
+
+    fn check(params: &DownloadSubtitleParams) -> Result<()> {
+        MediaTarget::from_parts(params.media_type, params.id, params.series_id)?;
+        Ok(())
+    }
 
     async fn call(client: &BazarrClient, params: DownloadSubtitleParams) -> Result<Receipt> {
         let target = MediaTarget::from_parts(params.media_type, params.id, params.series_id)?;
@@ -866,6 +907,11 @@ pub struct DeleteSubtitleParams {
 impl Run for DeleteSubtitles {
     type Params = DeleteSubtitleParams;
     type Output = Receipt;
+
+    fn check(params: &DeleteSubtitleParams) -> Result<()> {
+        MediaTarget::from_parts(params.media_type, params.id, params.series_id)?;
+        Ok(())
+    }
 
     async fn call(client: &BazarrClient, params: DeleteSubtitleParams) -> Result<Receipt> {
         let target = MediaTarget::from_parts(params.media_type, params.id, params.series_id)?;
@@ -969,6 +1015,11 @@ pub struct UploadSubtitleParams {
 impl Run for UploadSubtitles {
     type Params = UploadSubtitleParams;
     type Output = Receipt;
+
+    fn check(params: &UploadSubtitleParams) -> Result<()> {
+        MediaTarget::from_parts(params.media_type, params.id, params.series_id)?;
+        Ok(())
+    }
 
     async fn call(client: &BazarrClient, params: UploadSubtitleParams) -> Result<Receipt> {
         let target = MediaTarget::from_parts(params.media_type, params.id, params.series_id)?;

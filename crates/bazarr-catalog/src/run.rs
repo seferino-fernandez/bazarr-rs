@@ -17,6 +17,21 @@ pub trait Run: Operation {
     /// What a successful call returns.
     type Output: Serialize + Send;
 
+    /// Refuses parameters that are each valid but do not fit together, such as
+    /// an episode without its series id, so an adapter can refuse the call
+    /// before it asks anyone to confirm it.
+    ///
+    /// Sends no request. [`call`](Run::call) refuses the same parameters.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failure::Input`], or the client's own refusal as
+    /// [`Failure::Bazarr`].
+    fn check(params: &Self::Params) -> Result<()> {
+        let _ = params;
+        Ok(())
+    }
+
     /// Runs the operation with `params`.
     ///
     /// # Errors
