@@ -384,6 +384,41 @@ fn a_not_found_error_adds_a_hint_line() {
 }
 
 #[test]
+fn a_gateway_error_on_a_write_warns_before_a_retry_and_on_a_read_does_not() {
+    let hint = "bazarr: hint: the request may have reached Bazarr; check before retrying\n";
+    for (status, method, route, args, hinted) in [
+        (
+            502,
+            Method::POST,
+            "/api/series",
+            &["series", "set-profile", "1", "--profile-id", "3"][..],
+            true,
+        ),
+        (
+            504,
+            Method::PATCH,
+            "/api/movies",
+            &["movies", "scan-disk", "3"],
+            true,
+        ),
+        (502, Method::GET, "/api/system/status", &["status"], false),
+        (504, Method::GET, "/api/system/status", &["status"], false),
+    ] {
+        let response = Canned::status(status.try_into().unwrap(), "");
+        let bazarr = MemoryBazarr::with_response(method, route, response);
+        let ran = run(&bazarr, "table", args);
+        ran.assert_code(RUNTIME);
+        let stderr = ran.stderr();
+        assert!(
+            stderr.contains(&format!("HTTP {status}")),
+            "{args:?}: {stderr}"
+        );
+        assert_eq!(stderr.ends_with(hint), hinted, "{args:?}: {stderr}");
+        assert_eq!(stderr.lines().count(), 1 + usize::from(hinted), "{stderr}");
+    }
+}
+
+#[test]
 fn an_authentication_error_hints_at_the_api_key() {
     let bazarr = MemoryBazarr::with_response(
         Method::GET,
