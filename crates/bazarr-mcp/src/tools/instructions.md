@@ -9,8 +9,9 @@ what it needs and returns.
 - A tool that serves both kinds of item takes a `media_type`: `series` or
   `movie` for library tools, `episode` or `movie` for per-item tools. The ids
   and filters of the other kind are refused.
-- Lists take `page`/`page_size` (max 100) and report `total_records`; pass
-  `verbose: true` for full records.
+- Lists take `page`/`page_size` (max 100) and report `total_records`. A list
+  whose arguments include `verbose` returns short records; pass `verbose: true`
+  for full ones. The other tools refuse `verbose`.
 - Bazarr accepts some writes and does them later. Their receipt says
   `queued: true`: the work is not done yet, so check the jobs list for it.
 - Destructive tools (deletes, clears, in-place rewrites, system tasks) may ask
