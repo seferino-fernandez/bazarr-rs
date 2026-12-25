@@ -240,7 +240,12 @@ operation! {
 /// checked against the `media_type` when the list runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[cfg_attr(feature = "mcp", derive(schemars::JsonSchema))]
-#[serde(untagged)]
+#[serde(
+    untagged,
+    expecting = "expected a series column (title, year, episodeFileCount, episodeMissingCount, \
+                 profileId, createdAtTimestamp) or a movie column (title, year, profileId, \
+                 audio_language, createdAtTimestamp)"
+)]
 pub enum LibrarySortColumn {
     /// A series column.
     Series(SeriesSort),

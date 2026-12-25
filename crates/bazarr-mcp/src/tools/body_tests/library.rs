@@ -67,6 +67,10 @@ pub(super) const COVERAGE: Coverage = &[
     ),
     (
         "bazarr_list_library",
+        list_library_sorted_by_an_unknown_column_names_the_columns_before_any_request,
+    ),
+    (
+        "bazarr_list_library",
         list_library_of_movies_takes_a_column_both_kinds_share,
     ),
     (
@@ -755,6 +759,26 @@ async fn list_library_of_movies_sorted_by_a_series_column_is_refused_before_any_
     assert_eq!(
         result.error_text(),
         "invalid sort_by: media_type movie cannot sort by episodeFileCount"
+    );
+    harness.expect_no_requests();
+}
+
+#[tokio::test]
+async fn list_library_sorted_by_an_unknown_column_names_the_columns_before_any_request() {
+    let harness = ToolHarness::start();
+
+    let result = harness
+        .call(
+            "bazarr_list_library",
+            json!({"media_type": "movie", "sort_by": "rating"}),
+        )
+        .await;
+
+    assert_eq!(
+        result.error_text(),
+        "invalid_arguments: sort_by: expected a series column (title, year, episodeFileCount, \
+         episodeMissingCount, profileId, createdAtTimestamp) or a movie column (title, year, \
+         profileId, audio_language, createdAtTimestamp)"
     );
     harness.expect_no_requests();
 }
