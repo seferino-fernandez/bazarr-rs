@@ -307,7 +307,7 @@ fn short_output_flag_selects_json() {
     let mut err = Vec::new();
     let code = run_with_client(
         ["bazarr", "-q", "-o", "json", "status"],
-        &MapEnv::new(),
+        &MapEnv::new().with("BAZARR_CONFIG", empty_config()),
         bazarr.client(),
         Stdio {
             out: &mut out,

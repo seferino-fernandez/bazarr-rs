@@ -56,12 +56,13 @@ where
     run_with_env(argv, &bazarr_core::env::SystemEnv, stdio)
 }
 
-/// Runs the CLI with an isolated [`Env`](bazarr_core::env::Env) source for
+/// Runs the CLI with an injected [`Env`](bazarr_core::env::Env) source for
 /// configuration variables.
 ///
-/// This isolates configuration loading from the process environment. `RUST_LOG`
-/// and HTTP proxy variables are still read from the process. Like [`run`], this
-/// builds its own runtime and uses the process-wide tracing subscriber.
+/// The `BAZARR_*` variables come from `env` alone. The user's own configuration
+/// file is still read unless `--config` or `BAZARR_CONFIG` names another, and
+/// `RUST_LOG` and HTTP proxy variables still come from the process. Like [`run`],
+/// this builds its own runtime and uses the process-wide tracing subscriber.
 ///
 /// # Examples
 ///
@@ -101,7 +102,7 @@ where
 }
 
 /// Runs the CLI with an injected [`BazarrClient`](bazarr_core::BazarrClient)
-/// and isolated [`Env`](bazarr_core::env::Env).
+/// and [`Env`](bazarr_core::env::Env).
 ///
 /// Configuration still loads for the log level. The `--base-url` and `--api-key`
 /// overrides are ignored because dispatch uses `client` instead of building one.
