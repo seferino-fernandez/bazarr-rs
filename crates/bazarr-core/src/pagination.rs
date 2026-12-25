@@ -1,8 +1,8 @@
 //! Pagination envelope returned by Bazarr list endpoints.
 //!
-//! [`Page`] separates the records in one response from
-//! the endpoint's total matching-row count, when that count is meaningful.
-//! Missing `data` and `total` fields deserialize to empty and zero values.
+//! [`Page`] separates the records in one response from the number of rows that
+//! match the request. Missing `data` and `total` fields deserialize to empty
+//! and zero values.
 
 use std::num::NonZeroU32;
 

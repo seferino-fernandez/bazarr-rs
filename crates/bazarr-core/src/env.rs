@@ -2,10 +2,11 @@
 //!
 //! [`SystemEnv`] reads the process environment, while [`MapEnv`] provides a
 //! deterministic in-memory source. [`env_non_empty`], [`env_non_empty_path`],
-//! [`env_non_empty_u64`], and [`env_non_empty_bool`] apply the parsing rules
-//! used by [`Config`](crate::Config): an unset or empty value leaves the lower
+//! [`env_non_empty_u64`], and [`env_non_empty_bool`] treat a variable as
+//! [`Config`](crate::Config) does: an unset or empty value leaves the lower
 //! layer in charge, while a set but malformed value is a
-//! [`ConfigError::InvalidEnv`].
+//! [`ConfigError::InvalidEnv`]. The timeouts of `Config` also refuse zero,
+//! which [`env_non_empty_u64`] accepts.
 
 use crate::error::ConfigError;
 use std::collections::HashMap;
