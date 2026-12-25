@@ -6,7 +6,7 @@ use std::path::Path;
 use bazarr_core::BazarrClient;
 use bazarr_core::models::{
     EpisodeId, GuessitInfo, MediaKind, MediaRef, MediaTarget, MovieId, SubtitleDeleteOptions,
-    SubtitleFlags, SubtitleModOptions, SubtitleSyncOptions, SubtitleTracks,
+    SubtitleFlags, SubtitleMod, SubtitleModOptions, SubtitleSyncOptions, SubtitleTracks,
     SubtitleTranslateOptions, SubtitleUpload, SyncRatio, TranslateSource,
 };
 use serde::Deserialize;
@@ -431,7 +431,7 @@ operation! {
         name: "bazarr_apply_subtitles_mod",
         title: "Apply mod to subtitles",
         about: "Apply a subtitle mod to an external subtitle",
-        long_about: "Apply a subtitle mod to an external subtitle.\n\nCommon mods: `remove_HI`, `remove_tags`, `OCR_fixes`, `common`, `fix_uppercase`.\n\nAsks for confirmation before sending; `--yes` skips it.",
+        long_about: "Apply a subtitle mod to an external subtitle.\n\nMods: `remove_HI`, `OCR_fixes`, `common`, `remove_tags`, `emoji`, `fix_uppercase`, `reverse_rtl`, `shift_offset`, `change_FPS`, `two_point_fit`, `color`.\n\nAsks for confirmation before sending; `--yes` skips it.",
         policy: DESTRUCTIVE_EDIT,
         queued: false,
         cli: [["subtitles", "apply-mod"] => ApplyModArgs],
@@ -448,8 +448,9 @@ pub struct ApplyModParams {
     pub media_type: MediaKind,
     /// Sonarr episode id or Radarr movie id.
     pub id: i32,
-    /// Mod name to apply (e.g. `remove_HI`, `OCR_fixes`, `common`).
-    pub mod_name: String,
+    /// Mod to apply. A mod's parameters go in parentheses, such as
+    /// `shift_offset(ms=500)`.
+    pub mod_name: SubtitleMod,
     /// ISO 639-1 language code of the subtitle (e.g. `en`).
     pub language: String,
     /// Path of the external subtitle file to modify.
@@ -476,8 +477,9 @@ impl Run for ApplySubtitlesMod {
 #[cfg(feature = "cli")]
 #[derive(Debug, clap::Args)]
 pub struct ApplyModArgs {
-    /// Mod name to apply (becomes the upstream `action`).
-    mod_name: String,
+    /// Mod to apply. A mod's parameters go in parentheses, such as
+    /// `shift_offset(ms=500)`.
+    mod_name: SubtitleMod,
     /// Media type the subtitle belongs to.
     #[arg(long = "type", value_enum)]
     media_type: MediaKind,

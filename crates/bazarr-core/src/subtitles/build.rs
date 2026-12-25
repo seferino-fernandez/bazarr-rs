@@ -123,7 +123,7 @@ pub(crate) fn subtitles_extract(target: MediaRef, subtitles_id: i64, language: &
 
 pub(crate) fn subtitles_mod(target: MediaRef, options: &SubtitleModOptions) -> Call<()> {
     let mut q = Query::new();
-    q.str("action", &options.mod_name)
+    q.str("action", options.mod_name.as_str())
         .str("language", &options.language)
         .str("path", &options.path);
     target.write_ids(&mut q);

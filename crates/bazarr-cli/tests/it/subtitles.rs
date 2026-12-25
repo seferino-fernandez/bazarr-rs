@@ -409,7 +409,7 @@ async fn subtitles_apply_mod_type_episode_sends_mod_as_action() {
             .apply_mod(
                 MediaRef::Episode(EpisodeId::new(10).unwrap()),
                 &SubtitleModOptions {
-                    mod_name: "remove_HI".to_owned(),
+                    mod_name: "remove_HI".parse().unwrap(),
                     language: "en".to_owned(),
                     path: "/tv/ep.en.srt".to_owned(),
                 },
@@ -439,13 +439,45 @@ async fn subtitles_apply_mod_type_episode_sends_mod_as_action() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn subtitles_apply_mod_refuses_other_subtitle_actions_without_a_request() {
+    for action in ["translate", "sync", "extract"] {
+        let bazarr = MemoryBazarr::new();
+        let run = bazarr
+            .run(
+                "table",
+                &[
+                    "subtitles",
+                    "apply-mod",
+                    "--yes",
+                    action,
+                    "--type",
+                    "movie",
+                    "--id",
+                    "3",
+                    "--language",
+                    "en",
+                    "--path",
+                    "/movies/Arrival.en.srt",
+                ],
+            )
+            .await;
+        let expected = format!(
+            "error: invalid value '{action}' for '<MOD_NAME>': invalid mod_name: \
+             unknown mod `{action}` (expected one of: remove_HI, "
+        );
+        assert!(run.usage_error().starts_with(&expected), "{}", run.stderr);
+        bazarr.assert_no_request();
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn subtitles_apply_mod_type_movie_sends_movie() {
     let expected = request_of(async |c| {
         c.subtitles()
             .apply_mod(
                 MediaRef::Movie(MovieId::new(3).unwrap()),
                 &SubtitleModOptions {
-                    mod_name: "OCR_fixes".to_owned(),
+                    mod_name: "OCR_fixes".parse().unwrap(),
                     language: "en".to_owned(),
                     path: "/movies/Arrival.en.srt".to_owned(),
                 },

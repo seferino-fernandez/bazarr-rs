@@ -4983,7 +4983,7 @@ Global options:
 ==== bazarr subtitles apply-mod
 Apply a subtitle mod to an external subtitle.
 
-Common mods: `remove_HI`, `remove_tags`, `OCR_fixes`, `common`, `fix_uppercase`.
+Mods: `remove_HI`, `OCR_fixes`, `common`, `remove_tags`, `emoji`, `fix_uppercase`, `reverse_rtl`, `shift_offset`, `change_FPS`, `two_point_fit`, `color`.
 
 Asks for confirmation before sending; `--yes` skips it.
 
@@ -4991,7 +4991,7 @@ Usage: bazarr subtitles apply-mod [OPTIONS] --type <MEDIA_TYPE> --id <ID> --lang
 
 Arguments:
   <MOD_NAME>
-          Mod name to apply (becomes the upstream `action`)
+          Mod to apply. A mod's parameters go in parentheses, such as `shift_offset(ms=500)`
 
 Options:
       --type <MEDIA_TYPE>

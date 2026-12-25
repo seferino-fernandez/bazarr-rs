@@ -32,8 +32,8 @@ pub use crate::shared::{
 pub use crate::subtitles::{
     AudioTrack, EmbeddedSubtitleTrack, ExternalSubtitleTrack, GuessitInfo,
     MAX_SUBTITLE_UPLOAD_BYTES, SUBTITLE_EXTENSIONS, SubtitleCue, SubtitleCueWindow,
-    SubtitleDeleteOptions, SubtitleModOptions, SubtitleSyncOptions, SubtitleTime, SubtitleTracks,
-    SubtitleTranslateOptions, SubtitleUpload, SyncRatio, TranslateSource,
+    SubtitleDeleteOptions, SubtitleMod, SubtitleModOptions, SubtitleSyncOptions, SubtitleTime,
+    SubtitleTracks, SubtitleTranslateOptions, SubtitleUpload, SyncRatio, TranslateSource,
 };
 pub use crate::system::{
     Announcement, Backup, Badges, DirectoryEntry, FileBrowserSource, JobAction, JobQueue,

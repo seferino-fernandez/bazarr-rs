@@ -2,6 +2,7 @@ use crate::Error;
 use crate::models::SubtitleFlags;
 use serde::Deserialize;
 use serde::Serialize;
+use std::str::FromStr;
 
 /// Selects the source subtitle for the `translate` action.
 ///
@@ -184,14 +185,112 @@ pub struct SubtitleDeleteOptions {
     pub path: String,
 }
 
+/// Names a subtitle modification, followed by its parameters when it takes
+/// any, as in `remove_HI` or `shift_offset(ms=500)`.
+///
+/// Bazarr takes modifications in the same request as the `sync`,
+/// `translate` and `extract` actions, so any other name would run something
+/// else or rewrite the file unmodified. The case-sensitive name is checked;
+/// the parameters are sent as given.
+///
+/// # Examples
+///
+/// ```
+/// use bazarr_core::Error;
+/// use bazarr_core::models::SubtitleMod;
+///
+/// let shift: SubtitleMod = "shift_offset(ms=500)".parse()?;
+/// assert_eq!(shift.as_str(), "shift_offset(ms=500)");
+/// assert!(matches!(
+///     "translate".parse::<SubtitleMod>(),
+///     Err(Error::InvalidInput { field: "mod_name", .. }),
+/// ));
+/// # Ok::<(), Error>(())
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SubtitleMod(String);
+
+impl SubtitleMod {
+    /// The modifications Bazarr has.
+    const NAMES: [&str; 11] = [
+        "remove_HI",
+        "OCR_fixes",
+        "common",
+        "remove_tags",
+        "emoji",
+        "fix_uppercase",
+        "reverse_rtl",
+        "shift_offset",
+        "change_FPS",
+        "two_point_fit",
+        "color",
+    ];
+
+    /// Returns the modification as Bazarr takes it, parameters included.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl FromStr for SubtitleMod {
+    type Err = Error;
+
+    /// Parses a modification, checking the name before any `(`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::InvalidInput`] when Bazarr has no modification of
+    /// that name.
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        let name = value.split('(').next().unwrap_or_default();
+        if Self::NAMES.contains(&name) {
+            Ok(Self(value.to_owned()))
+        } else {
+            Err(Error::invalid_input(
+                "mod_name",
+                format!(
+                    "unknown mod `{name}` (expected one of: {})",
+                    Self::NAMES.join(", ")
+                ),
+            ))
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for SubtitleMod {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        String::deserialize(deserializer)?
+            .parse()
+            .map_err(serde::de::Error::custom)
+    }
+}
+
+// Inline, so a tool schema shows the accepted names at the field.
+#[cfg(feature = "schema")]
+impl schemars::JsonSchema for SubtitleMod {
+    fn inline_schema() -> bool {
+        true
+    }
+
+    fn schema_name() -> std::borrow::Cow<'static, str> {
+        std::borrow::Cow::Borrowed("SubtitleMod")
+    }
+
+    fn json_schema(_generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
+        let pattern = format!(r"^({})(\(|$)", Self::NAMES.join("|"));
+        schemars::json_schema!({ "type": "string", "pattern": pattern })
+    }
+}
+
 /// Configures the subtitle `mod` action: which modification to apply, and to
 /// which external subtitle.
 ///
 /// Every field is always sent.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SubtitleModOptions {
-    /// Names the modification, such as `remove_HI`, `OCR_fixes`, or `common`.
-    pub mod_name: String,
+    /// Names the modification.
+    pub mod_name: SubtitleMod,
     /// Gives the subtitle's language code.
     pub language: String,
     /// Locates the subtitle file.

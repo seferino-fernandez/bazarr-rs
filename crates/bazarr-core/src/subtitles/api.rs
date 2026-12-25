@@ -206,7 +206,8 @@ impl Subtitles<'_> {
     /// Applies a named modification to an external subtitle.
     ///
     /// Sends `PATCH /api/subtitles` with `options.mod_name` as the action.
-    /// Supported names include `remove_HI`, `OCR_fixes`, and `common`.
+    /// Its type, [`SubtitleMod`](crate::models::SubtitleMod), accepts only the
+    /// modifications Bazarr has.
     /// `target` identifies the episode or movie owning the subtitle.
     ///
     /// # Errors
@@ -214,8 +215,7 @@ impl Subtitles<'_> {
     /// Returns [`crate::Error::Http`] or [`crate::Error::Timeout`] on transport failure,
     /// [`crate::Error::Redirected`] on a 3xx response, [`crate::Error::Authentication`] or
     /// [`crate::Error::Forbidden`] on auth failure, [`crate::Error::RateLimited`] on HTTP 429,
-    /// and [`crate::Error::Api`] when Bazarr rejects `options.mod_name` or returns another
-    /// non-success response. When [`crate::Error::outcome_unknown`] is `true`, Bazarr may already
+    /// and [`crate::Error::Api`] for any other non-success response. When [`crate::Error::outcome_unknown`] is `true`, Bazarr may already
     /// have rewritten the subtitle on disk; inspect it before retrying.
     ///
     /// # Cancel safety

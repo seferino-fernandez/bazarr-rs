@@ -379,7 +379,7 @@ const SUBTITLES_APPLY_MOD: Case = Case {
                 .apply_mod(
                     MediaRef::Movie(const { MovieId::new(3).unwrap() }),
                     &SubtitleModOptions {
-                        mod_name: "remove_HI".to_owned(),
+                        mod_name: "remove_HI".parse().unwrap(),
                         language: "en".to_owned(),
                         path: "/movies/Arrival.en.srt".to_owned(),
                     },

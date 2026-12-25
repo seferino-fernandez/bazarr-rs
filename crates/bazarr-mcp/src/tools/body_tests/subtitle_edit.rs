@@ -52,6 +52,10 @@ pub(super) const COVERAGE: Coverage = &[
         "bazarr_apply_subtitles_mod",
         apply_subtitles_mod_for_a_movie,
     ),
+    (
+        "bazarr_apply_subtitles_mod",
+        apply_subtitles_mod_refuses_other_subtitle_actions_before_any_request,
+    ),
     ("bazarr_extract_subtitles", extract_subtitles_for_an_episode),
     ("bazarr_extract_subtitles", extract_subtitles_for_a_movie),
 ];
@@ -253,7 +257,7 @@ async fn apply_subtitles_mod_for_an_episode() {
                 .apply_mod(
                     MediaRef::Episode(EpisodeId::new(10).unwrap()),
                     &SubtitleModOptions {
-                        mod_name: "remove_HI".to_owned(),
+                        mod_name: "remove_HI".parse().unwrap(),
                         language: "en".to_owned(),
                         path: "/tv/ep.en.srt".to_owned(),
                     },
@@ -289,7 +293,7 @@ async fn apply_subtitles_mod_for_a_movie() {
                 .apply_mod(
                     MediaRef::Movie(MovieId::new(7).unwrap()),
                     &SubtitleModOptions {
-                        mod_name: "OCR_fixes".to_owned(),
+                        mod_name: "OCR_fixes".parse().unwrap(),
                         language: "es".to_owned(),
                         path: "/movies/arrival.es.srt".to_owned(),
                     },
@@ -301,6 +305,35 @@ async fn apply_subtitles_mod_for_a_movie() {
     result.assert_receipt(
         &json!({"operation": "apply_subtitles_mod", "movieIds": [7], "count": 1, "queued": false}),
     );
+}
+
+#[tokio::test]
+async fn apply_subtitles_mod_refuses_other_subtitle_actions_before_any_request() {
+    let harness = ToolHarness::start();
+
+    for action in ["translate", "sync", "extract"] {
+        let result = harness
+            .call(
+                "bazarr_apply_subtitles_mod",
+                json!({
+                    "media_type": "movie",
+                    "id": 7,
+                    "mod_name": action,
+                    "language": "es",
+                    "path": "/movies/arrival.es.srt"
+                }),
+            )
+            .await;
+
+        harness.expect_no_requests();
+        let error = result.error_text();
+        assert!(
+            error.contains(&format!(
+                "invalid mod_name: unknown mod `{action}` (expected one of: remove_HI, "
+            )),
+            "{error}"
+        );
+    }
 }
 
 #[tokio::test]

@@ -119,7 +119,7 @@ fn blacklist(all: bool, provider: Option<&str>, subs_id: Option<&str>) -> Blackl
 
 fn mod_options(mod_name: &str, language: &str, path: &str) -> SubtitleModOptions {
     SubtitleModOptions {
-        mod_name: mod_name.to_owned(),
+        mod_name: mod_name.parse().unwrap(),
         language: language.to_owned(),
         path: path.to_owned(),
     }

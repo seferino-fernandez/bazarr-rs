@@ -47,6 +47,16 @@ fn sync_ratio_rejects_nan() {
 }
 
 #[test]
+fn subtitle_mod_checks_only_the_case_sensitive_name() {
+    for accepted in ["remove_HI", "OCR_fixes", "change_FPS(from=23.976,to=25)"] {
+        assert_eq!(accepted.parse::<SubtitleMod>().unwrap().as_str(), accepted);
+    }
+    for refused in ["sync", "remove_hi", "remove_HI ", "(ms=500)", ""] {
+        refused.parse::<SubtitleMod>().unwrap_err();
+    }
+}
+
+#[test]
 fn translate_source_maps_a_path() {
     assert_eq!(
         TranslateSource::from_parts(Some("/tv/ep.en.srt".to_string()), None).unwrap(),
