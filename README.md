@@ -17,8 +17,8 @@ ship as prebuilt binaries for macOS, Linux and Windows. Underneath is
 
 ![bazarr listing movies that are missing subtitles, uploading one, then piping JSON into jq](assets/demo.gif)
 
-**Scope.** Speaks the HTTP API of Bazarr 1.6; the test fixtures were recorded
-from 1.6.2. The MCP server speaks stdio only. The CLI and MCP server cover the
+**Scope.** Speaks the HTTP API of Bazarr 1.6; the test fixtures follow
+1.6.2. The MCP server speaks stdio only. The CLI and MCP server cover the
 operations [listed below](#crates), not every endpoint; the library's raw
 request reaches the rest. Bazarr's settings, including languages and provider
 accounts, are still changed in its web UI.

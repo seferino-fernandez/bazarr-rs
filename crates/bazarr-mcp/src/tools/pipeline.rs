@@ -3,9 +3,10 @@
 //! confirmation. Each check runs before anything with an effect, so an invalid
 //! call never prompts the user and a refused call never reaches Bazarr.
 //!
-//! Their error text names argument keys, schema paths and expected types, never
-//! a submitted value, because a value may be a credential. An error from the
-//! call itself can name one: an upload that cannot be read names its path.
+//! Their error text names argument keys, schema paths, expected types and words
+//! the schema lists, never any other submitted value, because it may be a
+//! credential. An error from the call itself can name one: an upload that
+//! cannot be read names its path.
 
 use bazarr_catalog::McpOperation;
 use rmcp::model::{

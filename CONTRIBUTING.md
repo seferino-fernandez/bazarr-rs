@@ -29,7 +29,7 @@ warnings denied, every test and doctest, rustdoc with warnings denied,
 its features. `just fmt` formats the Rust code and `tombi format` the TOML.
 
 No Bazarr server is needed. Most tests answer requests from an in-memory
-transport with JSON recorded from a real Bazarr, in
+transport with JSON as Bazarr 1.6.2 sends it, in
 `crates/bazarr-core/tests/fixtures/`, and a few use a local mock server
 (`wiremock`). CLI output, the list of MCP tools and decoded models are covered by
 `insta` snapshots: review changed snapshots with `cargo insta review` and commit
@@ -41,7 +41,7 @@ Each operation is declared once in `bazarr-catalog` and served by both the CLI
 and the MCP server:
 
 1. Add the model and a typed method on the matching resource handle in
-   `bazarr-core`, with a recorded fixture.
+   `bazarr-core`, with a fixture of the JSON Bazarr sends.
 2. In `crates/bazarr-catalog/src/ops/`, declare the operation with the
    `operation!` macro (tool name, title, help, safety policy, CLI path, tool
    description) and implement `Run` for it. A destructive operation also states

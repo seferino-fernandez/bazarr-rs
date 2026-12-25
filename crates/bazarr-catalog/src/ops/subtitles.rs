@@ -89,7 +89,7 @@ pub struct SyncSubtitleParams {
 /// so a refusal names the option.
 ///
 /// The refusal leaves out the value, which core's own quotes, because the MCP
-/// server's argument checks never repeat a submitted value.
+/// server's argument checks repeat only words the schema lists.
 fn sync_ratio(option: &'static str, value: Option<f64>) -> Result<Option<SyncRatio>> {
     value
         .map(|value| SyncRatio::for_option(option, value))

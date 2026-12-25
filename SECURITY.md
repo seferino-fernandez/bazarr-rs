@@ -30,8 +30,9 @@ tool that read-only mode or confirmation should have blocked, or send requests
 somewhere other than the configured Bazarr server.
 
 Command output and MCP tool results carry Bazarr's data unchanged. Error
-messages quote Bazarr's own text with only the configured API key masked. A
-secret that Bazarr itself returns there is out of scope.
+messages quote Bazarr's own text, cut when it is very long, with only the
+configured API key masked. A secret that Bazarr itself returns there is out of
+scope.
 
 Vulnerabilities in Bazarr itself belong to the
 [Bazarr project](https://github.com/morpheus65535/bazarr).

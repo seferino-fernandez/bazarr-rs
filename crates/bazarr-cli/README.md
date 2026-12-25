@@ -125,8 +125,8 @@ usage error, as does `man`.
 ## Destructive commands
 
 Commands that perform a destructive operation,
-such as deleting subtitles, changing the blacklist, syncing or modding a subtitle in
-place, running a system task, clearing logs, emptying or deleting jobs, deleting a
+such as deleting subtitles, changing the blacklist, syncing or modding a subtitle,
+running a system task, clearing logs, emptying or deleting jobs, deleting a
 backup, and clearing a language profile, ask for confirmation before they send anything. Each one says so in
 its `--help`.
 

@@ -30,7 +30,7 @@ Protocol server.
   blacklists. Each one builds a call value and sends it through one private
   `send`, which unwraps Bazarr's `{"data": ...}` envelope where the endpoint
   uses one. Write methods return `()`: Bazarr answers them with no body.
-  Recorded JSON fixtures cover every endpoint's decoding.
+  JSON fixtures cover every endpoint's decoding.
 
 ## Builder
 
