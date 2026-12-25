@@ -175,7 +175,8 @@ impl Library<'_> {
     /// Applies a subtitle action to one Sonarr series or Radarr movie.
     ///
     /// Sends `PATCH /api/series` (with `seriesid`) or `PATCH /api/movies`
-    /// (with `radarrid`) and a scan-disk, search-missing, or sync action.
+    /// (with `radarrid`) and a scan-disk, search-missing, or sync action. Bazarr
+    /// queues a search-missing and answers before the search runs.
     ///
     /// # Errors
     ///
@@ -201,7 +202,8 @@ impl Library<'_> {
     ///
     /// Sends `PATCH /api/series` or `PATCH /api/movies` with
     /// `action=search-wanted`. This operation is library-wide and takes no
-    /// series or movie identifier.
+    /// series or movie identifier. Bazarr queues the search and answers before
+    /// it runs.
     ///
     /// # Errors
     ///
