@@ -372,7 +372,8 @@ unset. Log lines are coloured only when stderr is a terminal and `NO_COLOR` is
 unset. `bazarr` applies the resolved level to `bazarr_core`, `bazarr_catalog`
 and `bazarr_cli`. `RUST_LOG` replaces that whole filter and uses the
 [`tracing-subscriber` filter syntax](https://docs.rs/tracing-subscriber/latest/tracing_subscriber/filter/struct.EnvFilter.html),
-for example `RUST_LOG=bazarr_core=debug`.
+for example `RUST_LOG=bazarr_core=debug`. A word on its own must be a level:
+write `bazarr_core=trace`, not `bazarr_core`.
 
 ## License
 

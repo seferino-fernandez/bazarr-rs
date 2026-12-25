@@ -36,6 +36,19 @@ pub(crate) fn resolve_log_level(
     }
 }
 
+/// Parses `RUST_LOG`, where a word on its own must be a level.
+///
+/// [`EnvFilter`] takes any other word for a target, so a misspelled level would
+/// silence every log without a warning.
+fn parse_filter(value: &str) -> Option<EnvFilter> {
+    let known = |part: &str| part.contains(['=', '[']) || part.parse::<LevelFilter>().is_ok();
+    if value.split(',').all(known) {
+        EnvFilter::try_new(value).ok()
+    } else {
+        None
+    }
+}
+
 /// Builds the filter `rust_log` asks for, returning any warning for the caller
 /// to print once.
 ///
@@ -52,9 +65,9 @@ pub(crate) fn resolve_filter(
     let Some(value) = rust_log.filter(|value| !value.is_empty()) else {
         return (default(), None);
     };
-    match value.to_str().map(EnvFilter::try_new) {
-        Some(Ok(filter)) => (filter, None),
-        Some(Err(_)) | None => (
+    match value.to_str().and_then(parse_filter) {
+        Some(filter) => (filter, None),
+        None => (
             default(),
             Some(format!(
                 "warning: ignoring invalid RUST_LOG \"{}\" \
@@ -68,6 +81,27 @@ pub(crate) fn resolve_filter(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rust_log_takes_levels_and_directives_but_no_other_word() {
+        let warns = |value: &str| {
+            let (_filter, warning) = resolve_filter(Some(value.as_ref()), LevelFilter::INFO);
+            warning.is_some()
+        };
+        for valid in [
+            "debug",
+            "WARN",
+            "3",
+            "info,bazarr_core=trace",
+            "[send]",
+            "off,",
+        ] {
+            assert!(!warns(valid), "{valid}");
+        }
+        for invalid in ["loud", "bazarr_core", "info,bazarr_core", "info, debug"] {
+            assert!(warns(invalid), "{invalid}");
+        }
+    }
 
     #[test]
     fn unset_level_defaults_to_info() {

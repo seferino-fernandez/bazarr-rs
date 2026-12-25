@@ -511,6 +511,21 @@ fn an_invalid_rust_log_warns_and_leaves_the_flags_in_charge() {
 }
 
 #[test]
+fn a_rust_log_word_that_is_no_level_warns_and_leaves_the_flags_in_charge() {
+    let run = spawn("table", &["status", "-vvv"], &[("RUST_LOG", "loud")]);
+    assert!(
+        starts_with(
+            "bazarr: warning: ignoring invalid RUST_LOG \"loud\" \
+             (expected directives such as debug or bazarr_core=debug); using debug\n"
+        )
+        .and(core_debug_line())
+        .eval(run.failure()),
+        "{}",
+        run.stderr
+    );
+}
+
+#[test]
 fn an_empty_rust_log_counts_as_unset() {
     let run = spawn("table", &["status", "-vvv"], &[("RUST_LOG", "")]);
     assert!(

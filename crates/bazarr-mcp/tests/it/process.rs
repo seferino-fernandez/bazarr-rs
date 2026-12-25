@@ -103,17 +103,22 @@ fn logged_with(filter: &str) -> String {
 
 #[test]
 fn an_invalid_rust_log_is_ignored_with_one_warning_line() {
-    let stderr = logged_with("bazarr_mcp=loud");
-    assert_eq!(
-        stderr.lines().next(),
-        Some(
-            "bazarr-mcp: warning: ignoring invalid RUST_LOG \"bazarr_mcp=loud\" \
-             (expected directives such as debug or bazarr_core=debug); using info"
-        ),
-        "stderr: {stderr}"
-    );
-    assert_eq!(stderr.matches("RUST_LOG").count(), 1, "stderr: {stderr}");
-    assert!(stderr.contains("bazarr-mcp starting"), "stderr: {stderr}");
+    for value in ["bazarr_mcp=loud", "loud"] {
+        let stderr = logged_with(value);
+        assert_eq!(
+            stderr.lines().next(),
+            Some(
+                format!(
+                    "bazarr-mcp: warning: ignoring invalid RUST_LOG \"{value}\" \
+                     (expected directives such as debug or bazarr_core=debug); using info"
+                )
+                .as_str()
+            ),
+            "stderr: {stderr}"
+        );
+        assert_eq!(stderr.matches("RUST_LOG").count(), 1, "stderr: {stderr}");
+        assert!(stderr.contains("bazarr-mcp starting"), "stderr: {stderr}");
+    }
 }
 
 #[test]
