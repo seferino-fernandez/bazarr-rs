@@ -54,8 +54,9 @@ advertises form elicitation:
   server-to-client `elicitation/create` form request with a five-minute timeout.
   Declining, canceling, timing out, or failing returns `confirmation_declined:`.
 
-Before anyone is asked, a call with an unknown argument key or an argument that
-does not decode is refused with `invalid_arguments:`.
+Before anyone is asked, a call with an unknown argument key, an argument that
+does not decode or arguments that do not fit together, such as an episode
+without its `series_id`, is refused with `invalid_arguments:`.
 
 Invalid non-empty `BAZARR_MCP_CONFIRM_DESTRUCTIVE` and
 `BAZARR_MCP_MAX_RESPONSE_BYTES` values fail configuration loading; empty values

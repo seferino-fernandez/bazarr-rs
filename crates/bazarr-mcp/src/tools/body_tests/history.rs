@@ -271,7 +271,7 @@ async fn list_episode_history_given_a_movie_id_is_refused_before_any_request() {
 
     assert_eq!(
         result.error_text(),
-        "invalid movie_id: media_type episode takes no movie_id"
+        "invalid_arguments: invalid movie_id: media_type episode takes no movie_id"
     );
     harness.expect_no_requests();
 }

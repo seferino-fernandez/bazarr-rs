@@ -620,7 +620,7 @@ mod tests {
 
         let destructive = Entry {
             declared_keys: &[],
-            decode: |_| Ok(()),
+            check: |_| Ok(()),
             needs_confirm: true,
             read_only: false,
         };

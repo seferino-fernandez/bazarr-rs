@@ -32,8 +32,8 @@ use super::schema::{close_input_schema, output_schema};
 pub(crate) struct Entry {
     /// The argument keys the tool's parameters accept.
     pub(crate) declared_keys: &'static [&'static str],
-    /// Whether arguments decode into the tool's parameters, or why not.
-    pub(crate) decode: fn(&JsonObject) -> Result<(), String>,
+    /// Whether arguments are valid parameters of the operation, or why not.
+    pub(crate) check: fn(&JsonObject) -> Result<(), String>,
     /// Whether the operation is destructive, so a call is confirmed first.
     pub(crate) needs_confirm: bool,
     /// Whether the operation is read-only, so read-only mode serves it.
@@ -57,7 +57,7 @@ pub(super) fn build() -> Catalogue {
             let tool = tool::<O>();
             let entry = Entry {
                 declared_keys: declared_keys::<O::Args>(),
-                decode: pipeline::decodes::<O::Args>,
+                check: pipeline::check::<O>,
                 needs_confirm: O::SPEC.policy.is_destructive(),
                 read_only: O::SPEC.policy.read_only,
             };

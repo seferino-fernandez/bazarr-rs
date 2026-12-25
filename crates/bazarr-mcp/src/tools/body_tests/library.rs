@@ -224,11 +224,11 @@ async fn list_episodes_needs_one_kind_of_id_before_any_request() {
     for (arguments, error) in [
         (
             json!({}),
-            "invalid selector: specify at least one series id or episode id",
+            "invalid_arguments: invalid selector: specify at least one series id or episode id",
         ),
         (
             json!({"series_ids": [1], "episode_ids": [10]}),
-            "invalid selector: specify series ids or episode ids, not both",
+            "invalid_arguments: invalid selector: specify series ids or episode ids, not both",
         ),
     ] {
         let harness = ToolHarness::start();
@@ -630,7 +630,7 @@ async fn list_movies_with_profile_id_and_no_profile_is_rejected_before_any_reque
     harness.expect_no_requests();
     assert_eq!(
         result.error_text(),
-        "invalid profile: set either profile_id or no_profile, not both"
+        "invalid_arguments: invalid profile: set either profile_id or no_profile, not both"
     );
 }
 
@@ -712,7 +712,7 @@ async fn list_library_of_series_given_radarr_ids_is_refused_before_any_request()
 
     assert_eq!(
         result.error_text(),
-        "invalid movie_ids: media_type series takes no movie_ids"
+        "invalid_arguments: invalid movie_ids: media_type series takes no movie_ids"
     );
     harness.expect_no_requests();
 }
@@ -730,7 +730,7 @@ async fn list_library_of_movies_sorted_by_a_series_column_is_refused_before_any_
 
     assert_eq!(
         result.error_text(),
-        "invalid sort_by: media_type movie cannot sort by episodeFileCount"
+        "invalid_arguments: invalid sort_by: media_type movie cannot sort by episodeFileCount"
     );
     harness.expect_no_requests();
 }
@@ -795,7 +795,7 @@ async fn list_wanted_movies_given_episode_ids_is_refused_before_any_request() {
 
     assert_eq!(
         result.error_text(),
-        "invalid episode_ids: media_type movie takes no episode_ids"
+        "invalid_arguments: invalid episode_ids: media_type movie takes no episode_ids"
     );
     harness.expect_no_requests();
 }
@@ -816,7 +816,7 @@ async fn lists_given_an_empty_id_filter_are_refused_before_any_request() {
 
         assert_eq!(
             result.error_text(),
-            format!("{filter} must contain at least one id")
+            format!("invalid_arguments: {filter} must contain at least one id")
         );
         harness.expect_no_requests();
     }

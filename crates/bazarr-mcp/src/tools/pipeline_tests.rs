@@ -170,6 +170,62 @@ async fn a_missing_argument_is_a_decode_error_before_confirmation() {
 }
 
 #[tokio::test]
+async fn arguments_that_do_not_fit_together_are_refused_before_confirmation() {
+    let refusals = [
+        (
+            "bazarr_delete_subtitles",
+            json!({
+                "media_type": "episode", "id": 10, "language": "en", "path": "/tv/ep.en.srt"
+            }),
+            "invalid series_id: an episode needs its series id",
+        ),
+        (
+            "bazarr_add_blacklist",
+            json!({
+                "media_type": "movie", "id": 7, "series_id": 1, "provider": "opensubtitlescom",
+                "subs_id": "abc", "language": "en", "subtitles_path": "/movies/film.en.srt"
+            }),
+            "invalid series_id: a movie takes no series id",
+        ),
+        (
+            "bazarr_delete_blacklist",
+            json!({ "media_type": "movie" }),
+            "invalid selector: specify either all, or both a provider and a subtitle id",
+        ),
+        (
+            "bazarr_clear_profile",
+            json!({ "media_type": "series", "movie_ids": [7] }),
+            "invalid movie_ids: media_type series takes no movie_ids",
+        ),
+        (
+            "bazarr_sync_subtitles",
+            json!({
+                "media_type": "movie", "id": 7, "language": "en", "path": "/movies/film.en.srt",
+                "quality_min_score": 1.5
+            }),
+            "invalid quality_min_score: must be between 0.0 and 1.0",
+        ),
+    ];
+    let upstream = InMemory::new();
+    let mut connection = McpConnection::open(confirming(&upstream, ConfirmDestructive::Require));
+    for (tool, arguments, reason) in refusals {
+        let result = call(
+            &mut connection,
+            json!({ "name": tool, "arguments": arguments }),
+            true,
+        )
+        .await;
+        assert_eq!(result["isError"], true, "{tool}: {result}");
+        assert_eq!(
+            text_of(&result),
+            format!("invalid_arguments: {reason}"),
+            "{tool}"
+        );
+    }
+    assert_eq!(upstream.requests(), no_requests());
+}
+
+#[tokio::test]
 async fn read_only_refuses_a_write_tool_before_key_checks_and_decoding() {
     let upstream = InMemory::new();
     let mut connection = McpConnection::open(tools_with(

@@ -1,17 +1,17 @@
 //! The checks every tool call passes before it runs, in order: the
-//! read-only gate, undeclared argument keys, decoding, then confirmation.
-//! Each check runs before anything with an effect, so a malformed call never
-//! prompts the user and a refused call never reaches Bazarr.
+//! read-only gate, undeclared argument keys, the arguments themselves, then
+//! confirmation. Each check runs before anything with an effect, so an invalid
+//! call never prompts the user and a refused call never reaches Bazarr.
 //!
 //! Error text names argument keys, schema paths and expected types, never a
 //! submitted value, because a value may be a credential.
 
+use bazarr_catalog::McpOperation;
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, JsonObject,
 };
 use rmcp::service::RequestContext;
 use rmcp::{ErrorData, RoleServer};
-use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use super::confirm::{self, InteractiveVerdict, Policy, Verdict};
@@ -68,7 +68,7 @@ impl AppTools {
         if let Some(refusal) = undeclared_keys(arguments, entry.declared_keys) {
             return refuse(refusal);
         }
-        if let Err(refusal) = (entry.decode)(arguments) {
+        if let Err(refusal) = (entry.check)(arguments) {
             return refuse(refusal);
         }
         match confirm::policy(
@@ -163,17 +163,16 @@ fn undeclared_keys(arguments: &JsonObject, declared: &[&str]) -> Option<String> 
     ))
 }
 
-/// Whether `arguments` decode into parameters `P`.
+/// Whether `arguments` decode into the parameters of `O` and fit together.
 ///
 /// The router decodes them again to run the call; this pass only proves they
-/// decode before anyone is asked to confirm.
+/// are valid before anyone is asked to confirm.
 ///
 /// # Errors
 ///
-/// Returns an `invalid_arguments` message naming the failing field path.
-pub(super) fn decodes<P: DeserializeOwned>(arguments: &JsonObject) -> Result<(), String> {
-    serde_path_to_error::deserialize::<_, P>(Value::Object(arguments.clone()))
-        .map(drop)
+/// Returns an `invalid_arguments` message naming the failing argument.
+pub(super) fn check<O: McpOperation>(arguments: &JsonObject) -> Result<(), String> {
+    let args = serde_path_to_error::deserialize::<_, O::Args>(Value::Object(arguments.clone()))
         .map_err(|error| {
             let reason = reason(&error.inner().to_string());
             let path = error.path().to_string();
@@ -182,7 +181,10 @@ pub(super) fn decodes<P: DeserializeOwned>(arguments: &JsonObject) -> Result<(),
             } else {
                 format!("invalid_arguments: {path}: {reason}")
             }
-        })
+        })?;
+    O::params(args)
+        .and_then(|(params, _shape)| O::check(&params))
+        .map_err(|refusal| format!("invalid_arguments: {refusal}"))
 }
 
 /// `message` with any quoted submitted value dropped.
@@ -234,15 +236,15 @@ mod tests {
         let refusals: Vec<String> = tools_over(&InMemory::new())
             .entries
             .values()
-            .flat_map(|entry| entry.declared_keys.iter().map(|key| (entry.decode, *key)))
-            .flat_map(|(decode, key)| {
+            .flat_map(|entry| entry.declared_keys.iter().map(|key| (entry.check, *key)))
+            .flat_map(|(check, key)| {
                 [
                     json!("SENTINEL"),
                     json!("SENTINEL, expected SENTINEL"),
                     json!(["SENTINEL"]),
                     json!({ "SENTINEL": 1 }),
                 ]
-                .map(|value| decode(&JsonObject::from_iter([(key.to_owned(), value)])))
+                .map(|value| check(&JsonObject::from_iter([(key.to_owned(), value)])))
             })
             .filter_map(Result::err)
             .collect();

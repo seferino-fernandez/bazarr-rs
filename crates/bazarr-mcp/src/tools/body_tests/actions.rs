@@ -254,7 +254,7 @@ async fn an_action_given_the_other_kinds_id_is_refused_before_any_request() {
 
     assert_eq!(
         result.error_text(),
-        "invalid movie_id: media_type series takes no movie_id"
+        "invalid_arguments: invalid movie_id: media_type series takes no movie_id"
     );
     harness.expect_no_requests();
 }
@@ -269,7 +269,7 @@ async fn an_action_without_the_id_of_its_media_type_is_refused_before_any_reques
 
     assert_eq!(
         result.error_text(),
-        "invalid movie_id: media_type movie needs movie_id"
+        "invalid_arguments: invalid movie_id: media_type movie needs movie_id"
     );
     harness.expect_no_requests();
 }

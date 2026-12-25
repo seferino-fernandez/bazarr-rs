@@ -240,7 +240,7 @@ async fn list_media_tracks_rejects_both_ids_before_any_request() {
     harness.expect_no_requests();
     assert_eq!(
         result.error_text(),
-        "give at most one of sonarr_episode_id and radarr_movie_id"
+        "invalid_arguments: give at most one of sonarr_episode_id and radarr_movie_id"
     );
 }
 
@@ -261,7 +261,10 @@ async fn list_subtitles_cues_rejects_an_out_of_range_length_before_any_request()
         .await;
 
     harness.expect_no_requests();
-    assert_eq!(result.error_text(), "length must be between 1 and 1000");
+    assert_eq!(
+        result.error_text(),
+        "invalid_arguments: length must be between 1 and 1000"
+    );
 }
 
 /// The page for `[start, start + length)` cut out of the whole file's cues.

@@ -412,7 +412,7 @@ async fn sync_subtitles_with_out_of_range_ratio_is_rejected_before_any_request()
     harness.expect_no_requests();
     assert_eq!(
         result.error_text(),
-        "invalid quality_min_score: must be between 0.0 and 1.0"
+        "invalid_arguments: invalid quality_min_score: must be between 0.0 and 1.0"
     );
 }
 
@@ -478,7 +478,7 @@ async fn translate_subtitles_with_both_or_neither_source_is_rejected_before_any_
         harness.expect_no_requests();
         assert_eq!(
             result.error_text(),
-            "invalid source: exactly one of path or subtitles_id is required"
+            "invalid_arguments: invalid source: exactly one of path or subtitles_id is required"
         );
     }
 }

@@ -71,7 +71,7 @@ pub(super) const COVERAGE: Coverage = &[
 
 /// The core's refusal of a selector that is neither `all` nor a full entry.
 const SELECTOR_ERROR: &str =
-    "invalid selector: specify either all, or both a provider and a subtitle id";
+    "invalid_arguments: invalid selector: specify either all, or both a provider and a subtitle id";
 
 /// Asserts `items` is the mapped [`fixtures::EPISODES_BLACKLIST`].
 fn assert_episode_rows(items: &Value) {
