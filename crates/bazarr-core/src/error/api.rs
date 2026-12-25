@@ -1,6 +1,7 @@
 use super::http::is_write;
 use reqwest::Method;
 use secrecy::{ExposeSecret, SecretString};
+use serde_json::Value;
 use thiserror::Error;
 
 /// Caps how much of a non-success response body is read and kept.
@@ -11,11 +12,10 @@ const MASKED_KEY: &str = "********";
 
 /// Describes a non-success response from Bazarr.
 ///
-/// The message is the text of a JSON string body, the first non-empty
-/// `message`, `detail`, or `error.message` field of a JSON object, or else the
-/// body text. It is capped at 8192 bytes, ending with an ellipsis (`U+2026`)
-/// when cut, and has the client's API key masked. Only this crate can build
-/// one.
+/// The message is the body text, except that a JSON body holding one text and
+/// nothing else, such as `"text"` or `{"message": "text"}`, gives that text. It is
+/// capped at 8192 bytes, ending with an ellipsis (`U+2026`) when cut, and has
+/// the client's API key masked. Only this crate can build one.
 ///
 /// # Examples
 ///
@@ -82,23 +82,25 @@ impl ApiError {
     }
 }
 
-/// Returns the text of a JSON string body, or the first non-empty `message`,
-/// `detail`, or `error.message` string of a JSON object.
+/// Returns the only text a JSON body holds, or `None` when showing it alone
+/// would leave something out.
 fn json_message(body: &str) -> Option<String> {
-    let parsed = serde_json::from_str::<serde_json::Value>(body).ok()?;
-    if let serde_json::Value::String(text) = parsed {
-        return Some(text);
+    sole_text(serde_json::from_str(body).ok()?).filter(|text| !text.is_empty())
+}
+
+/// Returns `value` if it is a string, or the text of its only field if that is
+/// a `message`, `detail` or `error`.
+fn sole_text(value: Value) -> Option<String> {
+    match value {
+        Value::String(text) => Some(text),
+        Value::Object(fields) if fields.len() == 1 => fields
+            .into_iter()
+            .find(|(name, _)| matches!(name.as_str(), "message" | "detail" | "error"))
+            .and_then(|(_, field)| sole_text(field)),
+        Value::Null | Value::Bool(_) | Value::Number(_) | Value::Array(_) | Value::Object(_) => {
+            None
+        }
     }
-    [
-        parsed.get("message"),
-        parsed.get("detail"),
-        parsed.get("error").and_then(|error| error.get("message")),
-    ]
-    .into_iter()
-    .flatten()
-    .filter_map(serde_json::Value::as_str)
-    .find(|message| !message.is_empty())
-    .map(str::to_owned)
 }
 
 /// Masks every occurrence of the API key and of its percent-encoded form. When

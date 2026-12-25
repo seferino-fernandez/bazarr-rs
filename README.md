@@ -177,12 +177,12 @@ every endpoint, and a small wiremock suite covers the real transport.
 Every call returns `bazarr_core::Result<T>`. `Error` is `#[non_exhaustive]`
 and separates transport failures (`Http`, `Timeout`), authentication
 (`Authentication`, `Forbidden`, `MissingApiKey`), other API responses (`Api`,
-`NotFound`, `JobNotPending`, `RateLimited`, `Redirected`), input rejected
+`BackupNotDeleted`, `JobNotPending`, `RateLimited`, `Redirected`), input rejected
 before sending (`InvalidInput`), `Deserialization`, `Config` and `Io`.
 `Error::is_not_found`, `Error::outcome_unknown` (a failed write may have taken
-effect) and `Error::public_message` (text safe to show a user or an agent)
-answer the common questions without matching on variants. Error text never
-contains the API key.
+effect), `Error::public_message` (text safe to show a user or an agent) and
+`Error::response` (what Bazarr answered, in its own words) answer the common
+questions without matching on variants. Error text never contains the API key.
 
 ## CLI
 

@@ -28,6 +28,11 @@ fn deserialization(endpoint: Endpoint) -> Error {
     }
 }
 
+/// Builds what Bazarr answered with `status`.
+fn refusal(status: u16) -> ApiError {
+    ApiError::from_body(Method::DELETE, status, b"from Bazarr", None)
+}
+
 /// One row per variant: the error, its Display, whether it has a source,
 /// its public message, `is_not_found` and `outcome_unknown`.
 #[expect(
@@ -68,39 +73,44 @@ fn rows() -> Vec<(Error, &'static str, bool, &'static str, bool, bool)> {
             false,
         ),
         (
-            Error::Authentication,
-            "Bazarr rejected the API key (401)",
-            false,
-            "Bazarr rejected the API key (401)",
-            false,
-            false,
-        ),
-        (
-            Error::Forbidden,
-            "Bazarr refused access to this request (403)",
-            false,
-            "Bazarr refused access to this request (403)",
-            false,
-            false,
-        ),
-        (
-            Error::NotFound {
-                kind: "backup",
-                id: "nightly.zip".to_owned(),
+            Error::Authentication {
+                response: refusal(401),
             },
-            "backup nightly.zip not found",
+            "Bazarr rejected the API key (401)",
             false,
-            "backup nightly.zip not found",
-            true,
+            "Bazarr rejected the API key (401)",
+            false,
+            false,
+        ),
+        (
+            Error::Forbidden {
+                response: refusal(403),
+            },
+            "Bazarr refused access to this request (403)",
+            false,
+            "Bazarr refused access to this request (403)",
+            false,
+            false,
+        ),
+        (
+            Error::BackupNotDeleted {
+                filename: "nightly.zip".to_owned(),
+                response: refusal(400),
+            },
+            "backup nightly.zip does not exist or Bazarr could not delete it",
+            false,
+            "Bazarr rejected the request (HTTP 400)",
+            false,
             false,
         ),
         (
             Error::JobNotPending {
                 id: JobId::new(5).unwrap(),
+                response: refusal(400),
             },
             "job 5 is not pending or does not exist",
             false,
-            "job 5 is not pending or does not exist",
+            "Bazarr rejected the request (HTTP 400)",
             false,
             false,
         ),
@@ -120,6 +130,7 @@ fn rows() -> Vec<(Error, &'static str, bool, &'static str, bool, bool)> {
         (
             Error::RateLimited {
                 retry_after: Duration::from_secs(30),
+                response: refusal(429),
             },
             "Bazarr rate limited the request; retry after 30s",
             false,
@@ -200,7 +211,7 @@ variants! {
     Redirected,
     Authentication,
     Forbidden,
-    NotFound,
+    BackupNotDeleted,
     JobNotPending,
     Api,
     RateLimited,
@@ -354,15 +365,25 @@ fn api_error_masks_the_api_key_and_keeps_the_other_text() {
 }
 
 #[test]
-fn api_error_reads_the_text_of_a_json_string_body() {
-    // Bazarr answers most refusals with a bare JSON string and a newline.
-    let error = ApiError::from_body(
-        Method::GET,
-        404,
-        b"\"Episode \\\"Pilot\\\" not found\"\n",
-        None,
-    );
-    assert_eq!(error.message(), "Episode \"Pilot\" not found");
+fn api_error_reads_a_lone_text_out_of_json_and_keeps_any_other_body_whole() {
+    let invalid = r#"{"errors": {"id": "not a valid int"}, "message": "Input payload failed"}"#;
+    for (body, message) in [
+        // Bazarr answers most refusals with a bare JSON string and a newline.
+        (
+            "\"Episode \\\"Pilot\\\" not found\"\n",
+            "Episode \"Pilot\" not found",
+        ),
+        (r#"{"message": "a"}"#, "a"),
+        (r#"{"detail": "b"}"#, "b"),
+        (r#"{"error": {"message": "c"}}"#, "c"),
+        (invalid, invalid),
+        (r#"{"message": ""}"#, r#"{"message": ""}"#),
+        (r#"{"reason": "d"}"#, r#"{"reason": "d"}"#),
+        ("  two\n\tlines\n", "  two\n\tlines\n"),
+    ] {
+        let error = ApiError::from_body(Method::GET, 400, body.as_bytes(), None);
+        assert_eq!(error.message(), message);
+    }
 }
 
 #[test]

@@ -147,7 +147,7 @@ async fn a_response_registered_between_requests_answers_the_next_one() {
             let error = client.system().ping().await.unwrap_err();
             assert_matches!(
                 error,
-                Error::RateLimited { retry_after } if retry_after == Duration::from_secs(delay),
+                Error::RateLimited { retry_after, .. } if retry_after == Duration::from_secs(delay),
                 "{delay}"
             );
         }
@@ -193,11 +193,11 @@ async fn rate_limit_uses_canned_retry_after_and_default() {
     let client = adapter.client();
     assert_matches!(
         client.system().ping().await,
-        Err(Error::RateLimited { retry_after }) if retry_after == Duration::from_secs(7)
+        Err(Error::RateLimited { retry_after, .. }) if retry_after == Duration::from_secs(7)
     );
     assert_matches!(
         client.system().ping().await,
-        Err(Error::RateLimited { retry_after }) if retry_after == Duration::from_mins(1)
+        Err(Error::RateLimited { retry_after, .. }) if retry_after == Duration::from_mins(1)
     );
 }
 

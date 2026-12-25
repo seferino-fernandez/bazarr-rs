@@ -659,7 +659,7 @@ async fn system_backups_create_says_queued() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn system_backups_delete_reports_a_400_as_not_found_without_upstream_body() {
+async fn system_backups_delete_shows_bazarrs_text_for_a_400_and_explains_it() {
     let bazarr = MemoryBazarr::with_response(
         Method::DELETE,
         "/api/system/backups",
@@ -680,10 +680,10 @@ async fn system_backups_delete_reports_a_400_as_not_found_without_upstream_body(
     let stderr = run.failure();
     assert_eq!(
         stderr,
-        "bazarr: backup bazarr_backup_v1.6.2.missing.zip not found\n\
-         bazarr: hint: list the resource to find valid ids\n"
+        "bazarr: Bazarr rejected the request (HTTP 400): Filename not provided\n\
+         bazarr: hint: backup bazarr_backup_v1.6.2.missing.zip does not exist or Bazarr could not \
+         delete it\n"
     );
-    assert!(!stderr.contains("Filename not provided"), "{stderr}");
     assert_eq!(
         bazarr.single_request(),
         request_of(async |c| { c.backups().delete("bazarr_backup_v1.6.2.missing.zip").await })

@@ -547,8 +547,9 @@ async fn delete_system_backup_explains_a_400() {
     );
     assert_eq!(
         result.error_text(),
-        "backup bazarr_backup_v1.6.2.missing.zip not found, or Bazarr could not delete it; \
-         use a filename from bazarr_list_system_backups"
+        "Bazarr rejected the request (HTTP 400): Filename not provided; backup \
+         bazarr_backup_v1.6.2.missing.zip does not exist or Bazarr could not delete it; use a \
+         filename from bazarr_list_system_backups"
     );
 }
 

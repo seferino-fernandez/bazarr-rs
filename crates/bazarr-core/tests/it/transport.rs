@@ -173,7 +173,7 @@ async fn a_raw_request_maps_statuses_like_a_typed_call() {
         .await
         .unwrap_err();
 
-    assert_matches!(err, Error::Authentication);
+    assert_matches!(err, Error::Authentication { .. });
 }
 
 #[tokio::test]
@@ -250,7 +250,7 @@ async fn rate_limit_uses_retry_after() {
         .unwrap_err();
     assert_matches!(
         err,
-        Error::RateLimited { retry_after } if retry_after == Duration::from_secs(30)
+        Error::RateLimited { retry_after, .. } if retry_after == Duration::from_secs(30)
     );
 }
 
@@ -268,7 +268,7 @@ async fn rate_limit_with_a_past_retry_after_date_retries_at_once() {
         .unwrap_err();
     assert_matches!(
         err,
-        Error::RateLimited { retry_after } if retry_after == Duration::ZERO
+        Error::RateLimited { retry_after, .. } if retry_after == Duration::ZERO
     );
 }
 
@@ -284,7 +284,7 @@ async fn rate_limit_without_retry_after_defaults_to_sixty_seconds() {
         .unwrap_err();
     assert_matches!(
         err,
-        Error::RateLimited { retry_after } if retry_after == Duration::from_mins(1)
+        Error::RateLimited { retry_after, .. } if retry_after == Duration::from_mins(1)
     );
 }
 
@@ -297,7 +297,7 @@ async fn unauthorized_is_an_authentication_error() {
         .status()
         .await
         .unwrap_err();
-    assert_matches!(err, Error::Authentication);
+    assert_matches!(err, Error::Authentication { .. });
 }
 
 #[tokio::test]
@@ -309,7 +309,7 @@ async fn forbidden_is_a_forbidden_error() {
         .status()
         .await
         .unwrap_err();
-    assert_matches!(err, Error::Forbidden);
+    assert_matches!(err, Error::Forbidden { .. });
 }
 
 #[tokio::test]
@@ -476,7 +476,7 @@ async fn plain_text_error_body_is_kept_verbatim() {
 }
 
 #[tokio::test]
-async fn backup_delete_maps_a_400_to_not_found() {
+async fn backup_delete_maps_a_400_and_keeps_bazarrs_text() {
     let server = server_answering(
         ResponseTemplate::new(400)
             .set_body_json(serde_json::json!({"message": "Filename not provided"})),
@@ -490,9 +490,9 @@ async fn backup_delete_maps_a_400_to_not_found() {
         .unwrap_err();
     assert_matches!(
         &err,
-        Error::NotFound { kind: "backup", id } if id == "missing.zip"
+        Error::BackupNotDeleted { filename, response }
+            if filename == "missing.zip" && response.message() == "Filename not provided"
     );
-    assert!(err.is_not_found());
 }
 
 #[tokio::test]
@@ -906,20 +906,6 @@ async fn error_message_masks_the_configured_api_key() {
     assert_eq!(api.status(), 400);
     assert!(api.message().contains("********"), "{}", api.message());
     assert!(!api.message().contains(API_KEY), "{}", api.message());
-}
-
-#[tokio::test]
-async fn error_message_comes_from_detail_or_nested_error_message() {
-    let detail =
-        api_error_for(ResponseTemplate::new(400).set_body_json(serde_json::json!({"detail": "x"})))
-            .await;
-    assert_eq!(detail.message(), "x");
-    let nested = api_error_for(
-        ResponseTemplate::new(502).set_body_json(serde_json::json!({"error": {"message": "y"}})),
-    )
-    .await;
-    assert_eq!(nested.message(), "y");
-    assert_eq!(nested.status(), 502);
 }
 
 #[tokio::test]

@@ -1,9 +1,9 @@
 //! The one error type MCP tool bodies return.
 //!
 //! [`ToolError`] builds its text only from parts that are already safe to
-//! show: the core error's public message, Bazarr's own validation text
-//! (capped and with the API key masked by the core client), and fixed
-//! next-step hints. It never holds serializer text or a cause chain.
+//! show: the core error's public message, Bazarr's own text (capped and with
+//! the API key masked by the core client), and fixed next-step hints. It never
+//! holds serializer text or a cause chain.
 
 use std::fmt;
 
@@ -18,7 +18,7 @@ use rmcp::model::{ContentBlock, IntoContents};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ToolError(String);
 
-/// The most of Bazarr's validation text a tool error carries.
+/// The most of Bazarr's text a tool error carries.
 const MAX_UPSTREAM_MESSAGE_BYTES: usize = 1024;
 
 impl ToolError {
@@ -37,20 +37,20 @@ impl ToolError {
     }
 }
 
-/// The core error's public message, then Bazarr's validation text for an
-/// API error, then a hint naming the next step.
+/// The core error's public message, then Bazarr's own text when it refused the
+/// request, then a hint naming the next step.
 impl From<Error> for ToolError {
     fn from(error: Error) -> Self {
         let mut message = error.public_message().into_owned();
-        if let Error::Api(api) = &error {
-            push_upstream_message(&mut message, api.message());
+        if let Some(response) = error.response() {
+            push_upstream_message(&mut message, response.message());
         }
-        // Bazarr answers a failed backup delete with a 400 that core reads as
-        // `NotFound`, so the hint names where a valid filename comes from.
-        if let Error::NotFound { kind: "backup", .. } = error {
-            message.push_str(
-                ", or Bazarr could not delete it; use a filename from bazarr_list_system_backups",
-            );
+        // Bazarr's text for these two names another cause.
+        if let Error::BackupNotDeleted { .. } = error {
+            message = format!("{message}; {error}; use a filename from bazarr_list_system_backups");
+        }
+        if let Error::JobNotPending { .. } = error {
+            message = format!("{message}; {error}; use a pending job from bazarr_list_system_jobs");
         }
         if error.outcome_unknown() {
             message.push_str("; the request may have reached Bazarr; list before retrying");
@@ -62,8 +62,7 @@ impl From<Error> for ToolError {
 /// Appends `upstream`, cut to [`MAX_UPSTREAM_MESSAGE_BYTES`] and marked
 /// with an ellipsis (`U+2026`) when cut, unless it is empty.
 fn push_upstream_message(message: &mut String, upstream: &str) {
-    let upstream = upstream.trim();
-    if upstream.is_empty() {
+    if upstream.trim().is_empty() {
         return;
     }
     message.push_str(": ");
@@ -117,6 +116,7 @@ mod tests {
 
     use super::ToolError;
     use bazarr_core::error::TimeoutKind;
+    use bazarr_core::models::JobId;
     use bazarr_core::testing::{Canned, InMemory};
     use bazarr_core::{BaseUrl, BazarrClient, Config, Error, Method, SecretString};
     use reqwest::StatusCode;
@@ -190,16 +190,28 @@ mod tests {
         );
     }
 
-    #[test]
-    fn a_missing_backup_points_at_the_backup_list() {
-        let message = text(Error::NotFound {
-            kind: "backup",
-            id: "nightly.zip".to_owned(),
-        });
+    #[tokio::test]
+    async fn a_job_that_was_not_deleted_keeps_bazarrs_text_and_points_at_the_job_list() {
+        let upstream = InMemory::new();
+        upstream.respond(
+            Method::DELETE,
+            "/api/system/jobs",
+            Canned::status(StatusCode::BAD_REQUEST, "Job ID not provided"),
+        );
+        let job = JobId::new(5).unwrap();
         assert_eq!(
-            message,
-            "backup nightly.zip not found, or Bazarr could not delete it; \
-             use a filename from bazarr_list_system_backups"
+            text(upstream.client().jobs().delete(job).await.unwrap_err()),
+            "Bazarr rejected the request (HTTP 400): Job ID not provided; job 5 is not pending or \
+             does not exist; use a pending job from bazarr_list_system_jobs"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_refused_key_keeps_bazarrs_text() {
+        let error = ping_error(Canned::status(StatusCode::UNAUTHORIZED, " from\nBazarr ")).await;
+        assert_eq!(
+            text(error),
+            "Bazarr rejected the API key (401):  from\nBazarr "
         );
     }
 

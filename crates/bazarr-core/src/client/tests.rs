@@ -44,15 +44,15 @@ async fn each_failure_status_maps_to_its_error() {
             )
         }),
         (StatusCode::UNAUTHORIZED, "", |error| {
-            matches!(error, Error::Authentication)
+            matches!(error, Error::Authentication { .. })
         }),
         (StatusCode::FORBIDDEN, "", |error| {
-            matches!(error, Error::Forbidden)
+            matches!(error, Error::Forbidden { .. })
         }),
         (
             StatusCode::TOO_MANY_REQUESTS,
             "",
-            |error| matches!(error, Error::RateLimited { retry_after } if *retry_after == Duration::from_mins(1)),
+            |error| matches!(error, Error::RateLimited { retry_after, .. } if *retry_after == Duration::from_mins(1)),
         ),
         (StatusCode::NOT_FOUND, "missing", |error| {
             error.is_not_found()
@@ -121,7 +121,18 @@ async fn a_gateway_failure_leaves_only_a_write_unknown() {
 }
 
 #[tokio::test]
-async fn deleting_a_job_that_is_not_pending_says_so() {
+async fn every_refused_request_keeps_bazarrs_text() {
+    for status in [400, 401, 403, 404, 429, 500] {
+        let status = StatusCode::from_u16(status).unwrap();
+        let error = ping_error(status, "from Bazarr").await;
+        let response = error.response().unwrap();
+        assert_eq!(response.status(), status.as_u16());
+        assert_eq!(response.message(), "from Bazarr", "{status}");
+    }
+}
+
+#[tokio::test]
+async fn deleting_a_job_that_is_not_pending_says_so_and_keeps_bazarrs_text() {
     // Bazarr answers with this text for every job outside its pending queue.
     let upstream = answering(
         &Method::DELETE,
@@ -134,6 +145,8 @@ async fn deleting_a_job_that_is_not_pending_says_so() {
     let job = JobId::new(5).unwrap();
     let error = upstream.client().jobs().delete(job).await.unwrap_err();
     assert_eq!(error.to_string(), "job 5 is not pending or does not exist");
+    let response = error.response().unwrap();
+    assert_eq!(response.message(), "Job ID not provided");
 }
 
 #[tokio::test]
@@ -150,7 +163,7 @@ async fn a_mapped_status_becomes_its_own_error_and_other_statuses_stay_api_error
     let missing = client.backups().delete("nightly.zip").await.unwrap_err();
     assert_matches!(
         &missing,
-        Error::NotFound { kind: "backup", id } if id == "nightly.zip"
+        Error::BackupNotDeleted { filename, .. } if filename == "nightly.zip"
     );
     let server_error = client.backups().delete("nightly.zip").await.unwrap_err();
     assert_matches!(

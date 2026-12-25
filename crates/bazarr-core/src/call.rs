@@ -5,7 +5,7 @@
 //! handling, rate-limit mapping, and decoding. A [`Call`] holds no I/O, so
 //! the exact wire shape of every endpoint can be checked without a server.
 
-use crate::Error;
+use crate::error::{ApiError, Error};
 use crate::models::{JobId, SubtitleUpload};
 use crate::pagination::{Page, Paging};
 use crate::shared::Envelope;
@@ -105,12 +105,10 @@ impl<T> fmt::Debug for Decode<T> {
 /// [`Error::Api`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum StatusError {
-    /// Becomes [`Error::NotFound`].
-    NotFound {
-        /// Names the kind of resource the request addressed.
-        kind: &'static str,
-        /// Names the resource the request addressed.
-        id: String,
+    /// Becomes [`Error::BackupNotDeleted`].
+    BackupNotDeleted {
+        /// Names the backup file the request addressed.
+        filename: String,
     },
     /// Becomes [`Error::JobNotPending`].
     JobNotPending {
@@ -119,11 +117,12 @@ pub(crate) enum StatusError {
     },
 }
 
-impl From<StatusError> for Error {
-    fn from(error: StatusError) -> Self {
-        match error {
-            StatusError::NotFound { kind, id } => Self::NotFound { kind, id },
-            StatusError::JobNotPending { id } => Self::JobNotPending { id },
+impl StatusError {
+    /// Builds the error for the `response` that had the mapped status.
+    pub(crate) fn into_error(self, response: ApiError) -> Error {
+        match self {
+            Self::BackupNotDeleted { filename } => Error::BackupNotDeleted { filename, response },
+            Self::JobNotPending { id } => Error::JobNotPending { id, response },
         }
     }
 }

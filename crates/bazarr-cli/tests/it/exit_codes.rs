@@ -423,6 +423,29 @@ fn a_gateway_error_on_a_write_warns_before_a_retry_and_on_a_read_does_not() {
 }
 
 #[test]
+fn every_refused_request_prints_the_text_bazarr_sent() {
+    let invalid = r#"{"errors": {"id": "not a valid int"}, "message": "Input payload failed"}"#;
+    for status in [400, 401, 403, 404, 429, 500] {
+        let bazarr = MemoryBazarr::with_response(
+            Method::DELETE,
+            "/api/system/jobs",
+            Canned::status(status.try_into().unwrap(), invalid),
+        );
+        let ran = run(
+            &bazarr,
+            "table",
+            &["system", "jobs", "delete", "5", "--yes"],
+        );
+        ran.assert_code(RUNTIME);
+        let stderr = ran.stderr();
+        let first = stderr.lines().next().unwrap();
+        assert!(first.ends_with(&format!(": {invalid}")), "{stderr}");
+        let explained = stderr.contains("hint: job 5 is not pending or does not exist\n");
+        assert_eq!(explained, status == 400, "{stderr}");
+    }
+}
+
+#[test]
 fn an_authentication_error_hints_at_the_api_key() {
     let bazarr = MemoryBazarr::with_response(
         Method::GET,

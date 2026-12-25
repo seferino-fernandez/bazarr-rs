@@ -211,17 +211,36 @@ impl BazarrClient {
         {
             return Ok(output);
         }
+        let response = self.refusal(endpoint.method().clone(), status, &body);
         if let Some((mapped, error)) = expected.status_error
             && mapped == status
         {
-            return Err(error.into());
+            return Err(error.into_error(response));
         }
-        Err(Error::Api(ApiError::from_body(
-            endpoint.method().clone(),
-            status.as_u16(),
-            &body,
-            self.inner.api_key.as_ref(),
-        )))
+        Err(Error::Api(response))
+    }
+
+    /// Reads what Bazarr answered with a non-success `status`.
+    fn refusal(&self, method: Method, status: StatusCode, body: &[u8]) -> ApiError {
+        ApiError::from_body(method, status.as_u16(), body, self.inner.api_key.as_ref())
+    }
+
+    /// Maps 401, 403 and 429 to their errors and passes any other status on.
+    fn check_status(&self, method: Method, incoming: Incoming) -> Result<Incoming> {
+        let response = || self.refusal(method, incoming.status, &incoming.body);
+        match incoming.status {
+            StatusCode::UNAUTHORIZED => Err(Error::Authentication {
+                response: response(),
+            }),
+            StatusCode::FORBIDDEN => Err(Error::Forbidden {
+                response: response(),
+            }),
+            StatusCode::TOO_MANY_REQUESTS => Err(Error::RateLimited {
+                retry_after: incoming.retry_after.unwrap_or(DEFAULT_RETRY_AFTER),
+                response: response(),
+            }),
+            _ => Ok(incoming),
+        }
     }
 
     /// Performs the round trip and maps the statuses whose meaning does not
@@ -236,12 +255,13 @@ impl BazarrClient {
     )]
     pub(super) async fn execute(&self, outgoing: Outgoing) -> Result<Incoming> {
         let started = Instant::now();
+        let method = outgoing.method.clone();
         let result = self
             .inner
             .transport
             .execute(outgoing)
             .await
-            .and_then(check_status);
+            .and_then(|incoming| self.check_status(method, incoming));
         let elapsed_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
         match &result {
             Ok(incoming) => {
@@ -291,18 +311,6 @@ fn causes(error: &Error) -> Option<String> {
         source = cause.source();
     }
     (!causes.is_empty()).then(|| causes.join(": "))
-}
-
-/// Maps 401, 403 and 429 to their errors and passes any other status on.
-fn check_status(incoming: Incoming) -> Result<Incoming> {
-    match incoming.status {
-        StatusCode::UNAUTHORIZED => Err(Error::Authentication),
-        StatusCode::FORBIDDEN => Err(Error::Forbidden),
-        StatusCode::TOO_MANY_REQUESTS => Err(Error::RateLimited {
-            retry_after: incoming.retry_after.unwrap_or(DEFAULT_RETRY_AFTER),
-        }),
-        _ => Ok(incoming),
-    }
 }
 
 /// Holds how a response becomes an output: its decoder, a non-success
