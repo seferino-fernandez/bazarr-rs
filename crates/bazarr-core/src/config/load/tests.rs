@@ -59,6 +59,11 @@ struct AdapterSettings {
     enabled: bool,
 }
 
+/// Loads core's settings and the `[adapter]` table without any environment.
+fn load_adapter(overrides: ConfigOverrides) -> crate::Result<(Config, Extension)> {
+    Config::load_with_extension(overrides, &MapEnv::new(), &["adapter"])
+}
+
 #[test]
 fn defaults_apply_when_nothing_is_configured() {
     let config = Config::load_with_env(empty_config(), &MapEnv::new()).unwrap();
@@ -77,6 +82,8 @@ fn a_toml_error_never_quotes_the_api_key_from_the_file() {
         "api_key = \"leak-me\"\n[http\n",
         "api_key = leak-me\n",
         "[http]\ntimeout_secs = \"leak-me\"\n",
+        "\"leak-me\" = 1\n",
+        "[http]\n\"leak-me`, expected `x\" = 1\n",
     ] {
         let error = Config::load_with_env(file(&dir, text), &MapEnv::new()).unwrap_err();
         let rendered = format!("{error} {error:?} {error:#}");
@@ -112,13 +119,52 @@ fn a_toml_error_names_the_file_line_and_column() {
 }
 
 #[test]
-fn unknown_keys_and_tables_still_parse() {
+fn an_unknown_key_is_an_error_with_its_position() {
+    let top_level = "unknown key, expected one of `base_url`, `api_key`, `api_key_file`, \
+                     `log`, `http`, `adapter`";
     let dir = tempfile::tempdir().unwrap();
-    let overrides = file(
-        &dir,
-        "colour = \"blue\"\n[http]\nretries = 3\n[other]\nx = 1\n",
+    for (text, position, expected) in [
+        ("colour = \"blue\"\n", (1, 1), top_level),
+        ("[log]\n[other]\n[another]\n", (2, 2), top_level),
+        (
+            "[http]\nretries = 3\n",
+            (2, 1),
+            "unknown key, expected `timeout_secs` or `transfer_timeout_secs`",
+        ),
+        (
+            "[log]\nlevel = \"warn\"\nlevels = \"debug\"\n",
+            (3, 1),
+            "unknown key, expected `level`",
+        ),
+    ] {
+        let error = load_adapter(file(&dir, text)).unwrap_err();
+        let ConfigError::Toml {
+            line,
+            column,
+            message,
+            ..
+        } = config_error(error)
+        else {
+            panic!("expected a TOML error for {text:?}");
+        };
+        assert_eq!(line.zip(column), Some(position), "{text:?}");
+        assert_eq!(message, expected, "{text:?}");
+    }
+}
+
+#[test]
+fn a_table_is_accepted_only_from_a_caller_that_names_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let overrides = file(&dir, "[adapter]\nenabled = true\n");
+    let error = Config::load_with_env(overrides.clone(), &MapEnv::new()).unwrap_err();
+    assert!(
+        matches!(config_error(error), ConfigError::Toml { .. }),
+        "the table was not named"
     );
-    Config::load_with_env(overrides, &MapEnv::new()).unwrap();
+    load_adapter(overrides).unwrap();
+
+    let shared_with_the_mcp_server = file(&dir, "[mcp]\nread_only = true\n");
+    Config::load_with_env(shared_with_the_mcp_server, &MapEnv::new()).unwrap();
 }
 
 #[test]
@@ -273,8 +319,7 @@ fn the_default_path_is_unknown_without_either_directory() {
 fn an_extension_shares_the_one_file_read_with_core() {
     let dir = tempfile::tempdir().unwrap();
     let overrides = file(&dir, "api_key = \"file-key\"\n[adapter]\nenabled = true\n");
-    let (config, extension) =
-        Config::load_with_extension::<Extension>(overrides, &MapEnv::new()).unwrap();
+    let (config, extension) = load_adapter(overrides).unwrap();
     assert_eq!(api_key_of(&config), "file-key");
     assert!(extension.adapter.enabled);
 }
@@ -283,8 +328,7 @@ fn an_extension_shares_the_one_file_read_with_core() {
 fn an_extension_defaults_when_its_table_is_missing() {
     let dir = tempfile::tempdir().unwrap();
     for overrides in [empty_config(), file(&dir, "[log]\nlevel = \"warn\"\n")] {
-        let (_, extension) =
-            Config::load_with_extension::<Extension>(overrides, &MapEnv::new()).unwrap();
+        let (_, extension) = load_adapter(overrides).unwrap();
         assert!(!extension.adapter.enabled);
     }
 }
@@ -293,7 +337,7 @@ fn an_extension_defaults_when_its_table_is_missing() {
 fn an_extension_value_of_the_wrong_type_is_located_and_masked() {
     let dir = tempfile::tempdir().unwrap();
     let overrides = file(&dir, "[adapter]\nenabled = \"maybe\"\n");
-    let error = Config::load_with_extension::<Extension>(overrides, &MapEnv::new()).unwrap_err();
+    let error = load_adapter(overrides).unwrap_err();
     let ConfigError::Toml {
         line,
         column,

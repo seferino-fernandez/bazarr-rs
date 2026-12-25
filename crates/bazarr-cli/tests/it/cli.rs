@@ -665,6 +665,35 @@ fn log_level_config_enables_core_debug() {
 }
 
 #[test]
+fn the_config_file_may_hold_the_mcp_table_but_no_unknown_one() {
+    let config = std::env::temp_dir().join(format!(
+        "bazarr-cli-tables-test-{}.toml",
+        std::process::id()
+    ));
+    let run_with = |text: &str| {
+        std::fs::write(&config, text).unwrap();
+        let env = [("BAZARR_CONFIG", config.to_str().unwrap())];
+        spawn("table", &["status"], &env)
+    };
+    let shared = run_with("[mcp]\nread_only = true\n");
+    let misspelled = run_with("[mpc]\nread_only = true\n");
+    std::fs::remove_file(&config).unwrap();
+
+    assert!(
+        attempted_request().eval(shared.failure()),
+        "{}",
+        shared.stderr
+    );
+    assert!(
+        contains(" at line 1, column 2: unknown key, expected one of `base_url`")
+            .and(contains("`mcp`"))
+            .eval(misspelled.failure()),
+        "{}",
+        misspelled.stderr
+    );
+}
+
+#[test]
 fn quiet_flag_overrides_log_level_env() {
     let run = spawn("table", &["status", "-q"], &[("BAZARR_LOG_LEVEL", "debug")]);
     assert!(

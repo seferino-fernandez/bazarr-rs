@@ -347,8 +347,9 @@ connection is limited to a fixed 10 seconds.
 
 A malformed environment value, such as `BAZARR_HTTP_TIMEOUT_SECS=fast`, is an
 error naming the variable rather than a silent fall-through, and an invalid
-`config.toml` is reported by line and column without quoting the file. Unknown
-keys in the file are ignored.
+`config.toml` is reported by line and column without quoting the file. An unknown
+key is an error too, so a misspelled setting is never skipped. `bazarr` accepts
+the `[mcp]` table without checking what it holds.
 
 ## Logging
 

@@ -47,7 +47,7 @@ impl ConfirmDestructive {
 
 /// MCP-server-specific settings.
 #[derive(Debug, Clone, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub(crate) struct McpConfig {
     /// Expose and allow only tools advertised as read-only.
     pub read_only: bool,
@@ -111,7 +111,8 @@ impl ServerConfig {
         overrides: ConfigOverrides,
         env: &impl Env,
     ) -> bazarr_core::Result<Self> {
-        let (core, McpConfigFile { mut mcp }) = Config::load_with_extension(overrides, env)?;
+        let (core, McpConfigFile { mut mcp }) =
+            Config::load_with_extension(overrides, env, &["mcp"])?;
         apply_mcp_env(&mut mcp, env).map_err(Error::Config)?;
         Ok(Self { core, mcp })
     }
@@ -273,6 +274,18 @@ mod tests {
             assert_eq!((line, found), (Some(2), Some(column)), "{text:?}");
             assert!(!message.contains("maybe"), "{message}");
         }
+    }
+
+    #[test]
+    fn a_misspelled_setting_is_an_error_with_its_position() {
+        let error = load_text("[mcp]\nread_onyl = true\n").unwrap_err();
+        assert!(
+            error.to_string().ends_with(
+                " at line 2, column 1: unknown key, expected one of `read_only`, \
+                 `confirm_destructive`, `max_response_bytes`"
+            ),
+            "{error}"
+        );
     }
 
     #[test]

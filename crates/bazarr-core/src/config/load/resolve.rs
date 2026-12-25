@@ -53,8 +53,11 @@ pub struct ConfigOverrides {
     pub api_key: Option<SecretString>,
 }
 
-/// Holds the core settings of `config.toml`; unknown keys are ignored so
-/// adapters can keep their own tables in the same file.
+/// Names the keys of [`ConfigFile`].
+const CORE_KEYS: [&str; 5] = ["base_url", "api_key", "api_key_file", "log", "http"];
+
+/// Holds the core settings of `config.toml`. [`parse`] rejects unknown keys
+/// first, because only it knows which tables belong to the caller.
 #[derive(Default, Deserialize)]
 struct ConfigFile {
     base_url: Option<String>,
@@ -67,11 +70,13 @@ struct ConfigFile {
 }
 
 #[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct LogFile {
     level: Option<String>,
 }
 
 #[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct HttpFile {
     timeout_secs: Option<u64>,
     transfer_timeout_secs: Option<u64>,
@@ -83,13 +88,15 @@ impl Config {
     ///
     /// When no file is named and the default one does not exist, it is treated
     /// as empty, so defaults and the higher layers still produce a
-    /// configuration.
+    /// configuration. The `[mcp]` table of a file shared with `bazarr-mcp` is
+    /// accepted and left unread; any other unknown key is an error.
     ///
     /// # Errors
     ///
     /// Returns [`Error::Config`] when the configuration file cannot be read
     /// or a named one does not exist ([`ConfigError::File`]), the file is not
-    /// valid TOML ([`ConfigError::Toml`]), a `BAZARR_*` variable is malformed
+    /// valid TOML or has an unknown key ([`ConfigError::Toml`]), a
+    /// `BAZARR_*` variable is malformed
     /// ([`ConfigError::InvalidEnv`]), the winning API-key file cannot be read
     /// ([`ConfigError::SecretFile`]), the winning API key is blank
     /// ([`ConfigError::BlankApiKey`]), the winning base URL is invalid
@@ -130,15 +137,18 @@ impl Config {
     ///
     /// Returns the same errors as [`load`](Self::load).
     pub fn load_with_env(overrides: ConfigOverrides, env: &impl Env) -> Result<Self> {
-        Self::load_with_extension::<IgnoredAny>(overrides, env).map(|(config, _)| config)
+        // `bazarr-mcp` keeps its settings in the same file and checks them itself.
+        Self::load_with_extension::<IgnoredAny>(overrides, env, &["mcp"]).map(|(config, _)| config)
     }
 
     /// Loads configuration and the caller's own settings from one read of
     /// the configuration file.
     ///
-    /// `X` is deserialized from the whole document, so a type such as
-    /// `struct Extension { #[serde(default)] mcp: McpConfig }` picks out its
-    /// own table. When no file exists, `X` is [`Default::default`].
+    /// `tables` names the caller's top-level tables; any other key that is not
+    /// core's is an error. `X` is deserialized from the whole document, so a
+    /// type such as `struct Extension { #[serde(default)] mcp: McpConfig }`
+    /// picks out its own table. When no file exists, `X` is
+    /// [`Default::default`].
     ///
     /// # Examples
     ///
@@ -163,7 +173,8 @@ impl Config {
     ///     config: Some(file.path().to_path_buf()),
     ///     ..ConfigOverrides::default()
     /// };
-    /// let (config, extension) = Config::load_with_extension::<Extension>(overrides, &MapEnv::new())?;
+    /// let (config, extension) =
+    ///     Config::load_with_extension::<Extension>(overrides, &MapEnv::new(), &["tool"])?;
     ///
     /// assert_eq!(config.base_url.as_str(), "http://h:6767/");
     /// assert_eq!(extension.tool.limit, 7);
@@ -174,12 +185,16 @@ impl Config {
     ///
     /// Returns the same errors as [`load`](Self::load). A value that does not
     /// fit `X` is a [`ConfigError::Toml`] with its position.
-    pub fn load_with_extension<X>(overrides: ConfigOverrides, env: &impl Env) -> Result<(Self, X)>
+    pub fn load_with_extension<X>(
+        overrides: ConfigOverrides,
+        env: &impl Env,
+        tables: &[&str],
+    ) -> Result<(Self, X)>
     where
         X: DeserializeOwned + Default,
     {
         let (file, extension) = match read_config_file(overrides.config.as_deref(), env)? {
-            Some((path, text)) => parse(&path, &text)?,
+            Some((path, text)) => parse(&path, &text, tables)?,
             None => (ConfigFile::default(), X::default()),
         };
         Ok((resolve(file, overrides, env)?, extension))
@@ -278,10 +293,24 @@ pub fn default_config_path(config_dir: Option<&Path>, home_dir: Option<&Path>) -
 }
 
 /// Parses `text` once and deserializes both core's settings and `X` from it,
-/// so each error keeps its line and column.
-fn parse<X: DeserializeOwned>(path: &Path, text: &str) -> Result<(ConfigFile, X)> {
+/// so each error keeps its line and column. A top-level key that is neither
+/// core's nor one of `tables` is an error.
+fn parse<X: DeserializeOwned>(path: &Path, text: &str, tables: &[&str]) -> Result<(ConfigFile, X)> {
     let error = |e: &toml::de::Error| Error::Config(toml_error::describe(path, text, e));
     let document = toml::de::DeTable::parse(text).map_err(|e| error(&e))?;
+    let known: Vec<&str> = CORE_KEYS.iter().chain(tables).copied().collect();
+    let unknown = document
+        .get_ref()
+        .keys()
+        .filter(|key| !known.contains(&key.get_ref().as_ref()))
+        .map(toml::Spanned::span)
+        .min_by_key(|span| span.start);
+    if unknown.is_some() {
+        let expected = format!("one of `{}`", known.join("`, `"));
+        return Err(Error::Config(toml_error::unknown_key(
+            path, text, unknown, &expected,
+        )));
+    }
     let file =
         ConfigFile::deserialize(document.clone().into_deserializer()).map_err(|e| error(&e))?;
     let extension = X::deserialize(document.into_deserializer()).map_err(|e| error(&e))?;

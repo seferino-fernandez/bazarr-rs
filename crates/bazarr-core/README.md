@@ -16,8 +16,9 @@ Protocol server.
   `/api`, e.g. `/api/system/status`).
 - Layered `Config` loading (default `config` feature): CLI flag ->
   `BAZARR_*` env -> `BAZARR_*_FILE` secret files -> `config.toml` -> defaults.
-  `Config::load_with_extension` also hands a caller its own tables from the
-  same file read. The API key is a `secrecy::SecretString`.
+  An unknown key in the file is an error. `Config::load_with_extension` also
+  accepts the tables a caller names and hands them over from the same file
+  read. The API key is a `secrecy::SecretString`.
 - Typed error model (`Error`) covering transport failures, unreadable or
   undecodable response bodies, API errors, and rate limiting (HTTP 429).
 - Hand-written endpoint methods on resource handles covering system

@@ -1,6 +1,7 @@
 //! Describes a TOML error without quoting the configuration file.
 
 use crate::error::ConfigError;
+use std::ops::Range;
 use std::path::Path;
 
 /// Placeholder for a value quoted by a parser message.
@@ -12,10 +13,39 @@ const MASK: &str = "********";
 /// line can hold the API key, so only the message and span are used. The
 /// message itself still quotes values for type errors (``invalid type:
 /// integer `123`, expected a string``), so every `"..."` and `` `...` `` span in
-/// it is masked as well.
+/// it is masked as well. Only the keys expected in place of an unknown one are
+/// kept, because they come from the code.
 pub(super) fn describe(path: &Path, text: &str, error: &toml::de::Error) -> ConfigError {
-    let (line, column) = error
-        .span()
+    let message = error.message().trim_end();
+    let expected = message
+        .strip_prefix("unknown field `")
+        .and_then(|rest| rest.rsplit_once("`, expected "));
+    match expected {
+        Some((_key, expected)) => unknown_key(path, text, error.span(), expected),
+        None => locate(path, text, error.span(), mask_quoted(message)),
+    }
+}
+
+/// Builds the error for a key at `span` that is not one of the `expected`
+/// ones. The key itself is not named, because it is text from the file.
+pub(super) fn unknown_key(
+    path: &Path,
+    text: &str,
+    span: Option<Range<usize>>,
+    expected: &str,
+) -> ConfigError {
+    locate(
+        path,
+        text,
+        span,
+        format!("unknown key, expected {expected}"),
+    )
+}
+
+/// Builds a [`ConfigError::Toml`] that places `message` at the start of
+/// `span`.
+fn locate(path: &Path, text: &str, span: Option<Range<usize>>, message: String) -> ConfigError {
+    let (line, column) = span
         .map(|span| {
             let before = text.get(..span.start).unwrap_or(text);
             // `split` yields one more piece than there are newlines, so the
@@ -29,7 +59,7 @@ pub(super) fn describe(path: &Path, text: &str, error: &toml::de::Error) -> Conf
         path: path.to_path_buf(),
         line,
         column,
-        message: mask_quoted(error.message().trim_end()),
+        message,
     }
 }
 
