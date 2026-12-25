@@ -221,12 +221,7 @@ impl Run for ListSystemLogs {
     async fn call(client: &BazarrClient, params: ListLogsParams) -> Result<Page<SystemLogEntry>> {
         // Bazarr has no server-side paging for this endpoint, so the whole log
         // is fetched and only the entries asked for are decoded.
-        let start = params.paging.start() as usize;
-        let length = params
-            .paging
-            .length()
-            .map_or(usize::MAX, |length| length as usize);
-        Ok(client.logs().list_window(start, length).await?)
+        Ok(client.logs().list_window(params.paging).await?)
     }
 }
 

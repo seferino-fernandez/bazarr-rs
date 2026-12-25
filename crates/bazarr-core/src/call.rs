@@ -81,6 +81,20 @@ impl<T> Decode<T> {
     }
 }
 
+impl<T: DeserializeOwned + 'static> Decode<Page<T>> {
+    /// Cuts the page that `paging` asks for from a `{"data": [...]}` reply
+    /// holding every row, whose count is the page's total.
+    pub(crate) fn cut_page(paging: Paging) -> Self {
+        let (start, length) = paging.bounds();
+        Self::Window(Box::new(move |body| {
+            window::decode(body, start, length).map(|(data, total)| Page {
+                data,
+                total: total as u64,
+            })
+        }))
+    }
+}
+
 impl<T> fmt::Debug for Decode<T> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.kind().fmt(f)
@@ -185,14 +199,7 @@ impl<T: DeserializeOwned + 'static> Call<Page<T>> {
             return Self::page(path).query(query);
         }
         query.id_list(key, ids);
-        let (start, length) = paging.bounds();
-        let decode = Decode::Window(Box::new(move |body| {
-            window::decode(body, start, length).map(|(data, total)| Page {
-                data,
-                total: total as u64,
-            })
-        }));
-        Self::new(Method::GET, path, decode).query(query)
+        Self::new(Method::GET, path, Decode::cut_page(paging)).query(query)
     }
 }
 

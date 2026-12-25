@@ -214,7 +214,7 @@ pub(crate) fn request_table() -> Vec<Case> {
         ),
         row::<system::ListSystemLogs>(
             "system_logs_window",
-            capture(async |client| client.logs().list_window(25, 25).await),
+            capture(async |client| client.logs().list_window(Paging::window(25, 25)).await),
             expect(Method::GET, "/api/system/logs", &[]),
         ),
         row::<system::ClearSystemLogs>(

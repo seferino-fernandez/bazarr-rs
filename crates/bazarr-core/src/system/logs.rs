@@ -1,6 +1,6 @@
 use crate::Result;
 use crate::client::Logs;
-use crate::pagination::Page;
+use crate::pagination::{Page, Paging};
 use serde::Deserialize;
 use serde::Serialize;
 
@@ -46,13 +46,13 @@ impl Logs<'_> {
         self.client.send(build::system_logs()).await
     }
 
-    /// Fetches the log entries in `[start, start + length)`, newest first,
-    /// with the log's total entry count.
+    /// Fetches the log entries `paging` asks for, newest first, with the log's
+    /// total entry count.
     ///
     /// Sends the same `GET /api/system/logs` request as [`Logs::list`](Self::list): Bazarr has
-    /// no server-side paging here, so the whole log is still fetched. Entries outside the window
+    /// no server-side paging here, so the whole log is still fetched. Entries outside the page
     /// are skipped while decoding rather than built, so they are not checked against the entry
-    /// shape. A `start` at or past the end yields no entries.
+    /// shape. A page past the end has no entries.
     ///
     /// # Errors
     ///
@@ -66,10 +66,8 @@ impl Logs<'_> {
     ///
     /// This method is cancel safe. Dropping the future aborts the in-flight HTTP request with no
     /// server-side effect.
-    pub async fn list_window(self, start: usize, length: usize) -> Result<Page<SystemLogEntry>> {
-        self.client
-            .send(build::system_logs_window(start, length))
-            .await
+    pub async fn list_window(self, paging: Paging) -> Result<Page<SystemLogEntry>> {
+        self.client.send(build::system_logs_window(paging)).await
     }
 
     /// Rotates Bazarr's logs and clears the current log file.
@@ -101,21 +99,15 @@ impl Logs<'_> {
 /// without a server.
 pub(crate) mod build {
     use crate::call::{Call, Decode};
-    use crate::models::{Page, SystemLogEntry};
-    use crate::window;
+    use crate::models::{Page, Paging, SystemLogEntry};
     use reqwest::Method;
 
     pub(crate) fn system_logs() -> Call<Vec<SystemLogEntry>> {
         Call::envelope(Method::GET, &["api", "system", "logs"])
     }
 
-    pub(crate) fn system_logs_window(start: usize, length: usize) -> Call<Page<SystemLogEntry>> {
-        system_logs().decode_as(Decode::Window(Box::new(move |body| {
-            window::decode(body, start, length).map(|(data, total)| Page {
-                data,
-                total: total as u64,
-            })
-        })))
+    pub(crate) fn system_logs_window(paging: Paging) -> Call<Page<SystemLogEntry>> {
+        system_logs().decode_as(Decode::cut_page(paging))
     }
 
     pub(crate) fn system_logs_clear() -> Call<()> {
@@ -145,10 +137,12 @@ mod tests {
         let body = serde_json::to_vec(&serde_json::json!({ "data": lines })).unwrap();
         let all = build::system_logs().decode.apply(&body).unwrap();
         for (start, length) in [(0, 3), (2, 3), (4, 3), (5, 3), (7, 3), (10, 3), (0, 100)] {
-            let window = build::system_logs_window(start, length)
+            let paging = Paging::window(start, length);
+            let window = build::system_logs_window(paging)
                 .decode
                 .apply(&body)
                 .unwrap();
+            let (start, length) = (start as usize, length as usize);
             let expected: Vec<_> = all.iter().skip(start).take(length).cloned().collect();
             assert_eq!(window.data, expected, "start {start}, length {length}");
             assert_eq!(window.total, 7, "start {start}, length {length}");
@@ -158,7 +152,7 @@ mod tests {
     #[test]
     fn log_window_sends_the_same_request_as_the_whole_log() {
         assert_eq!(
-            wire(build::system_logs_window(3, 2)),
+            wire(build::system_logs_window(Paging::window(3, 2))),
             Wire {
                 decode: crate::call::DecodeKind::Window,
                 ..wire(build::system_logs())
@@ -169,11 +163,14 @@ mod tests {
     #[test]
     fn log_window_checks_only_the_entries_inside_it() {
         let body = br#"{"data": [{"message": "a"}, "not an entry", {"message": "c"}]}"#;
-        let window = build::system_logs_window(2, 5).decode.apply(body).unwrap();
+        let window = build::system_logs_window(Paging::window(2, 5))
+            .decode
+            .apply(body)
+            .unwrap();
         assert_eq!(window.total, 3);
         assert_eq!(window.data[0].message.as_deref(), Some("c"));
 
-        let error = build::system_logs_window(0, 2)
+        let error = build::system_logs_window(Paging::window(0, 2))
             .decode
             .apply(body)
             .unwrap_err();
