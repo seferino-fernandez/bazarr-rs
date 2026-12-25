@@ -46,10 +46,10 @@ pub struct Policy {
     /// Whether the operation's purpose is to remove or rewrite something.
     ///
     /// `Some(true)` is what both adapters confirm before running. A write
-    /// meant to add a subtitle, such as a download, grab or upload, is not
-    /// destructive even though it can replace a file for the same language;
-    /// its help says so instead. Running a system task is, because some tasks
-    /// remove data.
+    /// meant to add a subtitle (a download, grab, upload, translation or
+    /// extraction) is not destructive, even though it can replace a file for
+    /// the same language. The help of a download, grab or upload says so.
+    /// Running a system task is, because some tasks remove data.
     pub destructive: Option<bool>,
     /// Repeating the operation with the same input has no further effect.
     pub idempotent: bool,
