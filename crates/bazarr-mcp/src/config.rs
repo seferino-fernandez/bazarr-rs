@@ -125,7 +125,7 @@ fn apply_mcp_env(
     if let Some(read_only) = env_non_empty_bool(env, ENV_MCP_READ_ONLY)? {
         mcp.read_only = read_only;
     }
-    if let Some(value) = env_non_empty(env, ENV_MCP_CONFIRM_DESTRUCTIVE) {
+    if let Some(value) = env_non_empty(env, ENV_MCP_CONFIRM_DESTRUCTIVE)? {
         mcp.confirm_destructive = ConfirmDestructive::from_env(&value).ok_or(
             bazarr_core::error::ConfigError::InvalidEnv {
                 var: ENV_MCP_CONFIRM_DESTRUCTIVE,

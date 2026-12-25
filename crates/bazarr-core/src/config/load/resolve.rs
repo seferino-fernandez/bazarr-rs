@@ -2,7 +2,7 @@ use crate::Result;
 use crate::base_url::BaseUrl;
 use crate::config::toml_error;
 use crate::config::{Config, HttpConfig, LogConfig};
-use crate::env::{Env, SystemEnv, env_non_empty};
+use crate::env::{Env, SystemEnv, env_non_empty, env_non_empty_path};
 use crate::error::{ConfigError, Error};
 use secrecy::{ExposeSecret, SecretString};
 use serde::Deserialize;
@@ -231,7 +231,7 @@ impl Config {
 /// Returns the path that `--config` or `BAZARR_CONFIG` names.
 fn named_config_path(path: Option<&Path>, env: &impl Env) -> Option<PathBuf> {
     path.map(Path::to_path_buf)
-        .or_else(|| env_non_empty(env, ENV_CONFIG).map(PathBuf::from))
+        .or_else(|| env_non_empty_path(env, ENV_CONFIG))
 }
 
 /// Returns [`default_config_path`] for this platform's directories.
@@ -320,20 +320,28 @@ fn parse<X: DeserializeOwned>(path: &Path, text: &str, tables: &[&str]) -> Resul
 
 /// Layers `overrides` and the environment over the file's settings.
 fn resolve(file: ConfigFile, overrides: ConfigOverrides, env: &impl Env) -> Result<Config> {
-    let base_url = overrides
-        .base_url
-        .or_else(|| env_non_empty(env, ENV_BASE_URL))
-        .or(file.base_url)
-        .map(|url| BaseUrl::parse(&url).map_err(Error::Config))
-        .transpose()?
-        .unwrap_or_default();
+    let base_url = match overrides.base_url {
+        Some(url) => Some(url),
+        None => env_non_empty(env, ENV_BASE_URL)
+            .map_err(Error::Config)?
+            .or(file.base_url),
+    }
+    .map(|url| BaseUrl::parse(&url).map_err(Error::Config))
+    .transpose()?
+    .unwrap_or_default();
     let api_key = resolve_api_key(overrides.api_key, file.api_key, file.api_key_file, env)?;
     let defaults = HttpConfig::default();
     Ok(Config {
         base_url,
         api_key,
         log: LogConfig {
-            level: env_non_empty(env, ENV_LOG_LEVEL).or(file.log.level),
+            // Adapters ignore an unknown level with a warning, so one that is
+            // not valid Unicode is passed on instead of being an error here.
+            level: env
+                .get(ENV_LOG_LEVEL)
+                .filter(|level| !level.is_empty())
+                .map(|level| level.to_string_lossy().into_owned())
+                .or(file.log.level),
         },
         http: HttpConfig {
             timeout: seconds(env, ENV_TIMEOUT, file.http.timeout_secs)?.unwrap_or(defaults.timeout),
@@ -351,6 +359,7 @@ fn seconds(
     file: Option<NonZeroU64>,
 ) -> Result<Option<Duration>> {
     let from_env = env_non_empty(env, var)
+        .map_err(Error::Config)?
         .map(|value| {
             value.parse().map_err(|_parse_error| {
                 Error::Config(ConfigError::InvalidEnv {
@@ -378,12 +387,12 @@ fn resolve_api_key(
 ) -> Result<Option<SecretString>> {
     let (key, layer) = if let Some(v) = override_value {
         (v, "--api-key".to_string())
-    } else if let Some(v) = env_non_empty(env, ENV_API_KEY) {
+    } else if let Some(v) = env_non_empty(env, ENV_API_KEY).map_err(Error::Config)? {
         (SecretString::from(v), ENV_API_KEY.to_string())
-    } else if let Some(p) = env_non_empty(env, ENV_API_KEY_FILE) {
+    } else if let Some(p) = env_non_empty_path(env, ENV_API_KEY_FILE) {
         (
             read_secret_file(ENV_API_KEY_FILE, &p)?,
-            format!("{ENV_API_KEY_FILE} ({p})"),
+            format!("{ENV_API_KEY_FILE} ({})", p.display()),
         )
     } else {
         match (file_value, file_path) {
@@ -392,7 +401,7 @@ fn resolve_api_key(
             }
             (Some(v), None) => (v, "api_key in config.toml".to_string()),
             (None, Some(p)) => (
-                read_secret_file("api_key_file", &p)?,
+                read_secret_file("api_key_file", Path::new(&p))?,
                 "api_key_file in config.toml".to_string(),
             ),
             (None, None) => return Ok(None),
@@ -406,13 +415,13 @@ fn resolve_api_key(
 
 /// Reads a secret from the file that the `source` setting names and removes
 /// surrounding whitespace.
-fn read_secret_file(source: &'static str, path: &str) -> Result<SecretString> {
+fn read_secret_file(source: &'static str, path: &Path) -> Result<SecretString> {
     let raw = std::fs::read_to_string(path)
         .map(SecretString::from)
         .map_err(|error| {
             Error::Config(ConfigError::SecretFile {
                 source,
-                path: PathBuf::from(path),
+                path: path.to_path_buf(),
                 kind: error.kind(),
             })
         })?;

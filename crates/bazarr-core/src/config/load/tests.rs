@@ -4,6 +4,8 @@ use crate::env::MapEnv;
 use crate::error::{ConfigError, Error};
 use secrecy::{ExposeSecret, SecretString};
 use serde::Deserialize;
+#[cfg(unix)]
+use std::ffi::OsString;
 use std::path::Path;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -259,6 +261,43 @@ fn a_missing_winning_env_key_file_names_the_variable_and_the_path() {
     let rendered = error.to_string();
     assert!(rendered.contains("BAZARR_API_KEY_FILE"), "{rendered}");
     assert!(rendered.contains("/nonexistent"), "{rendered}");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_variable_that_is_not_unicode_does_not_count_as_unset() {
+    let value: OsString = std::os::unix::ffi::OsStringExt::from_vec(vec![b'/', 0xff]);
+    let load = |var: &str, overrides| {
+        let env = MapEnv::new().with(var, value.clone());
+        Config::load_with_env(overrides, &env)
+    };
+    for var in [
+        "BAZARR_BASE_URL",
+        "BAZARR_API_KEY",
+        "BAZARR_HTTP_TIMEOUT_SECS",
+    ] {
+        assert_eq!(
+            config_error(load(var, empty_config()).unwrap_err()),
+            ConfigError::InvalidEnv {
+                var,
+                expected: "valid Unicode"
+            }
+        );
+    }
+
+    // A path need not be Unicode, so it is used as it is.
+    let config_file = load("BAZARR_CONFIG", ConfigOverrides::default()).unwrap_err();
+    assert!(
+        matches!(config_error(config_file), ConfigError::File { path, .. } if path == Path::new(&value))
+    );
+    let key_file = load("BAZARR_API_KEY_FILE", empty_config()).unwrap_err();
+    assert!(
+        matches!(config_error(key_file), ConfigError::SecretFile { path, .. } if path == Path::new(&value))
+    );
+
+    // An adapter ignores an unknown level with a warning, so it has to see it.
+    let config = load("BAZARR_LOG_LEVEL", empty_config()).unwrap();
+    assert_eq!(config.log.level.as_deref(), Some("/\u{fffd}"));
 }
 
 #[test]

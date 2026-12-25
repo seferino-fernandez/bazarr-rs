@@ -122,7 +122,7 @@ impl MemoryBazarr {
         argv.extend(args.iter().map(ToString::to_string));
         let client = self.client();
         let result = tokio::task::spawn_blocking(move || {
-            let env = MapEnv::new().with("BAZARR_CONFIG", config.to_string_lossy());
+            let env = MapEnv::new().with("BAZARR_CONFIG", config);
             let mut out = Vec::new();
             let mut err = Vec::new();
             let code = bazarr_cli::run_with_client(

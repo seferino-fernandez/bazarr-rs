@@ -1,15 +1,19 @@
 //! Environment-variable sources used by the configuration loader.
 //!
 //! [`SystemEnv`] reads the process environment, while [`MapEnv`] provides a
-//! deterministic in-memory source. [`env_non_empty`], [`env_non_empty_u64`],
-//! and [`env_non_empty_bool`] apply the parsing rules used by
-//! [`Config`](crate::Config): an unset or empty value leaves the lower layer
-//! in charge, while a set but malformed value is a
+//! deterministic in-memory source. [`env_non_empty`], [`env_non_empty_path`],
+//! [`env_non_empty_u64`], and [`env_non_empty_bool`] apply the parsing rules
+//! used by [`Config`](crate::Config): an unset or empty value leaves the lower
+//! layer in charge, while a set but malformed value is a
 //! [`ConfigError::InvalidEnv`].
 
 use crate::error::ConfigError;
 use std::collections::HashMap;
+use std::ffi::OsString;
+use std::path::PathBuf;
 
+/// Describes the values [`env_non_empty`] accepts.
+const EXPECTED_UNICODE: &str = "valid Unicode";
 /// Describes the values [`env_non_empty_u64`] accepts.
 const EXPECTED_U64: &str = "a non-negative whole number";
 /// Describes the values [`env_non_empty_bool`] accepts.
@@ -22,10 +26,10 @@ const EXPECTED_BOOL: &str = "true/false, yes/no, on/off or 1/0";
 pub trait Env {
     /// Returns the raw value for a key, or `None` when it is unset.
     ///
-    /// Mirrors [`std::env::var`]`(key).ok()`: empty strings round-trip as
-    /// `Some("")`. Call sites that want to treat empty as missing should
-    /// layer [`env_non_empty`] on top.
-    fn get(&self, key: &str) -> Option<String>;
+    /// Mirrors [`std::env::var_os`]: empty strings round-trip as `Some("")`.
+    /// Call sites that want to treat empty as missing should layer
+    /// [`env_non_empty`] on top.
+    fn get(&self, key: &str) -> Option<OsString>;
 }
 
 /// Reads [`Env`] values from the current process environment.
@@ -33,8 +37,8 @@ pub trait Env {
 pub struct SystemEnv;
 
 impl Env for SystemEnv {
-    fn get(&self, key: &str) -> Option<String> {
-        std::env::var(key).ok()
+    fn get(&self, key: &str) -> Option<OsString> {
+        std::env::var_os(key)
     }
 }
 
@@ -49,12 +53,12 @@ impl Env for SystemEnv {
 /// use bazarr_core::env::{Env, MapEnv};
 ///
 /// let env = MapEnv::new().with("BAZARR_LOG_LEVEL", "debug");
-/// assert_eq!(env.get("BAZARR_LOG_LEVEL").as_deref(), Some("debug"));
+/// assert_eq!(env.get("BAZARR_LOG_LEVEL"), Some("debug".into()));
 /// assert_eq!(env.get("MISSING"), None);
 /// ```
 #[derive(Debug, Default, Clone)]
 pub struct MapEnv {
-    vars: HashMap<String, String>,
+    vars: HashMap<String, OsString>,
 }
 
 impl MapEnv {
@@ -68,7 +72,7 @@ impl MapEnv {
     pub fn with<K, V>(mut self, key: K, value: V) -> Self
     where
         K: Into<String>,
-        V: Into<String>,
+        V: Into<OsString>,
     {
         self.vars.insert(key.into(), value.into());
         self
@@ -76,7 +80,7 @@ impl MapEnv {
 }
 
 impl Env for MapEnv {
-    fn get(&self, key: &str) -> Option<String> {
+    fn get(&self, key: &str) -> Option<OsString> {
         self.vars.get(key).cloned()
     }
 }
@@ -93,11 +97,44 @@ impl Env for MapEnv {
 /// use bazarr_core::env::{MapEnv, env_non_empty};
 ///
 /// let env = MapEnv::new().with("SET", "value").with("EMPTY", "");
-/// assert_eq!(env_non_empty(&env, "SET").as_deref(), Some("value"));
-/// assert_eq!(env_non_empty(&env, "EMPTY"), None);
+/// assert_eq!(env_non_empty(&env, "SET")?.as_deref(), Some("value"));
+/// assert_eq!(env_non_empty(&env, "EMPTY")?, None);
+/// # Ok::<(), bazarr_core::error::ConfigError>(())
 /// ```
-pub fn env_non_empty(env: &impl Env, key: &str) -> Option<String> {
-    env.get(key).filter(|value| !value.is_empty())
+///
+/// # Errors
+///
+/// Returns [`ConfigError::InvalidEnv`] naming `key` when the value is not
+/// valid Unicode. The error never holds the value.
+pub fn env_non_empty(env: &impl Env, key: &'static str) -> Result<Option<String>, ConfigError> {
+    env.get(key)
+        .filter(|value| !value.is_empty())
+        .map(|value| {
+            value
+                .into_string()
+                .map_err(|_value| invalid(key, EXPECTED_UNICODE))
+        })
+        .transpose()
+}
+
+/// Returns the path in `key` from `env` if it is set and non-empty.
+///
+/// Unlike [`env_non_empty`] it cannot fail, because a path need not be valid
+/// Unicode.
+///
+/// # Examples
+///
+/// ```
+/// use bazarr_core::env::{MapEnv, env_non_empty_path};
+///
+/// let env = MapEnv::new().with("SET", "/run/key").with("EMPTY", "");
+/// assert_eq!(env_non_empty_path(&env, "SET"), Some("/run/key".into()));
+/// assert_eq!(env_non_empty_path(&env, "EMPTY"), None);
+/// ```
+pub fn env_non_empty_path(env: &impl Env, key: &str) -> Option<PathBuf> {
+    env.get(key)
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from)
 }
 
 /// Returns the value of `key` from `env` parsed as `u64`, if set.
@@ -126,7 +163,7 @@ pub fn env_non_empty(env: &impl Env, key: &str) -> Option<String> {
 /// Returns [`ConfigError::InvalidEnv`] naming `key` when the value is set and
 /// not a `u64`. The error never holds the value.
 pub fn env_non_empty_u64(env: &impl Env, key: &'static str) -> Result<Option<u64>, ConfigError> {
-    env_non_empty(env, key)
+    env_non_empty(env, key)?
         .map(|value| {
             value
                 .parse()
@@ -158,7 +195,7 @@ pub fn env_non_empty_u64(env: &impl Env, key: &'static str) -> Result<Option<u64
 /// Returns [`ConfigError::InvalidEnv`] naming `key` when the value is set and
 /// not one of the accepted spellings. The error never holds the value.
 pub fn env_non_empty_bool(env: &impl Env, key: &'static str) -> Result<Option<bool>, ConfigError> {
-    let Some(value) = env_non_empty(env, key) else {
+    let Some(value) = env_non_empty(env, key)? else {
         return Ok(None);
     };
     match value.trim().to_ascii_lowercase().as_str() {
