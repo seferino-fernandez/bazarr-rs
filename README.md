@@ -366,9 +366,10 @@ The level resolves the same way in both binaries, highest first:
 The default is errors only for `bazarr` and `info` for `bazarr-mcp`.
 `BAZARR_LOG_LEVEL` and `[log] level` accept `trace`, `debug`, `info`, `warn`,
 `error` or `off`; any other value is ignored with a one-line warning on stderr.
-`bazarr` applies the resolved level to `bazarr_core`, `bazarr_catalog` and
-`bazarr_cli`, and colours its log lines only when stderr is a terminal and
-`NO_COLOR` is unset. `RUST_LOG` replaces that whole filter and uses the
+An invalid `RUST_LOG` is ignored with a warning too, and an empty one counts as
+unset. Log lines are coloured only when stderr is a terminal and `NO_COLOR` is
+unset. `bazarr` applies the resolved level to `bazarr_core`, `bazarr_catalog`
+and `bazarr_cli`. `RUST_LOG` replaces that whole filter and uses the
 [`tracing-subscriber` filter syntax](https://docs.rs/tracing-subscriber/latest/tracing_subscriber/filter/struct.EnvFilter.html),
 for example `RUST_LOG=bazarr_core=debug`.
 
