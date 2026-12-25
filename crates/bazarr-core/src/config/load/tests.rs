@@ -115,7 +115,7 @@ fn a_toml_error_names_the_file_line_and_column() {
     };
     assert_eq!(named, path);
     assert_eq!((line, column), (Some(3), Some(16)));
-    assert!(message.contains("expected u64"), "{message}");
+    assert!(message.contains("expected a nonzero u64"), "{message}");
 }
 
 #[test]
@@ -169,35 +169,40 @@ fn a_table_is_accepted_only_from_a_caller_that_names_it() {
 
 #[test]
 fn an_invalid_timeout_variable_is_a_typed_error_naming_it() {
-    let env = MapEnv::new().with("BAZARR_HTTP_TIMEOUT_SECS", "fast");
-    let error = config_error(Config::load_with_env(empty_config(), &env).unwrap_err());
-    assert!(
-        matches!(
-            error,
-            ConfigError::InvalidEnv {
-                var: "BAZARR_HTTP_TIMEOUT_SECS",
-                ..
-            }
-        ),
-        "{error:?}"
-    );
-    assert!(!format!("{error} {error:?}").contains("fast"));
+    for var in [
+        "BAZARR_HTTP_TIMEOUT_SECS",
+        "BAZARR_HTTP_TRANSFER_TIMEOUT_SECS",
+    ] {
+        for value in ["fast", "-1", "0"] {
+            let env = MapEnv::new().with(var, value);
+            let error = Config::load_with_env(empty_config(), &env).unwrap_err();
+            assert_eq!(
+                config_error(error),
+                ConfigError::InvalidEnv {
+                    var,
+                    expected: "a whole number of seconds, at least 1"
+                },
+                "{value}"
+            );
+        }
+    }
 }
 
 #[test]
-fn an_invalid_transfer_timeout_variable_is_a_typed_error_naming_it() {
-    let env = MapEnv::new().with("BAZARR_HTTP_TRANSFER_TIMEOUT_SECS", "-1");
-    let error = config_error(Config::load_with_env(empty_config(), &env).unwrap_err());
-    assert!(
-        matches!(
-            error,
-            ConfigError::InvalidEnv {
-                var: "BAZARR_HTTP_TRANSFER_TIMEOUT_SECS",
-                ..
-            }
-        ),
-        "{error:?}"
-    );
+fn a_zero_timeout_in_the_file_is_an_error_with_its_position() {
+    let dir = tempfile::tempdir().unwrap();
+    for key in ["timeout_secs", "transfer_timeout_secs"] {
+        let overrides = file(&dir, &format!("[http]\n{key} = 0\n"));
+        let error = Config::load_with_env(overrides, &MapEnv::new()).unwrap_err();
+        assert!(
+            matches!(
+                config_error(error),
+                ConfigError::Toml { line: Some(2), column: Some(column), .. }
+                    if column == key.len() + 4
+            ),
+            "{key}"
+        );
+    }
 }
 
 #[test]

@@ -2,12 +2,13 @@ use crate::Result;
 use crate::base_url::BaseUrl;
 use crate::config::toml_error;
 use crate::config::{Config, HttpConfig, LogConfig};
-use crate::env::{Env, SystemEnv, env_non_empty, env_non_empty_u64};
+use crate::env::{Env, SystemEnv, env_non_empty};
 use crate::error::{ConfigError, Error};
 use secrecy::{ExposeSecret, SecretString};
 use serde::Deserialize;
 use serde::de::{DeserializeOwned, IgnoredAny, IntoDeserializer};
 use std::io;
+use std::num::NonZeroU64;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -78,8 +79,8 @@ struct LogFile {
 #[derive(Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct HttpFile {
-    timeout_secs: Option<u64>,
-    transfer_timeout_secs: Option<u64>,
+    timeout_secs: Option<NonZeroU64>,
+    transfer_timeout_secs: Option<NonZeroU64>,
 }
 
 impl Config {
@@ -342,12 +343,26 @@ fn resolve(file: ConfigFile, overrides: ConfigOverrides, env: &impl Env) -> Resu
     })
 }
 
-/// Returns the duration from `var`, or else from the file.
-fn seconds(env: &impl Env, var: &'static str, file: Option<u64>) -> Result<Option<Duration>> {
-    Ok(env_non_empty_u64(env, var)
-        .map_err(Error::Config)?
+/// Returns the duration from `var`, or else from the file. Zero is an error in
+/// both, because every request would fail at once.
+fn seconds(
+    env: &impl Env,
+    var: &'static str,
+    file: Option<NonZeroU64>,
+) -> Result<Option<Duration>> {
+    let from_env = env_non_empty(env, var)
+        .map(|value| {
+            value.parse().map_err(|_parse_error| {
+                Error::Config(ConfigError::InvalidEnv {
+                    var,
+                    expected: "a whole number of seconds, at least 1",
+                })
+            })
+        })
+        .transpose()?;
+    Ok(from_env
         .or(file)
-        .map(Duration::from_secs))
+        .map(|seconds: NonZeroU64| Duration::from_secs(seconds.get())))
 }
 
 /// Resolves the API key from the highest layer that supplies one.
