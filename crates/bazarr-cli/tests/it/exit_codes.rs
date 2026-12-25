@@ -347,6 +347,20 @@ fn man_rejects_a_machine_output_format_before_writing() {
 }
 
 #[test]
+fn man_names_the_directory_it_cannot_write_to() {
+    // A regular file cannot hold a directory.
+    let dir = empty_config().join("man");
+    let dir = dir.to_str().unwrap();
+    let ran = run(&MemoryBazarr::new(), "table", &["man", dir]);
+    ran.assert_code(RUNTIME);
+    let stderr = ran.stderr();
+    assert!(
+        stderr.starts_with(&format!("bazarr: writing output: {dir}: ")),
+        "{stderr}"
+    );
+}
+
+#[test]
 fn a_not_found_error_adds_a_hint_line() {
     let bazarr = MemoryBazarr::with_response(
         Method::POST,
