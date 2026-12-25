@@ -1,7 +1,7 @@
 //! Server startup: completions, man pages, config, logging, then serve.
 
 use std::fmt::Display;
-use std::io::{IsTerminal, stderr};
+use std::io::{IsTerminal, stderr, stdout};
 use std::process::ExitCode;
 
 use bazarr_core::BazarrClient;
@@ -37,8 +37,8 @@ pub(crate) async fn run() -> ExitCode {
 async fn start(args: Args) -> Result<(), String> {
     // Static completion scripts need no config.
     if let Some(Command::Completions { shell }) = &args.command {
-        completions::run(*shell, Args::command());
-        return Ok(());
+        return completions::run(*shell, Args::command(), &mut stdout())
+            .map_err(|error| format!("could not write the completion script: {error}"));
     }
 
     // Man pages need no config.
