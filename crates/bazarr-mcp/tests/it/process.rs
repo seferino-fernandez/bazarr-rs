@@ -103,6 +103,13 @@ fn an_empty_rust_log_counts_as_unset() {
 }
 
 #[test]
+fn a_piped_log_has_no_colour_codes() {
+    let stderr = logged_with("info");
+    assert!(stderr.contains("bazarr-mcp starting"), "stderr: {stderr}");
+    assert!(!stderr.contains('\u{1b}'), "stderr: {stderr:?}");
+}
+
+#[test]
 fn a_config_failure_is_one_public_line_and_exit_status_1() {
     let dir = tempfile::tempdir().unwrap();
     let config = dir.path().join("config.toml");

@@ -1,7 +1,7 @@
 //! Server startup: completions, man pages, config, logging, then serve.
 
 use std::fmt::Display;
-use std::io::stderr;
+use std::io::{IsTerminal, stderr};
 use std::process::ExitCode;
 
 use bazarr_core::BazarrClient;
@@ -74,10 +74,14 @@ async fn start(args: Args) -> Result<(), String> {
 }
 
 /// Installs the global log subscriber, which writes to stderr because stdout
-/// carries the MCP protocol. Fails if the process already has one.
+/// carries the MCP protocol, in colour only when a person reads it on a
+/// terminal. Fails if the process already has one.
 fn init_logging(filter: EnvFilter) -> Result<(), String> {
+    let colour =
+        stderr().is_terminal() && std::env::var_os("NO_COLOR").is_none_or(|value| value.is_empty());
     tracing_subscriber::fmt()
         .with_writer(stderr)
+        .with_ansi(colour)
         .with_env_filter(filter)
         .try_init()
         .map_err(|error| format!("could not start logging: {error}"))
