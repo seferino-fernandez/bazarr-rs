@@ -148,7 +148,7 @@ operation! {
         name: "bazarr_sync_metadata",
         title: "Sync metadata",
         about: "Re-sync a series' or movie's metadata from Sonarr or Radarr (not subtitle sync)",
-        policy: CLOSED_UPDATE,
+        policy: EXTERNAL_ACTION,
         queued: false,
         cli: [["series", "sync"] => SeriesTarget, ["movies", "sync"] => MovieTarget],
         mcp: "Re-sync a series' metadata from Sonarr or a movie's from Radarr (Bazarr sync). This refreshes the library record; it is NOT subtitle sync (see bazarr_sync_subtitles). Targets one Sonarr series (`series_id`) or Radarr movie (`movie_id`).",

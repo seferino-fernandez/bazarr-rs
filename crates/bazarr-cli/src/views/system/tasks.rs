@@ -1,7 +1,7 @@
 //! The views of `system tasks`.
 
 use bazarr_catalog::NoArgs;
-use bazarr_catalog::ops::system;
+use bazarr_catalog::ops::system::{self, RunTaskParams};
 use bazarr_core::models::SystemTask;
 
 use crate::output::Outcome;
@@ -22,7 +22,9 @@ impl View for system::ListSystemTasks {
     }
 }
 
-receipt_views!(system::RunSystemTask);
+receipt_views!(
+    system::RunSystemTask => |params: &RunTaskParams| format!("run system task {}", params.taskid),
+);
 
 fn task_rows(tasks: &[SystemTask]) -> Vec<[String; 5]> {
     tasks

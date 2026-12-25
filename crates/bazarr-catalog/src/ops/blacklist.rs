@@ -83,7 +83,7 @@ operation! {
         name: "bazarr_add_blacklist",
         title: "Add blacklist entry",
         about: "Blacklists a subtitle of an episode or movie, deleting its file",
-        policy: DELETE,
+        policy: DESTRUCTIVE_EXTERNAL_ACTION,
         queued: false,
         cli: [["episodes", "blacklist", "add"] => AddBlacklistArgs<EpisodeTarget>, ["movies", "blacklist", "add"] => AddBlacklistArgs<MovieTarget>],
         mcp: "Blacklist an episode or movie subtitle: bans it, DELETES the current subtitle file, and queues a search for a replacement as a job. The provider/subs_id/language/subtitles_path come from a bazarr_list_history row.",

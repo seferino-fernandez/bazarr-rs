@@ -27,7 +27,7 @@ fn policy_table() -> Vec<Row> {
         row::<system::ListSystemReleases>(Policy::READ, false),
         row::<system::GetSystemBadges>(Policy::READ, false),
         row::<system::ListSystemTasks>(Policy::READ, false),
-        row::<system::RunSystemTask>(Policy::CLOSED_UPDATE, true),
+        row::<system::RunSystemTask>(Policy::DESTRUCTIVE_EXTERNAL_ACTION, true),
         row::<system::ListSystemLogs>(Policy::READ, false),
         row::<system::ClearSystemLogs>(Policy::DELETE, false),
         row::<system::ListSystemJobs>(Policy::READ, false),
@@ -40,13 +40,13 @@ fn policy_table() -> Vec<Row> {
         row::<system::ListSystemAnnouncements>(Policy::READ, false),
         row::<system::DismissSystemAnnouncement>(Policy::CLOSED_UPDATE, false),
         row::<system::TestSystemWebhook>(Policy::EXTERNAL_ACTION, false),
-        row::<system::BrowseSystemFilesystem>(Policy::READ, false),
+        row::<system::BrowseSystemFilesystem>(Policy::SEARCH, false),
         row::<library::ScanDisk>(Policy::CLOSED_UPDATE, false),
         row::<library::SearchMissing>(Policy::EXTERNAL_ACTION, true),
-        row::<library::SyncMetadata>(Policy::CLOSED_UPDATE, false),
+        row::<library::SyncMetadata>(Policy::EXTERNAL_ACTION, false),
         row::<library::SearchWanted>(Policy::EXTERNAL_ACTION, true),
         row::<blacklist::ListBlacklist>(Policy::READ, false),
-        row::<blacklist::AddBlacklist>(Policy::DELETE, false),
+        row::<blacklist::AddBlacklist>(Policy::DESTRUCTIVE_EXTERNAL_ACTION, false),
         row::<blacklist::DeleteBlacklist>(Policy::DELETE, false),
         row::<history::ListHistory>(Policy::READ, false),
         row::<history::GetHistoryStats>(Policy::READ, false),
@@ -65,13 +65,13 @@ fn policy_table() -> Vec<Row> {
         row::<subtitles::SyncSubtitles>(Policy::DESTRUCTIVE_EXTERNAL_ACTION, true),
         row::<subtitles::TranslateSubtitles>(Policy::EXTERNAL_ACTION, true),
         row::<subtitles::ExtractSubtitles>(Policy::EXTERNAL_ACTION, true),
-        row::<subtitles::ApplySubtitlesMod>(Policy::DESTRUCTIVE_UPDATE, false),
+        row::<subtitles::ApplySubtitlesMod>(Policy::DESTRUCTIVE_EDIT, false),
         row::<subtitles::ListMediaTracks>(Policy::READ, false),
         row::<subtitles::GuessSubtitlesInfo>(Policy::READ, false),
         row::<subtitles::ListSubtitlesCues>(Policy::READ, false),
         row::<subtitles::DownloadSubtitles>(Policy::EXTERNAL_ACTION, true),
         row::<subtitles::DeleteSubtitles>(Policy::DELETE, false),
-        row::<subtitles::UploadSubtitles>(Policy::CLOSED_UPDATE, true),
+        row::<subtitles::UploadSubtitles>(Policy::EXTERNAL_ACTION, true),
         row::<library::ListWanted>(Policy::READ, false),
     ]
 }
@@ -96,13 +96,14 @@ fn the_policy_table_covers_every_operation() {
 }
 
 #[test]
-fn the_destructive_operations_are_the_ten_that_remove_or_rewrite_data() {
+fn the_destructive_operations_are_the_eleven_meant_to_remove_or_rewrite_data() {
     let destructive: BTreeSet<&str> = policy_table()
         .into_iter()
         .filter(|(_, _, spec)| spec.policy.destructive == Some(true))
         .map(|(name, ..)| name)
         .collect();
     let expected = BTreeSet::from([
+        system::RunSystemTask::SPEC.name,
         system::ClearSystemLogs::SPEC.name,
         system::EmptySystemJobQueue::SPEC.name,
         system::DeleteSystemJob::SPEC.name,
@@ -114,7 +115,7 @@ fn the_destructive_operations_are_the_ten_that_remove_or_rewrite_data() {
         subtitles::ApplySubtitlesMod::SPEC.name,
         subtitles::DeleteSubtitles::SPEC.name,
     ]);
-    assert_eq!(expected.len(), 10);
+    assert_eq!(expected.len(), 11);
     assert_eq!(destructive, expected);
 }
 
@@ -167,6 +168,10 @@ fn each_preset_sets_its_four_hints() {
     assert_eq!(
         hints(Policy::DESTRUCTIVE_UPDATE),
         (false, Some(true), true, false)
+    );
+    assert_eq!(
+        hints(Policy::DESTRUCTIVE_EDIT),
+        (false, Some(true), false, false)
     );
     assert_eq!(
         hints(Policy::DESTRUCTIVE_EXTERNAL_ACTION),

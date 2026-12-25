@@ -5,7 +5,7 @@ expression: inventory(&tools)
 bazarr_browse_system_filesystem
   cli: system filesystem browse
   title: Browse system filesystem
-  hints: read_only=true destructive=false idempotent=true open_world=false
+  hints: read_only=true destructive=false idempotent=true open_world=true
   properties: page, page_size, path, source
   output schema: 1372 bytes
 bazarr_get_history_stats

@@ -41,6 +41,7 @@ confirmation prompt, which asks before any operation whose `destructive` is
 | `CLOSED_UPDATE` | | | yes | |
 | `EXTERNAL_ACTION` | | | | yes |
 | `DESTRUCTIVE_UPDATE` | | yes | yes | |
+| `DESTRUCTIVE_EDIT` | | yes | | |
 | `DESTRUCTIVE_EXTERNAL_ACTION` | | yes | | yes |
 | `DELETE` | | yes | yes | |
 

@@ -415,7 +415,7 @@ mod tests {
     /// The tools that need confirmation, by name: a second declaration that
     /// catches a tool mapped to the wrong operation, which every other test
     /// would accept because it reads the same catalogue.
-    const DESTRUCTIVE_TOOLS: [&str; 10] = [
+    const DESTRUCTIVE_TOOLS: [&str; 11] = [
         "bazarr_add_blacklist",
         "bazarr_apply_subtitles_mod",
         "bazarr_clear_profile",
@@ -425,6 +425,7 @@ mod tests {
         "bazarr_delete_system_backup",
         "bazarr_delete_system_job",
         "bazarr_empty_system_job_queue",
+        "bazarr_run_system_task",
         "bazarr_sync_subtitles",
     ];
 

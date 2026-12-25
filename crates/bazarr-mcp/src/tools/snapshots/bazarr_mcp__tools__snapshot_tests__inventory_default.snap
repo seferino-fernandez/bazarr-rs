@@ -5,19 +5,19 @@ expression: inventory(&tools)
 bazarr_add_blacklist
   cli: episodes blacklist add, movies blacklist add
   title: Add blacklist entry
-  hints: read_only=false destructive=true idempotent=true open_world=false
+  hints: read_only=false destructive=true idempotent=false open_world=true
   properties: id*, language*, media_type*, provider*, series_id, subs_id*, subtitles_path*
   output schema: 784 bytes
 bazarr_apply_subtitles_mod
   cli: subtitles apply-mod
   title: Apply mod to subtitles
-  hints: read_only=false destructive=true idempotent=true open_world=false
+  hints: read_only=false destructive=true idempotent=false open_world=false
   properties: id*, language*, media_type*, mod_name*, path*
   output schema: 784 bytes
 bazarr_browse_system_filesystem
   cli: system filesystem browse
   title: Browse system filesystem
-  hints: read_only=true destructive=false idempotent=true open_world=false
+  hints: read_only=true destructive=false idempotent=true open_world=true
   properties: page, page_size, path, source
   output schema: 1372 bytes
 bazarr_clear_profile
@@ -245,7 +245,7 @@ bazarr_reset_providers
 bazarr_run_system_task
   cli: system tasks run
   title: Run system task
-  hints: read_only=false destructive=false idempotent=true open_world=false
+  hints: read_only=false destructive=true idempotent=false open_world=true
   properties: taskid*
   output schema: 784 bytes
 bazarr_scan_disk
@@ -287,7 +287,7 @@ bazarr_set_profile
 bazarr_sync_metadata
   cli: series sync, movies sync
   title: Sync metadata
-  hints: read_only=false destructive=false idempotent=true open_world=false
+  hints: read_only=false destructive=false idempotent=false open_world=true
   properties: media_type*, movie_id, series_id
   output schema: 784 bytes
 bazarr_sync_subtitles
@@ -311,7 +311,7 @@ bazarr_translate_subtitles
 bazarr_upload_subtitles
   cli: episodes subtitles upload, movies subtitles upload
   title: Upload subtitle
-  hints: read_only=false destructive=false idempotent=true open_world=false
+  hints: read_only=false destructive=false idempotent=false open_world=true
   properties: file_path*, forced, hi, id*, language*, media_type*, series_id
   output schema: 784 bytes
 52 tools

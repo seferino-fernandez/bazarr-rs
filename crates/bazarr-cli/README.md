@@ -118,8 +118,8 @@ usage error, as does `man`.
 
 Commands that perform a destructive operation,
 such as deleting subtitles, changing the blacklist, syncing or modding a subtitle in
-place, clearing logs, emptying or deleting jobs, deleting a backup, and clearing a
-language profile, ask for confirmation before they send anything. Each one says so in
+place, running a system task, clearing logs, emptying or deleting jobs, deleting a
+backup, and clearing a language profile, ask for confirmation before they send anything. Each one says so in
 its `--help`.
 
 When stdin is a terminal, the command names the operation on stderr and asks

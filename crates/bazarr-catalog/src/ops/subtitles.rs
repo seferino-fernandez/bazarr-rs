@@ -432,7 +432,7 @@ operation! {
         title: "Apply mod to subtitles",
         about: "Apply a subtitle mod to an external subtitle",
         long_about: "Apply a subtitle mod to an external subtitle.\n\nCommon mods: `remove_HI`, `remove_tags`, `OCR_fixes`, `common`, `fix_uppercase`.\n\nAsks for confirmation before sending; `--yes` skips it.",
-        policy: DESTRUCTIVE_UPDATE,
+        policy: DESTRUCTIVE_EDIT,
         queued: false,
         cli: [["subtitles", "apply-mod"] => ApplyModArgs],
         mcp: "Apply a subtitle mod (e.g. `remove_HI`, `OCR_fixes`, `common`) to an external subtitle. This REWRITES the subtitle file in place and cannot be undone. `path` comes from the item's `subtitles` list.",
@@ -738,7 +738,7 @@ operation! {
         queued: true,
         cli: [["episodes", "subtitles", "download"] => DownloadArgs<EpisodeTarget>, ["movies", "subtitles", "download"] => DownloadArgs<MovieTarget>],
         examples: ["bazarr episodes subtitles download 345 --series-id 12 --language en", "bazarr episodes subtitles download 345 --series-id 12 --language en --hi", "bazarr movies subtitles download 7 --language fr --forced", "bazarr movies subtitles download 7 --language en --hi"],
-        mcp: "Auto-download the best provider subtitle for an episode or movie. Bazarr queues the search as a job; success means it was queued, so check `bazarr_list_system_jobs` for the result.",
+        mcp: "Auto-download the best provider subtitle for an episode or movie. An existing subtitle file for the same language can be replaced, and Bazarr keeps no backup. Bazarr queues the search as a job; success means it was queued, so check `bazarr_list_system_jobs` for the result.",
     }
 }
 
@@ -808,8 +808,9 @@ impl<T: MediaArgs + Send + 'static> CliArgs<DownloadSubtitles> for DownloadArgs<
         let about = format!("Auto-download a subtitle for {}", T::ONE);
         Some(LeafHelp {
             long_about: Some(format!(
-                "{about}.\n\nBazarr queues the search as a job; check `bazarr system jobs list` \
-                 for the result."
+                "{about}.\n\nAn existing subtitle file for the same language can be replaced, and \
+                 Bazarr keeps no backup. Bazarr queues the search as a job; check `bazarr system \
+                 jobs list` for the result."
             )),
             about,
         })
@@ -941,10 +942,10 @@ operation! {
         name: "bazarr_upload_subtitles",
         title: "Upload subtitle",
         about: "Uploads a subtitle file for an episode or movie",
-        policy: CLOSED_UPDATE,
+        policy: EXTERNAL_ACTION,
         queued: true,
         cli: [["episodes", "subtitles", "upload"] => UploadArgs<EpisodeTarget>, ["movies", "subtitles", "upload"] => UploadArgs<MovieTarget>],
-        mcp: "Upload a local subtitle file for an episode or movie. `file_path` is read on the host running this server and must keep a valid subtitle extension (.srt, .ass, ...). Bazarr saves it in a queued job; success means the file was received, so check `bazarr_list_system_jobs` for the result.",
+        mcp: "Upload a local subtitle file for an episode or movie. `file_path` is read on the host running this server and must keep a valid subtitle extension (.srt, .ass, ...). An existing subtitle file for the same language can be replaced, and Bazarr keeps no backup. Bazarr saves the upload in a queued job; success means the file was received, so check `bazarr_list_system_jobs` for the result.",
     }
 }
 
@@ -1021,8 +1022,9 @@ impl<T: MediaArgs + Send + 'static> CliArgs<UploadSubtitles> for UploadArgs<T> {
         Some(LeafHelp {
             long_about: Some(format!(
                 "{about}.\n\nThe file must keep a valid subtitle extension (`.srt`, `.ass`, \
-                 ...); Bazarr validates the format from the filename. Bazarr saves the file in a \
-                 queued job; check `bazarr system jobs list` for the result."
+                 ...); Bazarr validates the format from the filename. An existing subtitle file \
+                 for the same language can be replaced, and Bazarr keeps no backup. Bazarr saves \
+                 the upload in a queued job; check `bazarr system jobs list` for the result."
             )),
             about,
         })

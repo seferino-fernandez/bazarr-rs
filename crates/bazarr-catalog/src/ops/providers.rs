@@ -100,7 +100,7 @@ operation! {
         policy: EXTERNAL_ACTION,
         queued: true,
         cli: [["episodes", "subtitles", "grab"] => GrabArgs<EpisodeTarget>, ["movies", "subtitles", "grab"] => GrabArgs<MovieTarget>],
-        mcp: "Grab a provider subtitle for an episode or movie. Pass `provider` and the opaque `subtitle` id verbatim from bazarr_search_subtitles. Bazarr queues the download as a job; success means it was queued, so check `bazarr_list_system_jobs` for the result.",
+        mcp: "Grab a provider subtitle for an episode or movie. Pass `provider` and the opaque `subtitle` id verbatim from bazarr_search_subtitles. An existing subtitle file for the same language can be replaced, and Bazarr keeps no backup. Bazarr queues the download as a job; success means it was queued, so check `bazarr_list_system_jobs` for the result.",
     }
 }
 
@@ -191,8 +191,9 @@ impl<T: MediaArgs + Send + 'static> CliArgs<GrabSubtitles> for GrabArgs<T> {
         Some(LeafHelp {
             long_about: Some(format!(
                 "{about}.\n\nPass `--provider` and `--subtitle` verbatim from `{} \
-                 subtitles search --output json`. Bazarr queues the download as a job; check \
-                 `bazarr system jobs list` for the result.",
+                 subtitles search --output json`. An existing subtitle file for the same \
+                 language can be replaced, and Bazarr keeps no backup. Bazarr queues the download \
+                 as a job; check `bazarr system jobs list` for the result.",
                 T::GROUP
             )),
             about,

@@ -559,6 +559,8 @@ Run a scheduled task now, by its task id (the `Task Id` column).
 
 Bazarr answers before the task runs. A task that is already running is skipped without an error, and `update_bazarr` never shows in `bazarr system jobs list`. Bazarr answers an unknown task id with HTTP 500.
 
+Asks for confirmation before sending; `--yes` skips it.
+
 Usage: bazarr system tasks run [OPTIONS] <TASKID>
 
 Arguments:
@@ -2527,7 +2529,7 @@ Examples:
 ==== bazarr episodes subtitles grab
 Grab a provider subtitle for an episode.
 
-Pass `--provider` and `--subtitle` verbatim from `episodes subtitles search --output json`. Bazarr queues the download as a job; check `bazarr system jobs list` for the result.
+Pass `--provider` and `--subtitle` verbatim from `episodes subtitles search --output json`. An existing subtitle file for the same language can be replaced, and Bazarr keeps no backup. Bazarr queues the download as a job; check `bazarr system jobs list` for the result.
 
 Usage: bazarr episodes subtitles grab [OPTIONS] --series-id <SERIES_ID> --provider <PROVIDER> --subtitle <SUBTITLE> <EPISODE_ID>
 
@@ -2596,7 +2598,7 @@ Global options:
 ==== bazarr episodes subtitles download
 Auto-download a subtitle for an episode.
 
-Bazarr queues the search as a job; check `bazarr system jobs list` for the result.
+An existing subtitle file for the same language can be replaced, and Bazarr keeps no backup. Bazarr queues the search as a job; check `bazarr system jobs list` for the result.
 
 Usage: bazarr episodes subtitles download [OPTIONS] --series-id <SERIES_ID> --language <LANGUAGE> <EPISODE_ID>
 
@@ -2729,7 +2731,7 @@ Global options:
 ==== bazarr episodes subtitles upload
 Upload a local subtitle file for an episode.
 
-The file must keep a valid subtitle extension (`.srt`, `.ass`, ...); Bazarr validates the format from the filename. Bazarr saves the file in a queued job; check `bazarr system jobs list` for the result.
+The file must keep a valid subtitle extension (`.srt`, `.ass`, ...); Bazarr validates the format from the filename. An existing subtitle file for the same language can be replaced, and Bazarr keeps no backup. Bazarr saves the upload in a queued job; check `bazarr system jobs list` for the result.
 
 Usage: bazarr episodes subtitles upload [OPTIONS] --series-id <SERIES_ID> --language <LANGUAGE> --file <FILE> <EPISODE_ID>
 
@@ -3492,7 +3494,7 @@ Examples:
 ==== bazarr movies subtitles grab
 Grab a provider subtitle for a movie.
 
-Pass `--provider` and `--subtitle` verbatim from `movies subtitles search --output json`. Bazarr queues the download as a job; check `bazarr system jobs list` for the result.
+Pass `--provider` and `--subtitle` verbatim from `movies subtitles search --output json`. An existing subtitle file for the same language can be replaced, and Bazarr keeps no backup. Bazarr queues the download as a job; check `bazarr system jobs list` for the result.
 
 Usage: bazarr movies subtitles grab [OPTIONS] --provider <PROVIDER> --subtitle <SUBTITLE> <MOVIE_ID>
 
@@ -3558,7 +3560,7 @@ Global options:
 ==== bazarr movies subtitles download
 Auto-download a subtitle for a movie.
 
-Bazarr queues the search as a job; check `bazarr system jobs list` for the result.
+An existing subtitle file for the same language can be replaced, and Bazarr keeps no backup. Bazarr queues the search as a job; check `bazarr system jobs list` for the result.
 
 Usage: bazarr movies subtitles download [OPTIONS] --language <LANGUAGE> <MOVIE_ID>
 
@@ -3685,7 +3687,7 @@ Global options:
 ==== bazarr movies subtitles upload
 Upload a local subtitle file for a movie.
 
-The file must keep a valid subtitle extension (`.srt`, `.ass`, ...); Bazarr validates the format from the filename. Bazarr saves the file in a queued job; check `bazarr system jobs list` for the result.
+The file must keep a valid subtitle extension (`.srt`, `.ass`, ...); Bazarr validates the format from the filename. An existing subtitle file for the same language can be replaced, and Bazarr keeps no backup. Bazarr saves the upload in a queued job; check `bazarr system jobs list` for the result.
 
 Usage: bazarr movies subtitles upload [OPTIONS] --language <LANGUAGE> --file <FILE> <MOVIE_ID>
 

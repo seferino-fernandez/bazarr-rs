@@ -13,8 +13,8 @@ what it needs and returns.
   `verbose: true` for full records.
 - Bazarr accepts some writes and does them later. Their receipt says
   `queued: true`: the work is not done yet, so check the jobs list for it.
-- Destructive tools (deletes, clears, in-place rewrites) may ask the user to
-  confirm before they run.
+- Destructive tools (deletes, clears, in-place rewrites, system tasks) may ask
+  the user to confirm before they run.
 - In read-only mode, write tools are hidden and refused.
 - A `response_too_large` error means the result exceeded the size budget:
   narrow the request with a smaller `page_size`, a filter or a specific id.

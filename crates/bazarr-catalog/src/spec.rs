@@ -37,9 +37,13 @@ pub struct Spec {
 pub struct Policy {
     /// The operation changes no state anywhere.
     pub read_only: bool,
-    /// Indicates whether the operation removes or rewrites existing state.
+    /// Whether the operation's purpose is to remove or rewrite something.
     ///
-    /// `Some(true)` is what both adapters confirm before running.
+    /// `Some(true)` is what both adapters confirm before running. A write
+    /// meant to add a subtitle, such as a download, grab or upload, is not
+    /// destructive even though it can replace a file for the same language;
+    /// its help says so instead. Running a system task is, because some tasks
+    /// remove data.
     pub destructive: Option<bool>,
     /// Repeating the operation with the same input has no further effect.
     pub idempotent: bool,
@@ -77,10 +81,16 @@ impl Policy {
         open_world: true,
     };
     /// A [`Policy::CLOSED_UPDATE`] that loses data, such as clearing a
-    /// profile or rewriting a subtitle file.
+    /// profile.
     pub const DESTRUCTIVE_UPDATE: Self = Self {
         destructive: Some(true),
         ..Self::CLOSED_UPDATE
+    };
+    /// Rewrites data in place, such as modding a subtitle file; repeating it
+    /// changes the data again.
+    pub const DESTRUCTIVE_EDIT: Self = Self {
+        idempotent: false,
+        ..Self::DESTRUCTIVE_UPDATE
     };
     /// A [`Policy::EXTERNAL_ACTION`] that also loses data.
     pub const DESTRUCTIVE_EXTERNAL_ACTION: Self = Self {

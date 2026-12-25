@@ -391,6 +391,19 @@ const SUBTITLES_APPLY_MOD: Case = Case {
     line: "Done apply_subtitles_mod for movie 3",
 };
 
+const SYSTEM_TASKS_RUN: Case = Case {
+    operation: system::RunSystemTask::SPEC.name,
+    args: &["system", "tasks", "run", "update_series"],
+    description: "run system task update_series",
+    core: |c| {
+        Box::pin(async move {
+            let _result = c.tasks().run("update_series").await;
+        })
+    },
+    receipt: || json!({"operation": "run_system_task", "taskIds": ["update_series"], "count": 1, "queued": true}),
+    line: "Queued run_system_task for task update_series",
+};
+
 const SYSTEM_LOGS_CLEAR: Case = Case {
     operation: system::ClearSystemLogs::SPEC.name,
     args: &["system", "logs", "clear"],
@@ -487,7 +500,7 @@ const MOVIES_CLEAR_PROFILE: Case = Case {
 };
 
 /// Every destructive invocation above.
-const CASES: [&Case; 16] = [
+const CASES: [&Case; 17] = [
     &EPISODES_DELETE_SUBTITLES,
     &MOVIES_DELETE_SUBTITLES,
     &EPISODES_BLACKLIST_ADD,
@@ -498,6 +511,7 @@ const CASES: [&Case; 16] = [
     &MOVIES_BLACKLIST_DELETE_ENTRY,
     &SUBTITLES_SYNC,
     &SUBTITLES_APPLY_MOD,
+    &SYSTEM_TASKS_RUN,
     &SYSTEM_LOGS_CLEAR,
     &SYSTEM_JOBS_EMPTY,
     &SYSTEM_JOBS_DELETE,
@@ -535,6 +549,7 @@ gate_tests! {
     movies_blacklist_delete_entry => MOVIES_BLACKLIST_DELETE_ENTRY,
     subtitles_sync => SUBTITLES_SYNC,
     subtitles_apply_mod => SUBTITLES_APPLY_MOD,
+    system_tasks_run => SYSTEM_TASKS_RUN,
     system_logs_clear => SYSTEM_LOGS_CLEAR,
     system_jobs_empty => SYSTEM_JOBS_EMPTY,
     system_jobs_delete => SYSTEM_JOBS_DELETE,
@@ -753,7 +768,7 @@ async fn top_level_help_lists_yes() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn destructive_command_help_says_yes_skips_confirmation() {
-    let commands: [&[&str]; 14] = [
+    let commands: [&[&str]; 15] = [
         &["episodes", "subtitles", "delete"],
         &["movies", "subtitles", "delete"],
         &["episodes", "blacklist", "add"],
@@ -762,6 +777,7 @@ async fn destructive_command_help_says_yes_skips_confirmation() {
         &["movies", "blacklist", "delete"],
         &["subtitles", "sync"],
         &["subtitles", "apply-mod"],
+        &["system", "tasks", "run"],
         &["system", "logs", "clear"],
         &["system", "jobs", "empty"],
         &["system", "jobs", "delete"],
