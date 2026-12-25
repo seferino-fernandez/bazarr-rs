@@ -125,8 +125,7 @@ pub(crate) fn cell<T: Display>(value: Option<&T>) -> String {
 /// A one-line paging footer: `"Page {page} of {pages} ({total} records)"`,
 /// where `paging` is the request and `total` the filtered set's row count.
 ///
-/// Callers show this only for a page whose `total` is known. A request with
-/// no page size is one page holding every record.
+/// A request with no page size is one page holding every record.
 pub(crate) fn paging_footer(paging: Paging, total: u64) -> String {
     let size = paging.length.map_or(total, u64::from).max(1);
     let page = u64::from(paging.start.unwrap_or(0))

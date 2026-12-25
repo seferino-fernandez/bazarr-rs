@@ -12,12 +12,6 @@ use serde::{Deserialize, Serialize};
 /// `-1` meaning all records. `total` counts the rows matching the request's
 /// filters rather than the records in this page.
 ///
-/// `total` is [`Option::None`] when the request carried an id filter that
-/// makes Bazarr ignore `start` and `length` (the episode and movie wanted and
-/// history lists): every matching row is in `data`, so there is no paging for
-/// a total to describe. A paging footer is meaningful exactly when `total` is
-/// [`Option::Some`].
-///
 /// # Examples
 ///
 /// ```
@@ -25,11 +19,11 @@ use serde::{Deserialize, Serialize};
 ///
 /// let page: Page<i32> = serde_json::from_str(r#"{"data":[10,20],"total":5}"#)?;
 /// assert_eq!(page.data, vec![10, 20]);
-/// assert_eq!(page.total, Some(5));
+/// assert_eq!(page.total, 5);
 ///
 /// let empty: Page<i32> = serde_json::from_str("{}")?;
 /// assert!(empty.data.is_empty());
-/// assert_eq!(empty.total, Some(0));
+/// assert_eq!(empty.total, 0);
 /// # Ok::<(), serde_json::Error>(())
 /// ```
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -43,10 +37,9 @@ pub struct Page<T> {
     /// Contains the records returned in this response page.
     #[serde(default)]
     pub data: Vec<T>,
-    /// Contains the filtered set's row count, not this page's length, or
-    /// [`Option::None`] when an id filter made Bazarr ignore paging.
-    #[serde(default = "zero_total")]
-    pub total: Option<u64>,
+    /// Contains the filtered set's row count, not this page's length.
+    #[serde(default)]
+    pub total: u64,
 }
 
 /// Pages a Bazarr list request: the `start` and `length` query parameters.
@@ -79,15 +72,17 @@ impl Paging {
             .opt_int("start", self.start)
             .opt_int("length", self.length)
     }
-}
 
-/// Supplies the `total` of a response that omits it: an empty count.
-#[expect(
-    clippy::unnecessary_wraps,
-    reason = "serde's `default` needs a function returning the field type"
-)]
-const fn zero_total() -> Option<u64> {
-    Some(0)
+    /// Returns the first row to keep and the most rows to keep, for a list
+    /// paged here instead of by Bazarr. As in Bazarr, a length of 0 keeps
+    /// every row.
+    pub(crate) fn bounds(self) -> (usize, usize) {
+        let length = self.length.filter(|length| *length > 0);
+        (
+            self.start.unwrap_or(0) as usize,
+            length.map_or(usize::MAX, |length| length as usize),
+        )
+    }
 }
 
 #[cfg(test)]
@@ -99,7 +94,7 @@ mod tests {
         let json = r#"{"data":[10,20],"total":5}"#;
         let page: Page<i32> = serde_json::from_str(json).unwrap();
         assert_eq!(page.data, vec![10, 20]);
-        assert_eq!(page.total, Some(5));
+        assert_eq!(page.total, 5);
     }
 
     #[test]
@@ -107,18 +102,6 @@ mod tests {
         // A marshaled response may omit an empty `data` or a zero `total`.
         let page: Page<i32> = serde_json::from_str("{}").unwrap();
         assert_eq!(page.data, [] as [i32; 0]);
-        assert_eq!(page.total, Some(0));
-    }
-
-    #[test]
-    fn page_serializes_an_unknown_total_as_null() {
-        let page = Page::<i32> {
-            data: vec![1],
-            total: None,
-        };
-        assert_eq!(
-            serde_json::to_string(&page).unwrap(),
-            r#"{"data":[1],"total":null}"#
-        );
+        assert_eq!(page.total, 0);
     }
 }

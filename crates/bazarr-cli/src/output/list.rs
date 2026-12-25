@@ -19,13 +19,10 @@ pub(crate) struct ListView<M: ?Sized, const N: usize> {
     pub empty: &'static str,
 }
 
-/// The paging footer for a paged list: shown only when the page has a `total`
-/// (core leaves it unset when an id filter made Bazarr ignore paging) and has
-/// rows. `paging` is the request the page answers.
+/// The paging footer for a paged list, shown only when the page has rows.
+/// `paging` is the request the page answers.
 pub(crate) fn page_footer<T>(page: &Page<T>, paging: Paging) -> Option<String> {
-    page.total
-        .filter(|_| !page.data.is_empty())
-        .map(|total| paging_footer(paging, total))
+    (!page.data.is_empty()).then(|| paging_footer(paging, page.total))
 }
 
 #[cfg(test)]
@@ -126,10 +123,10 @@ mod tests {
     }
 
     #[test]
-    fn page_footer_needs_a_total_and_rows() {
+    fn page_footer_needs_rows() {
         let page = Page {
             data: vec![1, 2],
-            total: Some(9),
+            total: 9,
         };
         let third = Paging {
             start: Some(4),
@@ -139,14 +136,9 @@ mod tests {
             page_footer(&page, third).as_deref(),
             Some("Page 3 of 5 (9 records)")
         );
-        let unpaged = Page {
-            data: vec![1, 2],
-            total: None,
-        };
-        assert_eq!(page_footer(&unpaged, third), None);
         let empty: Page<i32> = Page {
             data: Vec::new(),
-            total: Some(9),
+            total: 9,
         };
         assert_eq!(page_footer(&empty, third), None);
     }

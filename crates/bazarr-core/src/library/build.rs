@@ -48,19 +48,21 @@ pub(crate) fn episodes_wanted(
     paging: Paging,
     episode_ids: &[EpisodeId],
 ) -> Call<Page<WantedEpisode>> {
-    let mut q = Query::new();
-    paging.write(&mut q).id_list("episodeid[]", episode_ids);
-    Call::page(&["api", "episodes", "wanted"])
-        .query(q)
-        .id_filtered(!episode_ids.is_empty())
+    Call::page_of_ids(
+        &["api", "episodes", "wanted"],
+        paging,
+        "episodeid[]",
+        episode_ids,
+    )
 }
 
 pub(crate) fn movies_wanted(paging: Paging, radarr_ids: &[MovieId]) -> Call<Page<WantedMovie>> {
-    let mut q = Query::new();
-    paging.write(&mut q).id_list("radarrid[]", radarr_ids);
-    Call::page(&["api", "movies", "wanted"])
-        .query(q)
-        .id_filtered(!radarr_ids.is_empty())
+    Call::page_of_ids(
+        &["api", "movies", "wanted"],
+        paging,
+        "radarrid[]",
+        radarr_ids,
+    )
 }
 
 pub(crate) fn library_action(target: LibraryRef, action: TargetedAction) -> Call<()> {

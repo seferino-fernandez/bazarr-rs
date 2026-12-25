@@ -5,8 +5,8 @@ use serde_json::{Value, json};
 
 use bazarr_core::testing::{fixtures, request_of};
 use bazarr_core::{
-    Method, models::EpisodeId, models::HistoryAction, models::HistoryStatsOptions,
-    models::HistoryTimeFrame, models::MovieId, models::Paging,
+    Method, models::HistoryAction, models::HistoryStatsOptions, models::HistoryTimeFrame,
+    models::Paging,
 };
 
 use super::{Coverage, FIRST_PAGE};
@@ -17,9 +17,10 @@ pub(super) const COVERAGE: Coverage = &[
         "bazarr_list_history",
         list_episode_history_without_paging_or_filter,
     ),
+    ("bazarr_list_history", list_episode_history_with_paging),
     (
         "bazarr_list_history",
-        list_episode_history_with_paging_and_filter,
+        list_episode_history_pages_one_episodes_whole_history,
     ),
     (
         "bazarr_list_history",
@@ -27,7 +28,7 @@ pub(super) const COVERAGE: Coverage = &[
     ),
     (
         "bazarr_list_history",
-        list_movie_history_with_paging_and_filter,
+        list_movie_history_pages_one_movies_whole_history,
     ),
     (
         "bazarr_get_history_stats",
@@ -89,7 +90,7 @@ async fn list_episode_history_without_paging_or_filter() {
 }
 
 #[tokio::test]
-async fn list_episode_history_with_paging_and_filter() {
+async fn list_episode_history_with_paging() {
     let harness = ToolHarness::start();
     harness.respond_fixture(
         Method::GET,
@@ -100,7 +101,7 @@ async fn list_episode_history_with_paging_and_filter() {
     let result = harness
         .call(
             "bazarr_list_history",
-            json!({"media_type": "episode", "page_size": 10, "episode_id": 42}),
+            json!({"media_type": "episode", "page": 3, "page_size": 10}),
         )
         .await;
 
@@ -109,18 +110,70 @@ async fn list_episode_history_with_paging_and_filter() {
             c.history()
                 .episodes(
                     Paging {
-                        start: Some(0),
+                        start: Some(20),
                         length: Some(10),
                     },
-                    Some(EpisodeId::new(42).unwrap()),
+                    None,
                 )
                 .await
         })
         .await,
     );
-    // The id filter makes Bazarr return every match, so the page is the
-    // first of the returned set.
-    assert_episode_history(result.structured(), &json!(1));
+    assert_episode_history(result.structured(), &json!(137));
+}
+
+/// Asserts a `media_type` history filtered by `id` to one item pages all 60
+/// of its rows and sends only `query`.
+///
+/// Bazarr counts every item's history in `total`, so the reply says 137.
+async fn assert_pages_one_items_history(
+    media_type: &str,
+    id: (&str, u32),
+    route: &'static str,
+    title: &str,
+    query: &'static str,
+) {
+    let rows: Vec<Value> = (1..=60)
+        .map(|n| json!({ title: format!("Event {n}") }))
+        .collect();
+    let reply = json!({ "data": rows, "total": 137 });
+    for (page, events) in [(1, 1..=25), (2, 26..=50), (3, 51..=60)] {
+        let harness = ToolHarness::start();
+        harness.respond_json(Method::GET, route, &reply);
+
+        let result = harness
+            .call(
+                "bazarr_list_history",
+                json!({ "media_type": media_type, "page": page, id.0: id.1 }),
+            )
+            .await;
+
+        let structured = result.structured();
+        let titles: Vec<&str> = structured["items"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|row| row[title].as_str())
+            .collect();
+        let expected: Vec<String> = events.map(|n| format!("Event {n}")).collect();
+        assert_eq!(titles, expected, "page {page}");
+        assert_eq!(structured["total_records"], 60);
+        let requests = harness.recorded_requests();
+        assert_eq!(requests.len(), 1);
+        assert_eq!(requests[0].query, [(query, id.1.to_string())]);
+    }
+}
+
+#[tokio::test]
+async fn list_episode_history_pages_one_episodes_whole_history() {
+    assert_pages_one_items_history(
+        "episode",
+        ("episode_id", 42),
+        "/api/episodes/history",
+        "seriesTitle",
+        "episodeid",
+    )
+    .await;
 }
 
 #[tokio::test]
@@ -141,38 +194,15 @@ async fn list_movie_history_without_paging_or_filter() {
 }
 
 #[tokio::test]
-async fn list_movie_history_with_paging_and_filter() {
-    let harness = ToolHarness::start();
-    harness.respond_fixture(
-        Method::GET,
+async fn list_movie_history_pages_one_movies_whole_history() {
+    assert_pages_one_items_history(
+        "movie",
+        ("movie_id", 7),
         "/api/movies/history",
-        fixtures::MOVIES_HISTORY_PAGE,
-    );
-
-    let result = harness
-        .call(
-            "bazarr_list_history",
-            json!({"media_type": "movie", "page": 5, "page_size": 5, "movie_id": 7}),
-        )
-        .await;
-
-    harness.expect_request(
-        request_of(async |c| {
-            c.history()
-                .movies(
-                    Paging {
-                        start: Some(20),
-                        length: Some(5),
-                    },
-                    Some(MovieId::new(7).unwrap()),
-                )
-                .await
-        })
-        .await,
-    );
-    let page = result.structured();
-    assert_eq!(page["count"], 0);
-    assert_eq!(page["total_records"], 1);
+        "title",
+        "radarrid",
+    )
+    .await;
 }
 
 #[tokio::test]

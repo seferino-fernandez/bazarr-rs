@@ -7,8 +7,9 @@
 
 use crate::Error;
 use crate::models::{JobId, SubtitleUpload};
-use crate::pagination::Page;
+use crate::pagination::{Page, Paging};
 use crate::shared::Envelope;
+use crate::window;
 use crate::wire::{Pairs, Query};
 use reqwest::{Method, StatusCode};
 use serde::de::DeserializeOwned;
@@ -160,19 +161,38 @@ impl<T: DeserializeOwned> Call<T> {
     }
 }
 
-impl<T: DeserializeOwned> Call<Page<T>> {
+impl<T: DeserializeOwned + 'static> Call<Page<T>> {
     /// Describes a paginated `GET` whose response is a [`Page`] of `T`.
     pub(crate) fn page(path: Segments) -> Self {
         Self::new(Method::GET, path, Decode::Page(decode_bare::<Page<T>>))
     }
 
-    /// Marks the decoded page's `total` unknown when `id_filtered` is set,
-    /// because an id filter makes Bazarr ignore `start` and `length`.
-    pub(crate) fn id_filtered(mut self, id_filtered: bool) -> Self {
-        if id_filtered {
-            self.decode = Decode::Page(decode_unpaged::<T>);
+    /// Describes a paginated `GET` that keeps only `ids`, sent under `key`,
+    /// or every row when `ids` is empty.
+    ///
+    /// With ids, the request sends no paging and the page is cut from the
+    /// reply: Bazarr's wanted lists ignore paging then, and its history lists
+    /// report a total that counts the other ids' rows too.
+    pub(crate) fn page_of_ids<I: Copy + Into<i64>>(
+        path: Segments,
+        paging: Paging,
+        key: &'static str,
+        ids: &[I],
+    ) -> Self {
+        let mut query = Query::new();
+        if ids.is_empty() {
+            paging.write(&mut query);
+            return Self::page(path).query(query);
         }
-        self
+        query.id_list(key, ids);
+        let (start, length) = paging.bounds();
+        let decode = Decode::Window(Box::new(move |body| {
+            window::decode(body, start, length).map(|(data, total)| Page {
+                data,
+                total: total as u64,
+            })
+        }));
+        Self::new(Method::GET, path, decode).query(query)
     }
 }
 
@@ -244,14 +264,6 @@ pub(crate) fn decode_envelope<T: DeserializeOwned>(body: &[u8]) -> serde_json::R
 /// Decodes the whole body as `T`.
 fn decode_bare<T: DeserializeOwned>(body: &[u8]) -> serde_json::Result<T> {
     serde_json::from_slice(body)
-}
-
-/// Decodes a [`Page`] whose request bypassed paging, so its `total`
-/// describes no paging and is dropped.
-fn decode_unpaged<T: DeserializeOwned>(body: &[u8]) -> serde_json::Result<Page<T>> {
-    let mut page: Page<T> = serde_json::from_slice(body)?;
-    page.total = None;
-    Ok(page)
 }
 
 /// Formats an endpoint's path segments as its route template, such as

@@ -676,7 +676,7 @@ async fn movies_list_wanted_prints_table_and_paging_footer() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn movies_list_wanted_sends_radarr_id_without_paging_footer() {
+async fn movies_list_wanted_sends_radarr_id() {
     let bazarr = MemoryBazarr::with_response(
         Method::GET,
         "/api/movies/wanted",
@@ -692,7 +692,7 @@ async fn movies_list_wanted_sends_radarr_id_without_paging_footer() {
             cells(&["7", "Arrival", "de:hi"]),
         ]
     );
-    assert_eq!(run.text_lines(), [] as [&str; 0]);
+    assert_eq!(run.text_lines(), ["Page 1 of 1 (1 record)"]);
     assert_eq!(
         bazarr.single_request(),
         request_of(async |c| {

@@ -10,8 +10,9 @@ impl History<'_> {
     /// Fetches a page of episode subtitle-history events.
     ///
     /// Sends `GET /api/episodes/history`. `paging` controls paging;
-    /// `episode_id` restricts the result to one Sonarr episode when set, which
-    /// makes Bazarr ignore paging, so the page's `total` is [`Option::None`].
+    /// `episode_id` restricts the result to one Sonarr episode when set.
+    /// Bazarr's own total ignores that filter, so a filtered call fetches the
+    /// episode's whole history and cuts the page and its `total` from it.
     ///
     /// # Errors
     ///
@@ -38,8 +39,9 @@ impl History<'_> {
     /// Fetches a page of movie subtitle-history events.
     ///
     /// Sends `GET /api/movies/history`. `paging` controls paging;
-    /// `radarr_id` restricts the result to one Radarr movie when set, which
-    /// makes Bazarr ignore paging, so the page's `total` is [`Option::None`].
+    /// `radarr_id` restricts the result to one Radarr movie when set.
+    /// Bazarr's own total ignores that filter, so a filtered call fetches the
+    /// movie's whole history and cuts the page and its `total` from it.
     ///
     /// # Errors
     ///

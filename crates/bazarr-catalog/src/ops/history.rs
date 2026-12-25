@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use super::kind;
 
 #[cfg(feature = "cli")]
-use crate::cli::{CliArgs, LeafHelp, PagingArgs};
+use crate::cli::{CliArgs, IdFilterPagingArgs, LeafHelp};
 use crate::macros::operation;
 use crate::{Result, Run};
 
@@ -33,11 +33,9 @@ pub struct ListHistoryParams {
     pub media_type: MediaKind,
     /// The rows to return.
     pub paging: Paging,
-    /// Episodes only: filter to one Sonarr episode id. Bazarr then ignores
-    /// the paging, and the page has no total.
+    /// Episodes only: filter to one Sonarr episode id.
     pub episode_id: Option<EpisodeId>,
-    /// Movies only: filter to one Radarr movie id. Bazarr then ignores the
-    /// paging, and the page has no total.
+    /// Movies only: filter to one Radarr movie id.
     pub movie_id: Option<MovieId>,
 }
 
@@ -98,8 +96,8 @@ fn list_history_help(kind: &str) -> LeafHelp {
 #[derive(Debug, clap::Args)]
 pub struct EpisodeHistoryArgs {
     #[command(flatten)]
-    paging: PagingArgs,
-    /// Filter to one Sonarr episode id (suppresses the paging footer).
+    paging: IdFilterPagingArgs,
+    /// Filter to one Sonarr episode id.
     #[arg(long = "episode-id")]
     episode_id: Option<EpisodeId>,
 }
@@ -113,7 +111,7 @@ impl CliArgs<ListHistory> for EpisodeHistoryArgs {
     fn params(self) -> Result<ListHistoryParams> {
         Ok(ListHistoryParams {
             media_type: MediaKind::Episode,
-            paging: self.paging.into(),
+            paging: self.paging.paging(self.episode_id.is_some()),
             episode_id: self.episode_id,
             movie_id: None,
         })
@@ -125,8 +123,8 @@ impl CliArgs<ListHistory> for EpisodeHistoryArgs {
 #[derive(Debug, clap::Args)]
 pub struct MovieHistoryArgs {
     #[command(flatten)]
-    paging: PagingArgs,
-    /// Filter to one Radarr movie id (suppresses the paging footer).
+    paging: IdFilterPagingArgs,
+    /// Filter to one Radarr movie id.
     #[arg(long = "movie-id")]
     movie_id: Option<MovieId>,
 }
@@ -140,7 +138,7 @@ impl CliArgs<ListHistory> for MovieHistoryArgs {
     fn params(self) -> Result<ListHistoryParams> {
         Ok(ListHistoryParams {
             media_type: MediaKind::Movie,
-            paging: self.paging.into(),
+            paging: self.paging.paging(self.movie_id.is_some()),
             episode_id: None,
             movie_id: self.movie_id,
         })

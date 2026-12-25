@@ -50,9 +50,11 @@ CPU core count.
 
 Lists Bazarr pages take `--page` (from 1, default 1) and `--page-size` (1 to
 1000, default 50), and table output ends with a `Page P of T (N records)`
-footer. On the wanted lists, `--episode-id` and `--movie-id` (repeatable) keep
-only those ids; Bazarr then ignores paging and returns every match, so no
-paging footer is printed:
+footer, except for blacklists, whose size Bazarr does not report.
+
+The wanted and history lists can keep only the ids given with `--episode-id` or
+`--movie-id` (repeatable on the wanted lists). They then return every match,
+unless you give `--page` or `--page-size`, and count just the matches:
 
 ```shell
 bazarr episodes wanted list --page 2 --page-size 25

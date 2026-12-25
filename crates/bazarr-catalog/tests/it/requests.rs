@@ -739,11 +739,7 @@ pub(crate) fn request_table() -> Vec<Case> {
                     )
                     .await
             }),
-            expect(
-                Method::GET,
-                "/api/movies/wanted",
-                &[("start", "25"), ("length", "25"), ("radarrid[]", "7")],
-            ),
+            expect(Method::GET, "/api/movies/wanted", &[("radarrid[]", "7")]),
         ),
         row::<history::ListHistory>(
             "episodes_history with paging",
@@ -764,7 +760,10 @@ pub(crate) fn request_table() -> Vec<Case> {
             capture(async |client| {
                 client
                     .history()
-                    .episodes(Paging::default(), Some(EpisodeId::new(42).unwrap()))
+                    .episodes(
+                        paging(Some(25), Some(25)),
+                        Some(EpisodeId::new(42).unwrap()),
+                    )
                     .await
             }),
             expect(Method::GET, "/api/episodes/history", &[("episodeid", "42")]),

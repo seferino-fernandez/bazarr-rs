@@ -118,9 +118,9 @@ impl Wanted<'_> {
     ///
     /// Sends `GET /api/episodes/wanted`. `paging` controls paging when set.
     /// `episode_ids` keeps only these Sonarr episodes, sent as repeated
-    /// `episodeid[]`; an empty slice sends no filter. A non-empty filter makes
-    /// Bazarr ignore `paging` and return every matching row, so the page's
-    /// `total` is [`Option::None`].
+    /// `episodeid[]`; an empty slice sends no filter. Bazarr does not page a
+    /// filtered list, so a filtered call fetches every matching row and cuts
+    /// the page from them.
     ///
     /// # Errors
     ///
@@ -148,9 +148,9 @@ impl Wanted<'_> {
     ///
     /// Sends `GET /api/movies/wanted`. `paging` controls paging when set.
     /// `radarr_ids` keeps only these Radarr movies, sent as repeated
-    /// `radarrid[]`; an empty slice sends no filter. A non-empty filter makes
-    /// Bazarr ignore `paging` and return every matching row, so the page's
-    /// `total` is [`Option::None`].
+    /// `radarrid[]`; an empty slice sends no filter. Bazarr does not page a
+    /// filtered list, so a filtered call fetches every matching row and cuts
+    /// the page from them.
     ///
     /// # Errors
     ///

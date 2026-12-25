@@ -246,7 +246,7 @@ fn decodes_language_profile_original_format_as_bool_int_or_string() {
 #[test]
 fn decodes_series_page_and_its_total() {
     let page = decode(&build::series_list(&LibraryQuery::default()), "series_page");
-    assert_eq!(page.total, Some(137));
+    assert_eq!(page.total, 137);
     assert_eq!(page.data.len(), 1);
     let series = &page.data[0];
     assert_eq!(series.sonarr_series_id, SeriesId::new(1).unwrap());
@@ -266,7 +266,7 @@ fn decodes_series_page_and_its_total() {
         &build::series_list(&LibraryQuery::default()),
         "series_page_filtered",
     );
-    assert_eq!(filtered.total, Some(2));
+    assert_eq!(filtered.total, 2);
     assert_eq!(filtered.data.len(), 1);
 }
 
@@ -330,7 +330,7 @@ fn decodes_upstream_subtitle_ids_when_present() {
 #[test]
 fn decodes_movies_page() {
     let page = decode(&build::movies_list(&LibraryQuery::default()), "movies_page");
-    assert_eq!(page.total, Some(1));
+    assert_eq!(page.total, 1);
     let movie = &page.data[0];
     assert_eq!(movie.radarr_id, MovieId::new(7).unwrap());
     assert_eq!(movie.title.as_deref(), Some("Arrival"));
@@ -347,7 +347,7 @@ fn decodes_wanted_pages() {
         &build::episodes_wanted(Paging::default(), &[]),
         "episodes_wanted_page",
     );
-    assert_eq!(episodes.total, Some(12));
+    assert_eq!(episodes.total, 12);
     let wanted_episode = &episodes.data[0];
     assert_eq!(
         wanted_episode.sonarr_episode_id,
@@ -366,7 +366,7 @@ fn decodes_wanted_pages() {
         &build::movies_wanted(Paging::default(), &[]),
         "movies_wanted_page",
     );
-    assert_eq!(movies.total, Some(3));
+    assert_eq!(movies.total, 3);
     let wanted_movie = &movies.data[0];
     assert_eq!(wanted_movie.radarr_id, MovieId::new(7).unwrap());
     assert_eq!(wanted_movie.title.as_deref(), Some("Arrival"));

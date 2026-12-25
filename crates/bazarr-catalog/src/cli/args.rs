@@ -217,6 +217,36 @@ impl From<PagingArgs> for Paging {
     }
 }
 
+/// Pages a list that an id filter can narrow, with `--page` and `--page-size`.
+#[derive(Debug, Clone, Copy, Args)]
+pub struct IdFilterPagingArgs {
+    /// 1-based page number to return, 1 when omitted. A list filtered by id is
+    /// paged only when `--page` or `--page-size` is given.
+    #[arg(long, value_parser = clap::value_parser!(u32).range(1..))]
+    page: Option<u32>,
+    /// Number of rows per page, from 1 to 1000, 50 when omitted.
+    #[arg(
+        long = "page-size",
+        value_parser = clap::value_parser!(u32).range(1..=i64::from(MAX_PAGE_SIZE))
+    )]
+    page_size: Option<u32>,
+}
+
+impl IdFilterPagingArgs {
+    /// Returns the page asked for: with neither flag, every match when the list
+    /// is `filtered` by id, or else the first page.
+    pub(crate) fn paging(self, filtered: bool) -> Paging {
+        if filtered && self.page.is_none() && self.page_size.is_none() {
+            return Paging::default();
+        }
+        PagingArgs {
+            page: self.page.unwrap_or(1),
+            page_size: self.page_size.unwrap_or(DEFAULT_PAGE_SIZE),
+        }
+        .into()
+    }
+}
+
 /// How one command words its `--forced` and `--hi` flags, and which comes
 /// first.
 pub trait FlagWording {

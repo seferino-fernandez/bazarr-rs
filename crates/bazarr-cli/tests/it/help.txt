@@ -2843,17 +2843,13 @@ Usage: bazarr episodes wanted list [OPTIONS]
 
 Options:
       --page <PAGE>
-          1-based page number to return
-          
-          [default: 1]
+          1-based page number to return, 1 when omitted. A list filtered by id is paged only when `--page` or `--page-size` is given
 
       --page-size <PAGE_SIZE>
-          Number of rows per page, from 1 to 1000
-          
-          [default: 50]
+          Number of rows per page, from 1 to 1000, 50 when omitted
 
       --episode-id <EPISODE_ID>
-          Filter to specific Sonarr episode ids (repeatable). Bazarr ignores `--page` / `--page-size` when set and returns every match
+          Filter to specific Sonarr episode ids (repeatable)
 
   -h, --help
           Print help (see a summary with '-h')
@@ -3178,17 +3174,13 @@ Usage: bazarr episodes history list [OPTIONS]
 
 Options:
       --page <PAGE>
-          1-based page number to return
-          
-          [default: 1]
+          1-based page number to return, 1 when omitted. A list filtered by id is paged only when `--page` or `--page-size` is given
 
       --page-size <PAGE_SIZE>
-          Number of rows per page, from 1 to 1000
-          
-          [default: 50]
+          Number of rows per page, from 1 to 1000, 50 when omitted
 
       --episode-id <EPISODE_ID>
-          Filter to one Sonarr episode id (suppresses the paging footer)
+          Filter to one Sonarr episode id
 
   -h, --help
           Print help (see a summary with '-h')
@@ -4101,17 +4093,13 @@ Usage: bazarr movies wanted list [OPTIONS]
 
 Options:
       --page <PAGE>
-          1-based page number to return
-          
-          [default: 1]
+          1-based page number to return, 1 when omitted. A list filtered by id is paged only when `--page` or `--page-size` is given
 
       --page-size <PAGE_SIZE>
-          Number of rows per page, from 1 to 1000
-          
-          [default: 50]
+          Number of rows per page, from 1 to 1000, 50 when omitted
 
       --movie-id <MOVIE_ID>
-          Filter to specific Radarr movie ids (repeatable). Bazarr ignores `--page` / `--page-size` when set and returns every match
+          Filter to specific Radarr movie ids (repeatable)
 
   -h, --help
           Print help (see a summary with '-h')
@@ -4433,17 +4421,13 @@ Usage: bazarr movies history list [OPTIONS]
 
 Options:
       --page <PAGE>
-          1-based page number to return
-          
-          [default: 1]
+          1-based page number to return, 1 when omitted. A list filtered by id is paged only when `--page` or `--page-size` is given
 
       --page-size <PAGE_SIZE>
-          Number of rows per page, from 1 to 1000
-          
-          [default: 50]
+          Number of rows per page, from 1 to 1000, 50 when omitted
 
       --movie-id <MOVIE_ID>
-          Filter to one Radarr movie id (suppresses the paging footer)
+          Filter to one Radarr movie id
 
   -h, --help
           Print help (see a summary with '-h')

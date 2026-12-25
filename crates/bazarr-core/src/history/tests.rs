@@ -91,7 +91,7 @@ fn decodes_episode_history_and_action_labels() {
         &build::episodes_history(Paging::default(), None),
         "episodes_history_page",
     );
-    assert_eq!(page.total, Some(137));
+    assert_eq!(page.total, 137);
     let row = &page.data[0];
     assert_eq!(row.action, Some(HistoryAction::Download));
     assert_eq!(row.series_title.as_deref(), Some("Breaking Bad"));
@@ -123,7 +123,7 @@ fn decodes_movie_history() {
         &build::movies_history(Paging::default(), None),
         "movies_history_page",
     );
-    assert_eq!(page.total, Some(3));
+    assert_eq!(page.total, 3);
     let row = &page.data[0];
     assert_eq!(row.action, Some(HistoryAction::Upload));
     assert_eq!(row.radarr_id, Some(MovieId::new(7).unwrap()));

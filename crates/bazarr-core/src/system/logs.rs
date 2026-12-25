@@ -113,7 +113,7 @@ pub(crate) mod build {
         system_logs().decode_as(Decode::Window(Box::new(move |body| {
             window::decode(body, start, length).map(|(data, total)| Page {
                 data,
-                total: Some(total as u64),
+                total: total as u64,
             })
         })))
     }
@@ -151,7 +151,7 @@ mod tests {
                 .unwrap();
             let expected: Vec<_> = all.iter().skip(start).take(length).cloned().collect();
             assert_eq!(window.data, expected, "start {start}, length {length}");
-            assert_eq!(window.total, Some(7), "start {start}, length {length}");
+            assert_eq!(window.total, 7, "start {start}, length {length}");
         }
     }
 
@@ -170,7 +170,7 @@ mod tests {
     fn log_window_checks_only_the_entries_inside_it() {
         let body = br#"{"data": [{"message": "a"}, "not an entry", {"message": "c"}]}"#;
         let window = build::system_logs_window(2, 5).decode.apply(body).unwrap();
-        assert_eq!(window.total, Some(3));
+        assert_eq!(window.total, 3);
         assert_eq!(window.data[0].message.as_deref(), Some("c"));
 
         let error = build::system_logs_window(0, 2)

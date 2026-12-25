@@ -19,8 +19,8 @@ use super::kind;
 use super::macros::action_args;
 #[cfg(feature = "cli")]
 use crate::cli::{
-    CliArgs, KindLeaf, LeafHelp, LeafKind, LibraryListArgs, LibraryListKind, MovieKind,
-    MovieTarget, PagingArgs, SeriesKind, SeriesTarget,
+    CliArgs, IdFilterPagingArgs, KindLeaf, LeafHelp, LeafKind, LibraryListArgs, LibraryListKind,
+    MovieKind, MovieTarget, SeriesKind, SeriesTarget,
 };
 use crate::macros::operation;
 use crate::{Failure, NoArgs, Receipt, ReceiptIds, Result, Run};
@@ -863,13 +863,9 @@ pub struct ListWantedParams {
     pub media_type: MediaKind,
     /// The rows to return.
     pub paging: Paging,
-    /// Episodes only: filter to these Sonarr episode ids. When non-empty,
-    /// Bazarr ignores the paging and returns every matching wanted row, and
-    /// the page has no total.
+    /// Episodes only: filter to these Sonarr episode ids.
     pub episode_ids: Option<Vec<EpisodeId>>,
-    /// Movies only: filter to these Radarr movie ids. When non-empty, Bazarr
-    /// ignores the paging and returns every matching wanted row, and the page
-    /// has no total.
+    /// Movies only: filter to these Radarr movie ids.
     pub movie_ids: Option<Vec<MovieId>>,
 }
 
@@ -931,9 +927,8 @@ fn list_wanted_help(items: &str) -> LeafHelp {
 #[derive(Debug, clap::Args)]
 pub struct EpisodesWantedArgs {
     #[command(flatten)]
-    paging: PagingArgs,
-    /// Filter to specific Sonarr episode ids (repeatable). Bazarr ignores
-    /// `--page` / `--page-size` when set and returns every match.
+    paging: IdFilterPagingArgs,
+    /// Filter to specific Sonarr episode ids (repeatable).
     #[arg(long = "episode-id")]
     episode_id: Vec<EpisodeId>,
 }
@@ -947,7 +942,7 @@ impl CliArgs<ListWanted> for EpisodesWantedArgs {
     fn params(self) -> Result<ListWantedParams> {
         Ok(ListWantedParams {
             media_type: MediaKind::Episode,
-            paging: self.paging.into(),
+            paging: self.paging.paging(!self.episode_id.is_empty()),
             episode_ids: Some(self.episode_id),
             movie_ids: None,
         })
@@ -959,9 +954,8 @@ impl CliArgs<ListWanted> for EpisodesWantedArgs {
 #[derive(Debug, clap::Args)]
 pub struct MoviesWantedArgs {
     #[command(flatten)]
-    paging: PagingArgs,
-    /// Filter to specific Radarr movie ids (repeatable). Bazarr ignores
-    /// `--page` / `--page-size` when set and returns every match.
+    paging: IdFilterPagingArgs,
+    /// Filter to specific Radarr movie ids (repeatable).
     #[arg(long = "movie-id")]
     movie_id: Vec<MovieId>,
 }
@@ -975,7 +969,7 @@ impl CliArgs<ListWanted> for MoviesWantedArgs {
     fn params(self) -> Result<ListWantedParams> {
         Ok(ListWantedParams {
             media_type: MediaKind::Movie,
-            paging: self.paging.into(),
+            paging: self.paging.paging(!self.movie_id.is_empty()),
             episode_ids: None,
             movie_ids: Some(self.movie_id),
         })

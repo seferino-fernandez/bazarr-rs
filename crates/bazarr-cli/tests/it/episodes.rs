@@ -13,7 +13,7 @@ use crate::common::{
     FIRST_PAGE, MemoryBazarr, SubtitleFile, assert_multipart_file, assert_write, cells,
     fixture_json,
 };
-use serde_json::json;
+use serde_json::{Value, json};
 
 #[tokio::test(flavor = "multi_thread")]
 async fn episodes_list_prints_table() {
@@ -478,7 +478,7 @@ async fn episodes_list_wanted_sends_start_and_length() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn episodes_list_wanted_sends_episode_ids_without_paging_footer() {
+async fn episodes_list_wanted_sends_episode_ids() {
     let bazarr = MemoryBazarr::with_response(
         Method::GET,
         "/api/episodes/wanted",
@@ -505,7 +505,8 @@ async fn episodes_list_wanted_sends_episode_ids_without_paging_footer() {
             cells(&["Breaking Bad", "1x02", "Cat's in the Bag...", "fr", "10"]),
         ]
     );
-    assert_eq!(run.text_lines(), [] as [&str; 0]);
+    // The fixture's one row is every match; its `total` of 12 is not used.
+    assert_eq!(run.text_lines(), ["Page 1 of 1 (1 record)"]);
     assert_eq!(
         bazarr.single_request(),
         request_of(async |c| {
@@ -518,6 +519,29 @@ async fn episodes_list_wanted_sends_episode_ids_without_paging_footer() {
         })
         .await
     );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_wanted_list_filtered_by_id_returns_every_match() {
+    for (route, id, args) in [
+        (
+            "/api/episodes/wanted",
+            "sonarrEpisodeId",
+            ["episodes", "wanted", "list", "--episode-id", "10"],
+        ),
+        (
+            "/api/movies/wanted",
+            "radarrId",
+            ["movies", "wanted", "list", "--movie-id", "10"],
+        ),
+    ] {
+        let rows: Vec<Value> = (1..=60).map(|n| json!({ id: n })).collect();
+        let reply = json!({ "data": rows, "total": 60 });
+        let bazarr = MemoryBazarr::with_response(Method::GET, route, Canned::json(&reply));
+        let printed = bazarr.run("json", &args).await.json();
+        assert_eq!(printed["data"], reply["data"], "{args:?}");
+        assert_eq!(printed["total"], 60, "{args:?}");
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]

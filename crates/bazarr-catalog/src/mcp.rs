@@ -207,7 +207,7 @@ impl JsonSchema for PageSize {
 ///
 /// let items = window.slice((1..=25).collect());
 /// assert_eq!(items.items, (11..=20).collect::<Vec<_>>());
-/// assert_eq!(items.total_records, Some(25));
+/// assert_eq!(items.total_records, 25);
 /// # Ok::<(), serde_json::Error>(())
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -247,21 +247,15 @@ impl Window {
             .skip(self.offset() as usize)
             .take(self.page_size as usize)
             .collect();
-        self.items(items, Some(total as u64))
+        self.items(items, total as u64)
     }
 
-    /// Extracts the window's records from a [`Page`] returned for [`Window::paging`].
-    ///
-    /// A page without a total contains every matching row because an id filter
-    /// made Bazarr ignore paging, so it is sliced here instead.
+    /// Wraps the records of a [`Page`] returned for [`Window::paging`].
     pub fn page<T>(self, page: Page<T>) -> Items<T> {
-        match page.total {
-            Some(total) => self.items(page.data, Some(total)),
-            None => self.slice(page.data),
-        }
+        self.items(page.data, page.total)
     }
 
-    fn items<T>(self, items: Vec<T>, total_records: Option<u64>) -> Items<T> {
+    fn items<T>(self, items: Vec<T>, total_records: u64) -> Items<T> {
         Items {
             count: items.len(),
             items,
@@ -286,8 +280,8 @@ pub struct Items<T> {
     pub page: u32,
     /// The page size asked for.
     pub page_size: u32,
-    /// The number of records across all pages, when known.
-    pub total_records: Option<u64>,
+    /// The number of records across all pages.
+    pub total_records: u64,
 }
 
 impl<T> Items<T> {
@@ -480,28 +474,17 @@ mod tests {
     #[test]
     fn a_slice_past_the_end_is_empty_but_keeps_the_total() {
         let items = window(3, 25).slice((1..=50).collect::<Vec<u32>>());
-        assert_eq!((items.count, items.total_records), (0, Some(50)));
+        assert_eq!((items.count, items.total_records), (0, 50));
     }
 
     #[test]
-    fn a_page_without_a_total_is_sliced_here() {
-        let page = Page {
-            data: (1..=30).collect::<Vec<u32>>(),
-            total: None,
-        };
-        let items = window(2, 25).page(page);
-        assert_eq!(items.items, vec![26, 27, 28, 29, 30]);
-        assert_eq!(items.total_records, Some(30));
-    }
-
-    #[test]
-    fn a_page_with_a_total_is_kept_whole() {
+    fn a_page_from_bazarr_is_kept_whole() {
         let page = Page {
             data: vec![1, 2],
-            total: Some(40),
+            total: 40,
         };
         let items = window(2, 2).page(page);
         assert_eq!(items.items, vec![1, 2]);
-        assert_eq!(items.total_records, Some(40));
+        assert_eq!(items.total_records, 40);
     }
 }
