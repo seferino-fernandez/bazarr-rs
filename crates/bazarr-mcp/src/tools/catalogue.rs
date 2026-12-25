@@ -513,6 +513,20 @@ mod tests {
     }
 
     #[test]
+    fn the_id_filters_of_the_list_tools_need_at_least_one_id() {
+        let tools = tools();
+        for (name, filters) in [
+            ("bazarr_list_library", ["series_ids", "movie_ids"]),
+            ("bazarr_list_wanted", ["episode_ids", "movie_ids"]),
+        ] {
+            let schema = advertised(&tools, name).input_schema;
+            for ids in filters {
+                assert_eq!(schema["properties"][ids]["minItems"], 1, "{name} {ids}");
+            }
+        }
+    }
+
+    #[test]
     fn profile_tools_require_the_media_type_and_take_either_kinds_ids() {
         let tools = tools();
         for (name, takes_profile) in [
