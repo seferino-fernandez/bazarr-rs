@@ -1,7 +1,7 @@
 //! The views of `system jobs`.
 
 use bazarr_catalog::ops::system::{self, DeleteJobParams, EmptyQueueParams, ListJobsParams};
-use bazarr_core::models::SystemJob;
+use bazarr_core::models::{Paging, SystemJob};
 
 use crate::output::Outcome;
 use crate::output::{self, ListView};
@@ -16,8 +16,15 @@ const JOB_VIEW: ListView<[SystemJob], 5> = ListView {
 };
 
 impl View for system::ListSystemJobs {
-    fn outcome(output: Vec<SystemJob>, _params: &ListJobsParams) -> Outcome {
-        Outcome::list(&JOB_VIEW, output, |items| items)
+    fn outcome(output: Vec<SystemJob>, params: &ListJobsParams) -> Outcome {
+        let filtered = params.id.is_some() || params.status.is_some();
+        Outcome::part_of_list(
+            &JOB_VIEW,
+            output,
+            |items| items,
+            Paging::default(),
+            filtered,
+        )
     }
 }
 

@@ -111,12 +111,25 @@ impl Outcome {
         model: J,
         items: fn(&J) -> &M,
     ) -> Self {
+        Self::part_of_list(view, model, items, Paging::default(), false)
+    }
+
+    /// Does as [`Outcome::list`] for the part of a list that answers `paging`
+    /// or, when `filtered`, some filters. Bazarr sends no total with it, so
+    /// table mode has no footer, but without rows it says why there are none.
+    pub(crate) fn part_of_list<J: Serialize + 'static, M: ?Sized, const N: usize>(
+        view: &'static ListView<M, N>,
+        model: J,
+        items: fn(&J) -> &M,
+        paging: Paging,
+        filtered: bool,
+    ) -> Self {
         Self::List {
             render: Box::new(ListModel {
                 model,
                 view,
                 items,
-                empty: Cow::Borrowed(view.empty),
+                empty: empty_page(view.empty, paging, None, filtered),
             }),
             footer: None,
         }
@@ -135,7 +148,7 @@ impl Outcome {
         Self::List {
             footer: has_rows.then(|| paging_footer(paging, page.total)),
             render: Box::new(ListModel {
-                empty: empty_page(view.empty, paging, page.total, filtered),
+                empty: empty_page(view.empty, paging, Some(page.total), filtered),
                 model: page,
                 view,
                 items: |model| &model.data,

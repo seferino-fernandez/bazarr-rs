@@ -147,22 +147,23 @@ pub(crate) fn paging_footer(paging: Paging, total: u64) -> String {
 /// Says why the page answering `paging` has no rows: it is past the end of
 /// `total` rows, the filters match nothing, or, as `empty` words it, there is
 /// nothing to list.
+///
+/// Without a `total`, any page after the first is past the end.
 pub(crate) fn empty_page(
     empty: &'static str,
     paging: Paging,
-    total: u64,
+    total: Option<u64>,
     filtered: bool,
 ) -> Cow<'static, str> {
-    let (page, pages) = page_of(paging, total);
-    if total > 0 && page > pages {
-        Cow::Owned(format!(
+    let (page, pages) = page_of(paging, total.unwrap_or_default());
+    match total {
+        Some(total) if total > 0 && page > pages => Cow::Owned(format!(
             "Page {page} is past the end; the last page is {pages} ({}).",
             records(total)
-        ))
-    } else if filtered {
-        Cow::Borrowed("Nothing matches the filters.")
-    } else {
-        Cow::Borrowed(empty)
+        )),
+        None if page > 1 => Cow::Owned(format!("Page {page} is past the end.")),
+        Some(_) | None if filtered => Cow::Borrowed("Nothing matches the filters."),
+        Some(_) | None => Cow::Borrowed(empty),
     }
 }
 

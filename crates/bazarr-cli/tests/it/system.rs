@@ -493,7 +493,7 @@ async fn system_jobs_list_filters_by_status() {
     bazarr
         .run("table", &["system", "jobs", "list", "--status", "failed"])
         .await
-        .assert_line("No jobs.");
+        .assert_line("Nothing matches the filters.");
     assert_eq!(
         bazarr.single_request(),
         request_of(async |c| { c.jobs().list(None, Some(JobStatus::Failed)).await }).await
@@ -515,7 +515,7 @@ async fn system_jobs_list_id_and_status_send_both_filters() {
             ],
         )
         .await
-        .assert_line("No jobs.");
+        .assert_line("Nothing matches the filters.");
     assert_eq!(
         bazarr.single_request(),
         request_of(async |c| {

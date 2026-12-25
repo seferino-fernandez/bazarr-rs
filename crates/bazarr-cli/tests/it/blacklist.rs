@@ -70,6 +70,19 @@ async fn episodes_blacklist_list_prints_empty_message() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn an_empty_blacklist_page_after_the_first_is_past_the_end() {
+    for (kind, route) in [
+        ("episodes", "/api/episodes/blacklist"),
+        ("movies", "/api/movies/blacklist"),
+    ] {
+        MemoryBazarr::with_response(Method::GET, route, Canned::ok(fixtures::EMPTY_ENVELOPE))
+            .run("table", &[kind, "blacklist", "list", "--page", "3"])
+            .await
+            .assert_line("Page 3 is past the end.");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn episodes_blacklist_list_prints_json() {
     let bazarr = MemoryBazarr::with_response(
         Method::GET,
