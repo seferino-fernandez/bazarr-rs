@@ -206,8 +206,8 @@ The `bazarr` binary is organised by resource:
 Global options are `-o`/`--output table|json|csv` (default `table`, also when
 piped), `--config`, `--base-url`, `--api-key`, `-y`/`--yes` and `-v`/`-q`.
 Every command accepts them, and its `--help` lists them under "Global options",
-each naming the variable that also sets it. The most-used commands end their
-`--help` with examples. Data goes to stdout and logs and errors to stderr, so
+each naming the variable that also sets it, if there is one. The most-used
+commands end their `--help` with examples. Data goes to stdout and logs and errors to stderr, so
 JSON and CSV output is safe to pipe.
 
 Destructive commands (deleting subtitles, blacklist changes, subtitle sync and
@@ -295,9 +295,9 @@ For Claude Code, pass the same variables with `-e`, as in
 
 Tool names are prefixed `bazarr_`, every tool has a closed input schema
 (`additionalProperties: false`) and rejects unknown arguments, and the results
-of read-only tools are capped at `max_response_bytes`. Destructive tools ask the user to confirm
-through form elicitation when the client supports it. With the default
-`confirm_destructive = "auto"`, clients without it run them directly;
+of read-only tools are capped at `max_response_bytes`. Destructive tools ask the
+user to confirm through form elicitation when the client supports it. With the
+default `confirm_destructive = "auto"`, clients without it run them directly;
 `"require"` refuses them instead and `"off"` never asks. `--read-only` (or
 `BAZARR_MCP_READ_ONLY=true`) hides and refuses every write tool. See the
 [MCP crate README](crates/bazarr-mcp/README.md) for the tool groups and the
@@ -319,8 +319,8 @@ highest first:
 The config file is `--config <path>`, else `BAZARR_CONFIG`, else `config.toml`
 under `bazarr/` in the platform configuration directory when it exists, else
 `~/.config/bazarr/config.toml`. A default file may be missing, but one you name
-must exist. See
-[`config.toml.example`](config.toml.example) for a commented example.
+must exist. See [`config.toml.example`](config.toml.example) for a commented
+example.
 
 | Key | Environment variable | Default |
 | --- | --- | --- |
@@ -346,10 +346,11 @@ except a subtitle upload, which `transfer_timeout_secs` bounds. Opening a
 connection is limited to a fixed 10 seconds.
 
 A malformed environment value, such as `BAZARR_HTTP_TIMEOUT_SECS=fast`, is an
-error naming the variable rather than a silent fall-through, and an invalid
-`config.toml` is reported by line and column without quoting the file. An unknown
-key is an error too, so a misspelled setting is never skipped. `bazarr` accepts
-the `[mcp]` table without checking what it holds.
+error naming the variable rather than a silent fall-through; only a log level is
+ignored with a warning, see [Logging](#logging). An invalid `config.toml` is
+reported by line and column without quoting the file. An unknown key is an error
+too, so a misspelled setting is never skipped. `bazarr` accepts the `[mcp]`
+table without checking what it holds.
 
 ## Logging
 

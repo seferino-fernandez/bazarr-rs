@@ -215,8 +215,9 @@ impl Subtitles<'_> {
     /// Returns [`crate::Error::Http`] or [`crate::Error::Timeout`] on transport failure,
     /// [`crate::Error::Redirected`] on a 3xx response, [`crate::Error::Authentication`] or
     /// [`crate::Error::Forbidden`] on auth failure, [`crate::Error::RateLimited`] on HTTP 429,
-    /// and [`crate::Error::Api`] for any other non-success response. When [`crate::Error::outcome_unknown`] is `true`, Bazarr may already
-    /// have rewritten the subtitle on disk; inspect it before retrying.
+    /// and [`crate::Error::Api`] for any other non-success response. When
+    /// [`crate::Error::outcome_unknown`] is `true`, Bazarr may already have rewritten the subtitle
+    /// on disk; inspect it before retrying.
     ///
     /// # Cancel safety
     ///

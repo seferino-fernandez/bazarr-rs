@@ -3,7 +3,8 @@
 # Copy to ~/.config/bazarr/config.toml, or pass --config / set BAZARR_CONFIG.
 # Each setting resolves from the highest layer that sets it:
 #   --flag > BAZARR_* > BAZARR_*_FILE > this file > defaults
-# Values below are the defaults. A malformed environment value is an error.
+# Values below are the defaults. A malformed environment value is an error,
+# except a log level, which is ignored with a warning.
 
 # Bazarr server URL. Proxy settings are ignored for localhost and loopback IPs.
 # Env: BAZARR_BASE_URL

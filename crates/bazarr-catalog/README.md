@@ -20,22 +20,22 @@ zero-sized type implementing `Operation`, whose `Spec` carries:
 Each operation also implements `Run`: its `Params` (`NoArgs` when it takes
 none), its `Output`, a `check` that refuses `Params` that do not fit together
 before anyone is asked to confirm them, and an async `call` that runs it
-against a `BazarrClient`. A list returns a `Vec`, or a core `Page` when Bazarr pages
-it, and a write returns a `Receipt`.
+against a `BazarrClient`. A list returns a `Vec`, or a core `Page` when Bazarr
+pages it, and a write returns a `Receipt`.
 
 `visit` walks every operation in one list, so tests and adapters can check
 both surfaces against the same set. With the `mcp` feature it also hands each
 operation to `Visitor::mcp` as an `McpOperation`: the tool's arguments (which
 reject unknown keys), how they become the `Params`, and the tool's result.
-Every list tool takes `page` and `page_size`, returns one `Items` page, and
-returns each record's `Compact` view unless the caller passes `verbose`.
+Every list tool except those for media tracks and subtitle cues takes `page` and
+`page_size` and returns one `Items` page. When its records have a `Compact` view,
+it returns that view unless the caller passes `verbose`.
 
 ## Policy presets
 
 The presets are the only source of the MCP tool hints (`readOnlyHint`,
-`destructiveHint`, `idempotentHint`, `openWorldHint`) and of the CLI's
-confirmation prompt, which asks before any operation whose `destructive` is
-`Some(true)`.
+`destructiveHint`, `idempotentHint`, `openWorldHint`) and of the confirmation
+both adapters ask for before any operation whose `destructive` is `Some(true)`.
 
 | Preset | read only | destructive | idempotent | open world |
 |---|---|---|---|---|
