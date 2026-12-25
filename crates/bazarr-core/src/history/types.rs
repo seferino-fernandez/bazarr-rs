@@ -112,6 +112,17 @@ impl HistoryAction {
             Self::Other(_) => "Unknown",
         }
     }
+
+    /// Lists the labels [`FromStr`] parses, in lower case and in code order.
+    pub const LABELS: [&'static str; 7] = [
+        "delete",
+        "download",
+        "manual",
+        "upgrade",
+        "upload",
+        "sync",
+        "translated",
+    ];
 }
 
 impl FromStr for HistoryAction {
@@ -121,22 +132,19 @@ impl FromStr for HistoryAction {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::InvalidInput`](crate::Error::InvalidInput) when `s` is not `delete`,
-    /// `download`, `manual`, `upgrade`, `upload`, `sync`, or `translated`.
+    /// Returns [`Error::InvalidInput`](crate::Error::InvalidInput) when `s` is none of
+    /// [`HistoryAction::LABELS`].
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        match s.to_ascii_lowercase().as_str() {
-            "delete" => Ok(Self::Delete),
-            "download" => Ok(Self::Download),
-            "manual" => Ok(Self::Manual),
-            "upgrade" => Ok(Self::Upgrade),
-            "upload" => Ok(Self::Upload),
-            "sync" => Ok(Self::Sync),
-            "translated" => Ok(Self::Translated),
-            _ => Err(crate::Error::invalid_input(
+        match (0..)
+            .zip(Self::LABELS)
+            .find(|(_, label)| label.eq_ignore_ascii_case(s))
+        {
+            Some((code, _)) => Ok(Self::from_code(code)),
+            None => Err(crate::Error::invalid_input(
                 "action",
                 format!(
-                    "unknown action label '{s}' (expected one of: delete, download, manual, \
-                     upgrade, upload, sync, translated)"
+                    "unknown action label '{s}' (expected one of: {})",
+                    Self::LABELS.join(", ")
                 ),
             )),
         }

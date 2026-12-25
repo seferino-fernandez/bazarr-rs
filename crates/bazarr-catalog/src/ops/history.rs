@@ -191,20 +191,11 @@ pub struct HistoryStatsParams {
 fn action_label<'de, D: Deserializer<'de>>(
     deserializer: D,
 ) -> std::result::Result<Option<HistoryAction>, D::Error> {
-    const LABELS: &[&str] = &[
-        "delete",
-        "download",
-        "manual",
-        "upgrade",
-        "upload",
-        "sync",
-        "translated",
-    ];
     Option::<String>::deserialize(deserializer)?
         .map(|label| {
             label
                 .parse()
-                .map_err(|_unknown| D::Error::unknown_variant(&label, LABELS))
+                .map_err(|_unknown| D::Error::unknown_variant(&label, &HistoryAction::LABELS))
         })
         .transpose()
 }
