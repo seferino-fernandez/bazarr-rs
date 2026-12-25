@@ -443,6 +443,34 @@ async fn episodes_upload_subtitles_sends_flags_and_multipart_file() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn uploading_a_missing_file_is_a_usage_error() {
+    let bazarr = MemoryBazarr::new();
+    let run = bazarr
+        .run(
+            "table",
+            &[
+                "episodes",
+                "subtitles",
+                "upload",
+                "10",
+                "--series-id",
+                "1",
+                "--language",
+                "en",
+                "--file",
+                "no-such-file.srt",
+            ],
+        )
+        .await;
+    assert_eq!(
+        run.usage_error(),
+        "bazarr: invalid path: subtitle file no-such-file.srt could not be read: \
+         entity not found\n"
+    );
+    bazarr.assert_no_request();
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn episodes_list_wanted_prints_table_and_paging_footer() {
     let bazarr = MemoryBazarr::with_response(
         Method::GET,

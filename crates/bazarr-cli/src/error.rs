@@ -63,6 +63,11 @@ impl CliError {
 
 impl From<Error> for CliError {
     fn from(error: Error) -> Self {
+        // Core refused an argument, such as an upload that is not a readable
+        // file, before it sent anything.
+        if matches!(error, Error::InvalidInput { .. }) {
+            return Self::Usage(error.public_message().into_owned());
+        }
         Self::Runtime(error)
     }
 }
@@ -71,7 +76,7 @@ impl From<Failure> for CliError {
     fn from(failure: Failure) -> Self {
         match failure {
             Failure::Input(message) => Self::Usage(message.into_owned()),
-            Failure::Bazarr(error) => Self::Runtime(error),
+            Failure::Bazarr(error) => error.into(),
         }
     }
 }
