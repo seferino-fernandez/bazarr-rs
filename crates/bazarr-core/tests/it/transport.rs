@@ -1087,7 +1087,10 @@ impl std::io::Write for Captured {
 /// Reads a subtitle's cues from a server answering `status` and returns the
 /// library's debug output, with one line for each span opened.
 async fn logged_lines(status: u16) -> Vec<String> {
-    let server = server_answering(ResponseTemplate::new(status).set_body_string("[]")).await;
+    let server = server_answering(
+        ResponseTemplate::new(status).set_body_string(r#"{"data": "secret cue"}"#),
+    )
+    .await;
     logged_by(async || {
         client_for(&server.uri())
             .subtitles()
@@ -1133,13 +1136,15 @@ async fn a_request_logs_one_span_with_its_route_and_an_elapsed_time() {
 }
 
 #[tokio::test]
-async fn no_log_line_holds_the_query_or_url() {
-    let lines = logged_lines(200).await;
-    assert_ne!(lines, Vec::<String>::new());
-    for line in &lines {
-        assert!(!line.contains('?'), "{line}");
-        assert!(!line.contains("secret"), "{line}");
-        assert!(!line.contains("127.0.0.1"), "{line}");
+async fn no_log_line_holds_the_query_the_url_or_the_body() {
+    for status in [200, 500] {
+        let lines = logged_lines(status).await;
+        assert_ne!(lines, Vec::<String>::new());
+        for line in &lines {
+            assert!(!line.contains('?'), "{line}");
+            assert!(!line.contains("secret"), "{line}");
+            assert!(!line.contains("127.0.0.1"), "{line}");
+        }
     }
 }
 
@@ -1168,7 +1173,7 @@ async fn a_response_that_does_not_decode_logs_why() {
     assert!(
         lines.iter().any(|line| line.contains(
             "error=could not decode the Bazarr response from GET /api/subtitles/contents \
-             cause=invalid length 0, expected struct Envelope with 1 element at line 1 column 2"
+             cause=invalid type: string, expected a sequence at line 1 column 21"
         )),
         "{lines:#?}"
     );
