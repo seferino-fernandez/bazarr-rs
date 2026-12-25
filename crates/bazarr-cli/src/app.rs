@@ -3,7 +3,7 @@
 use crate::cli::{Cli, Command, Local, LogLevels, command};
 use crate::ctx::Ctx;
 use crate::error::CliError;
-use crate::handles::{Input, Output, Stdio};
+use crate::handles::{Input, Output, Stdio, takes_ansi};
 use crate::log::{resolve_filter, resolve_log_level};
 use crate::output;
 use crate::output::{Outcome, OutputFormat, Presentation, Status, TableWidth};
@@ -334,11 +334,7 @@ fn init_tracing(verbosity: Verbosity<LogLevels>, config: &Config, err: &mut impl
         .with_writer(io::stderr)
         // Reporting a failed write panics when stderr is what failed.
         .log_internal_errors(false)
-        // An explicit `with_ansi` replaces the subscriber's own `NO_COLOR` check.
-        .with_ansi(
-            io::stderr().is_terminal()
-                && std::env::var_os("NO_COLOR").is_none_or(|value| value.is_empty()),
-        )
+        .with_ansi(io::stderr().is_terminal() && takes_ansi(io::stderr()))
         .try_init();
 }
 
