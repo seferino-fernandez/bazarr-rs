@@ -75,6 +75,13 @@ fn truncates_wide_cell_at_forced_width() {
 }
 
 #[test]
+fn a_terminal_of_no_width_gets_the_full_table() {
+    let headers = ["Name", "Status"];
+    let render = |width| build_table(&headers, sample_rows(), width).to_string();
+    assert_eq!(render(TableWidth::Fixed(0)), render(TableWidth::Full));
+}
+
+#[test]
 fn no_truncation_when_content_fits() {
     let headers = ["Name", "Status"];
     let rows = vec![vec!["Show".to_string(), "Active".to_string()]];

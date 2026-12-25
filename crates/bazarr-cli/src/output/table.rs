@@ -53,15 +53,17 @@ pub(super) fn build_table(
     let mut table = Table::new();
     table.set_content_arrangement(ContentArrangement::Dynamic);
     table.set_truncation_indicator("…");
-    match width.into() {
-        TableWidth::Auto => {}
-        TableWidth::Full => {
-            table.force_no_tty();
-        }
-        TableWidth::Fixed(width) => {
-            table.set_width(width);
-        }
-    }
+    let width = match width.into() {
+        TableWidth::Auto => table.width(),
+        TableWidth::Full => None,
+        TableWidth::Fixed(width) => Some(width),
+    };
+    // A terminal that does not know its size, such as a serial console or a
+    // bare pty, reports no columns.
+    match width.filter(|width| *width > 0) {
+        Some(width) => table.set_width(width),
+        None => table.force_no_tty(),
+    };
     table.set_header(headers);
     for row in rows {
         let mut built = Row::from(row);
