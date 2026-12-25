@@ -7,7 +7,7 @@ use bazarr_core::{
     models::ProfileId, models::ProviderSubtitle, models::SeriesId,
 };
 
-use crate::common::{MemoryBazarr, UNREACHABLE, command, empty_config, spawn};
+use crate::common::{MemoryBazarr, UNREACHABLE, command, empty_config, spawn, std_command};
 
 use predicates::prelude::{Predicate, PredicateBooleanExt};
 use predicates::str::contains;
@@ -731,6 +731,19 @@ fn invalid_log_level_warns_and_reports_errors_only() {
         "{}",
         run.stderr
     );
+}
+
+#[test]
+fn verbose_logs_that_closed_stderr_refuses_do_not_stop_the_command() {
+    let (reader, writer) = std::io::pipe().unwrap();
+    drop(reader);
+    let status = std_command("bazarr")
+        .args(["--base-url", UNREACHABLE, "--api-key", "test-key"])
+        .args(["-vvvv", "status"])
+        .stderr(writer)
+        .status()
+        .unwrap();
+    assert_eq!(status.code(), Some(1));
 }
 
 /// Runs `bazarr -vvvv status` against a closed port with stderr captured,

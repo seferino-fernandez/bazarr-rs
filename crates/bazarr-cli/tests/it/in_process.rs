@@ -1,6 +1,7 @@
 //! Exercises the public CLI entry point with injected streams and an in-memory core client.
 
 use bazarr_core::Method;
+use bazarr_core::env::MapEnv;
 use bazarr_core::testing::{Canned, fixtures, request_of};
 
 use std::io::{self, Write};
@@ -69,7 +70,7 @@ fn read_command_returns_exact_json_and_can_run_twice() {
         let mut err = Vec::new();
         let code = run_with_client(
             argv(&["system", "ping"]),
-            &bazarr_core::env::MapEnv::new(),
+            &MapEnv::new(),
             bazarr.client(),
             Stdio {
                 out: &mut out,
@@ -103,7 +104,7 @@ fn output_write_and_flush_errors_fail_with_one_error_line() {
         let mut err = Vec::new();
         let code = run_with_client(
             argv(&["system", "ping"]),
-            &bazarr_core::env::MapEnv::new(),
+            &MapEnv::new(),
             bazarr.client(),
             Stdio {
                 out: &mut out,
@@ -136,7 +137,7 @@ fn broken_pipe_on_write_or_flush_succeeds_silently() {
         let mut err = Vec::new();
         let code = run_with_client(
             argv(&["system", "ping"]),
-            &bazarr_core::env::MapEnv::new(),
+            &MapEnv::new(),
             bazarr.client(),
             Stdio {
                 out: &mut out,
@@ -153,6 +154,54 @@ fn broken_pipe_on_write_or_flush_succeeds_silently() {
     }
 }
 
+/// Standard error whose reader has gone away.
+const CLOSED: FailingOutput = FailingOutput {
+    kind: io::ErrorKind::BrokenPipe,
+    on_flush: false,
+};
+
+#[test]
+fn a_warning_that_closed_stderr_refuses_does_not_stop_the_write() {
+    let bazarr = MemoryBazarr::with_response(Method::POST, "/api/series", Canned::no_content());
+    let env = MapEnv::new()
+        .with("BAZARR_CONFIG", empty_config())
+        .with("BAZARR_LOG_LEVEL", "loud");
+    let mut out = Vec::new();
+    let mut err = CLOSED;
+    let code = run_with_client(
+        ["bazarr", "series", "clear-profile", "1", "--yes"],
+        &env,
+        bazarr.client(),
+        Stdio {
+            out: &mut out,
+            err: &mut err,
+            stdin: &mut &b""[..],
+        },
+    );
+    assert_exit(code, ExitCode::SUCCESS);
+    assert_eq!(out, b"Done clear_profile for series 1\n");
+    assert_eq!(bazarr.single_request().method, Method::POST);
+}
+
+#[test]
+fn a_usage_error_exits_two_when_stderr_is_closed() {
+    let bazarr = MemoryBazarr::new();
+    let mut out = Vec::new();
+    let mut err = CLOSED;
+    let code = run_with_client(
+        argv(&["series", "no-such-command"]),
+        &MapEnv::new(),
+        bazarr.client(),
+        Stdio {
+            out: &mut out,
+            err: &mut err,
+            stdin: &mut &b""[..],
+        },
+    );
+    assert_exit(code, ExitCode::from(2));
+    assert_eq!(out, [] as [u8; 0]);
+}
+
 #[test]
 fn destructive_command_refuses_nonterminal_input_without_a_request() {
     let bazarr = MemoryBazarr::new();
@@ -161,7 +210,7 @@ fn destructive_command_refuses_nonterminal_input_without_a_request() {
     let mut stdin = &b"yes\n"[..];
     let code = run_with_client(
         argv(&["system", "logs", "clear"]),
-        &bazarr_core::env::MapEnv::new(),
+        &MapEnv::new(),
         bazarr.client(),
         Stdio {
             out: &mut out,
@@ -211,7 +260,7 @@ fn destructive_command_declined_interactively_exits_one_without_a_request() {
     let mut stdin = TerminalInput(b"n\n");
     let code = run_with_client(
         argv(&["system", "logs", "clear"]),
-        &bazarr_core::env::MapEnv::new(),
+        &MapEnv::new(),
         bazarr.client(),
         Stdio {
             out: &mut out,
@@ -239,7 +288,7 @@ fn short_output_flag_selects_json() {
     let mut err = Vec::new();
     let code = run_with_client(
         ["bazarr", "-q", "-o", "json", "status"],
-        &bazarr_core::env::MapEnv::new(),
+        &MapEnv::new(),
         bazarr.client(),
         Stdio {
             out: &mut out,

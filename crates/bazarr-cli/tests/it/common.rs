@@ -37,7 +37,13 @@ pub(crate) const UNREACHABLE: &str = "http://127.0.0.1:1";
 /// `LLVM_PROFILE_FILE`, so a coverage run still counts what the child executes,
 /// and `SystemRoot`, without which Windows cannot open a socket.
 pub(crate) fn command(bin: &str) -> Command {
-    let mut command = Command::cargo_bin(bin).unwrap();
+    Command::from_std(std_command(bin))
+}
+
+/// Starts the run [`command`] starts, as the standard library's builder, for
+/// a test that chooses the child's streams.
+pub(crate) fn std_command(bin: &str) -> std::process::Command {
+    let mut command = std::process::Command::new(assert_cmd::cargo::cargo_bin(bin));
     command
         .env_clear()
         .env("NO_COLOR", "1")

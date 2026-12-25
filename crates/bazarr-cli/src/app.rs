@@ -139,12 +139,12 @@ where
         Ok(cli) => cli,
         Err(error) => {
             let code = ExitCode::from(u8::try_from(error.exit_code()).unwrap_or(2));
-            let result = if error.use_stderr() {
-                write_parse_error(err, &error)
-            } else {
-                write_parse_error(out, &error)
-            };
-            return match result {
+            if error.use_stderr() {
+                // The arguments are wrong whether or not anyone can read why.
+                if let Err(_write_error) = write_parse_error(err, &error) {}
+                return code;
+            }
+            return match write_parse_error(out, &error) {
                 Ok(()) => code,
                 Err(write_error) => CliError::Output(write_error).report(err),
             };
@@ -177,16 +177,20 @@ where
     match outcome.status() {
         Status::Done => ExitCode::SUCCESS,
         Status::Queued => {
-            // There is no further reporting channel if stderr itself cannot
-            // be written.
-            if let Err(_write_error) = writeln!(
+            note(
                 err,
-                "bazarr: note: accepted, not done yet; see `bazarr system jobs list`"
-            ) {}
+                "bazarr: note: accepted, not done yet; see `bazarr system jobs list`",
+            );
             ExitCode::from(4)
         }
         Status::Failed(error) => error.report(err),
     }
+}
+
+/// Writes `line` to stderr. A failure is dropped: there is no further channel
+/// to report it on, and it must not stop the command or change its status.
+fn note(err: &mut impl Write, line: &str) {
+    if let Err(_write_error) = writeln!(err, "{line}") {}
 }
 
 fn write_parse_error(out: &mut impl Output, error: &clap::Error) -> io::Result<()> {
@@ -285,7 +289,7 @@ async fn dispatch(
             .map(SecretString::from),
     };
     let config = Config::load_with_env(overrides, env)?;
-    init_tracing(session.verbosity, &config, err)?;
+    init_tracing(session.verbosity, &config, err);
 
     let client = if let Some(client) = session.client {
         client
@@ -302,11 +306,7 @@ async fn dispatch(
     invocation.run(&mut ctx).await
 }
 
-fn init_tracing(
-    verbosity: Verbosity<LogLevels>,
-    config: &Config,
-    err: &mut impl Output,
-) -> Result<(), CliError> {
+fn init_tracing(verbosity: Verbosity<LogLevels>, config: &Config, err: &mut impl Output) {
     // Default level precedence: explicit `-v`/`-q` overrides `BAZARR_LOG_LEVEL` /
     // config `log.level`, which overrides errors only; `RUST_LOG` (via
     // `try_from_default_env`) still overrides everything.
@@ -315,7 +315,7 @@ fn init_tracing(
         .then(|| verbosity.tracing_level_filter());
     let (level, warning) = resolve_log_level(flag, config.log.level.as_deref());
     if let Some(warning) = warning {
-        writeln!(err, "{warning}").map_err(CliError::Output)?;
+        note(err, &warning);
     }
     let _subscriber = tracing_subscriber::fmt()
         .with_env_filter(
@@ -323,11 +323,12 @@ fn init_tracing(
                 .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new(default_filter(level))),
         )
         .with_writer(io::stderr)
+        // Reporting a failed write panics when stderr is what failed.
+        .log_internal_errors(false)
         // An explicit `with_ansi` replaces the subscriber's own `NO_COLOR` check.
         .with_ansi(
             io::stderr().is_terminal()
                 && std::env::var_os("NO_COLOR").is_none_or(|value| value.is_empty()),
         )
         .try_init();
-    Ok(())
 }
