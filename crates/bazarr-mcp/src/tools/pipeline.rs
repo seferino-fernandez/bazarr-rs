@@ -186,11 +186,12 @@ pub(super) fn decodes<P: DeserializeOwned>(arguments: &JsonObject) -> Result<(),
 }
 
 /// `message` with any quoted submitted value dropped.
-fn reason(message: &str) -> String {
+pub(super) fn reason(message: &str) -> String {
     let kind = VALUE_QUOTING_KINDS
         .into_iter()
         .find(|kind| message.starts_with(kind));
-    match (kind, message.split_once(", expected ")) {
+    // The last one, because the value itself can hold the same words.
+    match (kind, message.rsplit_once(", expected ")) {
         (Some(kind), Some((_value, expected))) => format!("{kind}; expected {expected}"),
         (Some(kind), None) => kind.to_owned(),
         (None, _) => message.to_owned(),
@@ -199,7 +200,12 @@ fn reason(message: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use bazarr_core::testing::InMemory;
+    use rmcp::model::JsonObject;
+    use serde_json::json;
+
     use super::reason;
+    use crate::test_support::tools_over;
 
     #[test]
     fn a_quoted_value_is_dropped_and_the_expectation_kept() {
@@ -220,6 +226,29 @@ mod tests {
             ("missing field `id`", "missing field `id`"),
         ] {
             assert_eq!(reason(message), expected);
+        }
+    }
+
+    #[test]
+    fn no_refusal_repeats_a_submitted_value() {
+        let refusals: Vec<String> = tools_over(&InMemory::new())
+            .entries
+            .values()
+            .flat_map(|entry| entry.declared_keys.iter().map(|key| (entry.decode, *key)))
+            .flat_map(|(decode, key)| {
+                [
+                    json!("SENTINEL"),
+                    json!("SENTINEL, expected SENTINEL"),
+                    json!(["SENTINEL"]),
+                    json!({ "SENTINEL": 1 }),
+                ]
+                .map(|value| decode(&JsonObject::from_iter([(key.to_owned(), value)])))
+            })
+            .filter_map(Result::err)
+            .collect();
+        assert!(!refusals.is_empty(), "no value was refused");
+        for refusal in refusals {
+            assert!(!refusal.contains("SENTINEL"), "{refusal}");
         }
     }
 }

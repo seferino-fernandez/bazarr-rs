@@ -20,6 +20,7 @@ use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
 use super::catalogue::Entry;
+use super::pipeline::reason;
 use crate::config::ConfirmDestructive;
 
 const CONFIRM_KEY: &str = "confirm";
@@ -306,7 +307,8 @@ pub(super) fn verify_confirmation(
         .and_then(|responses| responses.get(CONFIRM_KEY))
         .ok_or_else(|| ErrorData::invalid_params("missing confirmation response", None))?;
     let elicitation: ElicitResult = serde_json::from_value(response.clone()).map_err(|error| {
-        ErrorData::invalid_params(format!("invalid confirmation response: {error}"), None)
+        let reason = reason(&error.to_string());
+        ErrorData::invalid_params(format!("invalid confirmation response: {reason}"), None)
     })?;
 
     if let Err(reason) = check_elicitation_result(&elicitation) {
@@ -570,6 +572,24 @@ mod tests {
             error.message,
             "arguments changed between confirmation rounds"
         );
+    }
+
+    #[test]
+    fn a_malformed_response_is_rejected_without_repeating_it() {
+        let initial = request("bazarr_delete_system_job", 7);
+        let sealed = sealed_for(&initial);
+        for response in [json!({"action": "SENTINEL"}), json!("SENTINEL")] {
+            let retry = retry_with_response(&initial, sealed.clone(), response);
+            let error = verify_confirmation(&codec(), &Mutex::default(), &sealed, &retry)
+                .err()
+                .expect("a malformed response must be rejected");
+            assert!(
+                error.message.starts_with("invalid confirmation response: "),
+                "{}",
+                error.message
+            );
+            assert!(!error.message.contains("SENTINEL"), "{}", error.message);
+        }
     }
 
     #[test]
