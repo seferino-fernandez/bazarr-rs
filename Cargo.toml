@@ -32,7 +32,7 @@ comfy-table = "8.0.1"
 dirs = "7.0.0"
 insta = { version = "1.49.0", features = ["json"] }
 jiff = { version = "1.1.1", default-features = false, features = ["std"] }
-jsonschema = { version = "0.66.1", default-features = false }
+jsonschema = { version = "0.67.0", default-features = false }
 predicates = "3.1.4"
 reqwest = { version = "0.13.5", default-features = false, features = ["gzip", "json", "multipart", "query", "rustls", "stream", "system-proxy"] }
 rmcp = { version = "3.16.0", default-features = false, features = ["base64", "elicitation", "macros", "request-state", "schemars", "server", "transport-io"] }
